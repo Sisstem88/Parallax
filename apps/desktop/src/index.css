@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Base Surfaces & Boundaries */
+  --plx-bg: #0b0f19;
+  --plx-surface: #111827;
+  --plx-card: rgba(17, 24, 39, 0.65);
+  --plx-card-header: rgba(31, 41, 55, 0.7);
+  --plx-border: rgba(55, 65, 81, 0.6);
+  --plx-border-hover: rgba(75, 85, 99, 0.85);
+  --plx-border-focus: #38bdf8;
+
+  /* Typography */
+  --plx-text: #f8fafc;
+  --plx-text-muted: #94a3b8;
+  --plx-font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --plx-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Prism Analytical Palette */
+  --plx-accent: #38bdf8;          /* Primary Cyan */
+  --plx-accent-glow: rgba(56, 189, 248, 0.35);
+  --prism-primary: #38bdf8;       /* Primary Measure (Cyan) */
+  --prism-secondary: #818cf8;     /* Comparison / Secondary (Indigo) */
+  --prism-tertiary: #c084fc;      /* Dimensional Slices (Violet) */
+  --prism-quaternary: #f472b6;    /* Categorical Alternate (Rose) */
+  --prism-success: #34d399;       /* Positive Delta (Emerald) */
+  --prism-warning: #fbbf24;       /* Caution / Pending (Amber) */
+  --prism-danger: #f43f5e;        /* Critical / Negative Delta (Crimson) */
+
+  /* Canvas Guide Dots & Magnetic Lines */
+  --plx-grid-dot: rgba(148, 163, 184, 0.12);
+  --plx-guide-line: #38bdf8;
+}
+
+body {
+  background-color: var(--plx-bg);
+  color: var(--plx-text);
+  font-family: var(--plx-font-display);
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--plx-border);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--plx-border-hover);
+}
+
+/* Glassmorphism helpers */
+.plx-glass {
+  background-color: var(--plx-card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--plx-border);
+}
+
+.plx-glass:hover {
+  border-color: var(--plx-border-hover);
+}
+
+.plx-header-strip {
+  background-color: var(--plx-card-header);
+  border-bottom: 1px solid var(--plx-border);
+}
+
+.plx-glow-primary {
+  box-shadow: 0 0 15px -3px var(--plx-accent-glow);
+}

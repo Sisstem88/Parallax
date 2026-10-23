@@ -1,0 +1,12 @@
+{
+  "name": "parallax-root",
+  "private": true,
+  "packageManager": "pnpm@12.15.0",
+  "scripts": {
+    "dev": "pnpm --filter parallax-desktop dev",
+    "dev:desktop": "pnpm --filter parallax-desktop dev",
+    "build": "pnpm --filter parallax-desktop build",
+    "build:desktop": "pnpm --filter parallax-desktop build",
+    "preview": "pnpm --filter parallax-desktop preview"
+  }
+}

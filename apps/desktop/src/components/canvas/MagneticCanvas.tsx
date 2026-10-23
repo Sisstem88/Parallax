@@ -1,0 +1,482 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { WidgetBounds, SnapGuide } from './canvasTypes';
+import { useMagneticSnapping } from './useMagneticSnapping';
+import { SnapGuidelines } from './SnapGuidelines';
+import { WidgetContainer } from './WidgetContainer';
+import {
+  ZoomIn,
+  ZoomOut,
+  Maximize,
+  RotateCcw,
+  Plus,
+  Compass,
+  Magnet,
+  Zap,
+  Activity,
+  Table,
+  Filter,
+  X,
+  Calculator,
+} from 'lucide-react';
+import { KpiCard } from '../widgets/KpiCard';
+import { TimeSeriesChart } from '../widgets/TimeSeriesChart';
+import { OrbitalRadarWidget } from '../widgets/OrbitalRadarWidget';
+import { VirtualDataTable } from '../widgets/VirtualDataTable';
+import { useThemeStore } from '../../store/themeStore';
+import { useCanvasStore, DEFAULT_WIDGETS } from '../../store/canvasStore';
+import { useFilterStore } from '../../store/filterStore';
+import { useMeasureStore } from '../../store/measureStore';
+
+export const MagneticCanvas: React.FC = () => {
+  const { setToast } = useThemeStore();
+  const { activeFilters, clearFilter, clearAllFilters } = useFilterStore();
+  const { measures, setDrawerOpen } = useMeasureStore();
+  const {
+    widgets,
+    setWidgets,
+    selectedId,
+    setSelectedId,
+    pan,
+    setPan,
+    zoom,
+    setZoom,
+    updateWidgetPosition,
+    updateWidgetBounds,
+    toggleLock,
+    duplicateWidget,
+    removeWidget,
+    resetCanvas,
+    zoomToFit,
+  } = useCanvasStore();
+
+  const [guides, setGuides] = useState<SnapGuide[]>([]);
+
+  // Modifiers
+  const [isAltPressed, setIsAltPressed] = useState(false);
+  const [isSpacePressed, setIsSpacePressed] = useState(false);
+  const [isPanning, setIsPanning] = useState(false);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const panStartRef = useRef<{ mouseX: number; mouseY: number; panX: number; panY: number }>({
+    mouseX: 0,
+    mouseY: 0,
+    panX: 0,
+    panY: 0,
+  });
+
+  const { computeSnap } = useMagneticSnapping({ snapThreshold: 8, gutters: [16, 24] });
+
+  // 1. Keyboard Listeners for Alt (Bypass Snap) and Spacebar (Pan)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Alt') {
+        setIsAltPressed(true);
+      }
+      if (
+        e.code === 'Space' &&
+        !e.repeat &&
+        (e.target as HTMLElement).tagName !== 'INPUT' &&
+        (e.target as HTMLElement).tagName !== 'TEXTAREA'
+      ) {
+        setIsSpacePressed(true);
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Alt') {
+        setIsAltPressed(false);
+      }
+      if (e.code === 'Space') {
+        setIsSpacePressed(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, []);
+
+  // 2. Canvas Pan Gesture (Middle-Click or Spacebar + Left Drag)
+  const handlePointerDown = (e: React.PointerEvent) => {
+    const isMiddleClick = e.button === 1;
+    const isSpacePan = e.button === 0 && isSpacePressed;
+
+    if (isMiddleClick || isSpacePan) {
+      e.preventDefault();
+      setIsPanning(true);
+      panStartRef.current = {
+        mouseX: e.clientX,
+        mouseY: e.clientY,
+        panX: pan.x,
+        panY: pan.y,
+      };
+
+      const handlePointerMove = (moveEv: PointerEvent) => {
+        const dx = moveEv.clientX - panStartRef.current.mouseX;
+        const dy = moveEv.clientY - panStartRef.current.mouseY;
+        setPan({
+          x: panStartRef.current.panX + dx,
+          y: panStartRef.current.panY + dy,
+        });
+      };
+
+      const handlePointerUp = () => {
+        setIsPanning(false);
+        window.removeEventListener('pointermove', handlePointerMove);
+        window.removeEventListener('pointerup', handlePointerUp);
+      };
+
+      window.addEventListener('pointermove', handlePointerMove);
+      window.addEventListener('pointerup', handlePointerUp);
+    } else if (e.button === 0 && e.target === containerRef.current) {
+      setSelectedId(null);
+    }
+  };
+
+  // 3. Mousewheel Zoom (0.5x to 2.0x)
+  const handleWheel = (e: React.WheelEvent) => {
+    if (e.ctrlKey || e.metaKey || isSpacePressed) {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
+      setZoom((prevZoom) => {
+        const next = Math.min(2.0, Math.max(0.5, prevZoom * zoomFactor));
+        return Math.round(next * 100) / 100;
+      });
+    } else {
+      // Normal trackpad / mouse scroll pans canvas
+      setPan((prev) => ({
+        x: prev.x - e.deltaX,
+        y: prev.y - e.deltaY,
+      }));
+    }
+  };
+
+  // 4. Snapping Drag Handler
+  const handleWidgetDragMove = useCallback(
+    (proposedX: number, proposedY: number, activeWidget: WidgetBounds) => {
+      const stationary = widgets.filter((w) => w.id !== activeWidget.id);
+      const snapResult = computeSnap(
+        proposedX,
+        proposedY,
+        activeWidget,
+        stationary,
+        isAltPressed
+      );
+
+      updateWidgetPosition(activeWidget.id, snapResult.snappedX, snapResult.snappedY);
+      setGuides(snapResult.guides);
+    },
+    [widgets, computeSnap, isAltPressed, updateWidgetPosition]
+  );
+
+  const handleWidgetDragEnd = useCallback(() => {
+    setGuides([]);
+  }, []);
+
+  // 5. Widget Resize Handler
+  const handleWidgetResize = useCallback(
+    (id: string, width: number, height: number, x: number, y: number) => {
+      updateWidgetBounds(id, width, height, x, y);
+    },
+    [updateWidgetBounds]
+  );
+
+  // 6. Widget Toolbar Actions
+  const handleDuplicate = useCallback(
+    (id: string) => {
+      const target = widgets.find((w) => w.id === id);
+      duplicateWidget(id);
+      setToast(`Duplicated "${target?.title || 'Widget'}"`);
+    },
+    [widgets, duplicateWidget, setToast]
+  );
+
+  const handleRemove = useCallback(
+    (id: string) => {
+      removeWidget(id);
+      setToast('Widget removed from canvas');
+    },
+    [removeWidget, setToast]
+  );
+
+  const handleResetPosition = useCallback(
+    (id: string) => {
+      const initial = DEFAULT_WIDGETS.find((w) => w.id === id);
+      if (!initial) return;
+      updateWidgetBounds(id, initial.width, initial.height, initial.x, initial.y);
+    },
+    [updateWidgetBounds]
+  );
+
+  // 7. Zoom to Fit
+  const handleZoomToFit = useCallback(() => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    zoomToFit(rect.width, rect.height);
+    setToast('Zoomed to fit all analytical widgets.');
+  }, [zoomToFit, setToast]);
+
+  // Render Widget Content by Widget definition
+  const renderWidgetContent = (widget: WidgetBounds) => {
+    if (widget.id.startsWith('kpi')) {
+      return <KpiCard widgetId={widget.id} assignedMeasureId={widget.measureId} />;
+    }
+    if (widget.id.startsWith('burndown')) {
+      return <TimeSeriesChart widgetId={widget.id} assignedMeasureId={widget.measureId} />;
+    }
+    if (widget.id.startsWith('radar')) return <OrbitalRadarWidget />;
+    if (widget.id.startsWith('grid') || widget.id.startsWith('table')) return <VirtualDataTable />;
+    return (
+      <div className="p-4 text-xs font-mono text-[var(--plx-text-muted)]">
+        Custom Analytical Widget Container
+      </div>
+    );
+  };
+
+  const handleCanvasDragOver = (e: React.DragEvent) => {
+    if (e.dataTransfer.types.includes('text/parallax-measure-id')) {
+      e.preventDefault();
+    }
+  };
+
+  const handleCanvasDrop = (e: React.DragEvent) => {
+    const measureId = e.dataTransfer.getData('text/parallax-measure-id');
+    if (measureId) {
+      e.preventDefault();
+      e.stopPropagation();
+      const m = measures[measureId];
+      const rect = containerRef.current?.getBoundingClientRect();
+      const dropX = rect ? Math.round((e.clientX - rect.left - pan.x) / zoom) : 100;
+      const dropY = rect ? Math.round((e.clientY - rect.top - pan.y) / zoom) : 100;
+
+      const newId = `kpi-${Date.now().toString().slice(-4)}`;
+      const newW: WidgetBounds = {
+        id: newId,
+        title: m?.name || 'Assigned Metric',
+        x: Math.max(20, dropX - 190),
+        y: Math.max(20, dropY - 100),
+        width: 380,
+        height: 230,
+        badge: m?.type === 'sql' ? 'SQL MEASURE' : 'VISUAL MEASURE',
+        badgeColor: 'var(--prism-primary)',
+        measureId,
+      };
+      setWidgets((prev) => [...prev, newW]);
+      setSelectedId(newId);
+      setToast(`Spawned metric card for "${m?.name || measureId}" on canvas`);
+    }
+  };
+
+  const getWidgetIcon = (id: string) => {
+    if (id.startsWith('kpi')) return Zap;
+    if (id.startsWith('burndown')) return Activity;
+    if (id.startsWith('radar')) return Compass;
+    if (id.startsWith('grid') || id.startsWith('table')) return Table;
+    return undefined;
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      onPointerDown={handlePointerDown}
+      onWheel={handleWheel}
+      onDragOver={handleCanvasDragOver}
+      onDrop={handleCanvasDrop}
+      className={`relative w-full h-[calc(100vh-3.5rem)] overflow-hidden bg-[var(--plx-bg)] select-none ${
+        isPanning ? 'cursor-grabbing' : isSpacePressed ? 'cursor-grab' : 'cursor-default'
+      }`}
+      style={{
+        // Dotted grid that glides with panning and scales with zoom
+        backgroundImage: `radial-gradient(circle at 1px 1px, var(--plx-grid-dot) 1.2px, transparent 0)`,
+        backgroundSize: `${24 * zoom}px ${24 * zoom}px`,
+        backgroundPosition: `${pan.x}px ${pan.y}px`,
+      }}
+    >
+      {/* Zoomable & Pannable Transform Stage */}
+      <div
+        style={{
+          transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+          transformOrigin: '0 0',
+        }}
+        className="absolute inset-0 w-full h-full pointer-events-auto"
+      >
+        {/* Dynamic Laser Snap Guidelines Overlay */}
+        <SnapGuidelines guides={guides} />
+
+        {/* Widgets Layer */}
+        {widgets.map((widget) => (
+          <WidgetContainer
+            key={widget.id}
+            widget={widget}
+            isSelected={selectedId === widget.id}
+            canvasZoom={zoom}
+            icon={getWidgetIcon(widget.id)}
+            onSelect={(id) => setSelectedId(id)}
+            onDragMove={handleWidgetDragMove}
+            onDragEnd={handleWidgetDragEnd}
+            onResize={handleWidgetResize}
+            onLockToggle={toggleLock}
+            onDuplicate={handleDuplicate}
+            onRemove={handleRemove}
+            onResetPosition={handleResetPosition}
+          >
+            {renderWidgetContent(widget)}
+          </WidgetContainer>
+        ))}
+      </div>
+
+      {/* Active Cross-Filters Top Banner */}
+      {Object.keys(activeFilters).length > 0 && (
+        <div className="absolute top-4 left-6 z-40 flex items-center gap-2 p-1.5 px-3 rounded-xl bg-[var(--plx-card)]/90 backdrop-blur-md border border-[var(--prism-primary)]/40 shadow-xl text-xs font-mono animate-in fade-in slide-in-from-top-1 duration-150">
+          <div className="flex items-center gap-1.5 text-[var(--prism-primary)] font-semibold border-r border-[var(--plx-border)] pr-2.5">
+            <Filter className="w-3.5 h-3.5" />
+            <span>Active Filters ({Object.keys(activeFilters).length})</span>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {Object.entries(activeFilters).map(([key, filter]) => (
+              <span
+                key={key}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--prism-primary)]/15 border border-[var(--prism-primary)]/40 text-[var(--prism-primary)] text-[10px]"
+              >
+                <span>{filter.column} = <strong>{filter.values.join(', ')}</strong></span>
+                <button
+                  onClick={() => clearFilter(key)}
+                  className="hover:text-[var(--plx-text)] p-0.5 rounded"
+                  title="Remove Filter"
+                >
+                  <X className="w-2.5 h-2.5" />
+                </button>
+              </span>
+            ))}
+          </div>
+
+          <button
+            onClick={() => {
+              clearAllFilters();
+              setToast('Cleared all active cross-filters');
+            }}
+            className="ml-2 px-2 py-0.5 rounded text-[10px] text-[var(--prism-warning)] hover:bg-[var(--prism-warning)]/15 transition-colors font-semibold"
+          >
+            Clear All
+          </button>
+        </div>
+      )}
+
+      {/* Top-Right Quick Canvas Controls */}
+      <div className="absolute top-4 right-6 z-40 flex items-center gap-2 p-1.5 rounded-xl bg-[var(--plx-card)]/85 backdrop-blur-md border border-[var(--plx-border)] shadow-xl text-xs font-mono">
+        <div className="flex items-center gap-1.5 px-2 py-1 text-[var(--plx-text-muted)] border-r border-[var(--plx-border)]">
+          <Magnet className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
+          <span className="hidden sm:inline">Magnetic Snap</span>
+          {isAltPressed && (
+            <span className="px-1.5 py-0.5 rounded text-[9px] bg-[var(--prism-warning)]/20 text-[var(--prism-warning)] font-bold">
+              ALT BYPASS
+            </span>
+          )}
+        </div>
+
+        <button
+          onClick={() => {
+            resetCanvas();
+            setToast('Canvas reset to default configuration.');
+          }}
+          title="Reset Layout & Positions"
+          className="px-2.5 py-1 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface)] flex items-center gap-1.5 transition-colors"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          <span>Reset</span>
+        </button>
+
+        <button
+          onClick={() => setDrawerOpen(true)}
+          title="Open The Vault (Reusable Measures & Calculations)"
+          className="px-2.5 py-1 rounded-lg bg-[var(--plx-surface)] text-[var(--plx-text)] border border-[var(--plx-border)] hover:border-[var(--prism-primary)] flex items-center gap-1.5 transition-colors group"
+        >
+          <Calculator className="w-3.5 h-3.5 text-[var(--prism-primary)] group-hover:scale-110 transition-transform" />
+          <span>The Vault</span>
+          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-[var(--plx-card)] text-[var(--prism-primary)] border border-[var(--plx-border)]">
+            {Object.keys(measures).length}
+          </span>
+        </button>
+
+        <button
+          onClick={() => {
+            const newId = `widget-${Date.now().toString().slice(-4)}`;
+            const newW: WidgetBounds = {
+              id: newId,
+              title: `Telemetry Prism #${widgets.length + 1}`,
+              x: 100 + (widgets.length % 5) * 40,
+              y: 100 + (widgets.length % 5) * 40,
+              width: 360,
+              height: 200,
+              badge: 'CUSTOM',
+              badgeColor: 'var(--prism-secondary)',
+            };
+            setWidgets((prev) => [...prev, newW]);
+            setSelectedId(newId);
+            setToast('New widget container added to canvas');
+          }}
+          className="px-2.5 py-1 rounded-lg bg-[var(--prism-primary)] text-[var(--plx-bg)] font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+        >
+          <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+          <span>Add Widget</span>
+        </button>
+      </div>
+
+      {/* Bottom-Right HUD: Zoom Controls & Fit */}
+      <div className="absolute bottom-5 right-6 z-40 flex items-center gap-2 p-1.5 rounded-xl bg-[var(--plx-surface)]/90 backdrop-blur-md border border-[var(--plx-border)] shadow-2xl text-xs font-mono text-[var(--plx-text)]">
+        {/* Zoom Out */}
+        <button
+          onClick={() => setZoom((prev) => Math.max(0.5, Math.round((prev - 0.1) * 10) / 10))}
+          title="Zoom Out"
+          className="p-1.5 rounded-lg hover:bg-[var(--plx-card)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors"
+        >
+          <ZoomOut className="w-3.5 h-3.5" />
+        </button>
+
+        {/* Current Zoom Percentage */}
+        <button
+          onClick={() => {
+            setZoom(1.0);
+            setPan({ x: 0, y: 0 });
+          }}
+          title="Reset Zoom to 100%"
+          className="px-2 py-0.5 rounded hover:bg-[var(--plx-card)] text-xs font-mono font-medium text-[var(--prism-primary)] transition-colors"
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+
+        {/* Zoom In */}
+        <button
+          onClick={() => setZoom((prev) => Math.min(2.0, Math.round((prev + 0.1) * 10) / 10))}
+          title="Zoom In"
+          className="p-1.5 rounded-lg hover:bg-[var(--plx-card)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors"
+        >
+          <ZoomIn className="w-3.5 h-3.5" />
+        </button>
+
+        <div className="h-4 w-px bg-[var(--plx-border)] mx-0.5" />
+
+        {/* Zoom to Fit */}
+        <button
+          onClick={handleZoomToFit}
+          title="Zoom to Fit All Widgets"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--plx-border)] text-xs transition-colors group"
+        >
+          <Maximize className="w-3.5 h-3.5 text-[var(--prism-secondary)] group-hover:text-[var(--prism-primary)] transition-colors" />
+          <span className="hidden sm:inline">Zoom to Fit</span>
+        </button>
+      </div>
+
+      {/* Floating Bottom Center Helper Hint (fades on hover) */}
+      <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-60 hover:opacity-100 transition-opacity flex items-center gap-3 px-3 py-1 rounded-full bg-[var(--plx-surface)]/80 border border-[var(--plx-border)] text-[10px] font-mono text-[var(--plx-text-muted)]">
+        <span>Hold <kbd className="px-1 py-0.5 rounded bg-[var(--plx-card)] text-[var(--plx-text)]">Alt</kbd> for micro-snap bypass</span>
+        <span>•</span>
+        <span><kbd className="px-1 py-0.5 rounded bg-[var(--plx-card)] text-[var(--plx-text)]">Space</kbd> + Drag or Middle-Click to pan</span>
+      </div>
+    </div>
+  );
+};
