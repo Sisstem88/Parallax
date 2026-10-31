@@ -4,17 +4,31 @@ import { runQuery, QuerySpec } from '@parallax/query-client';
 
 export type MetricFormat = 'number' | 'currency' | 'percentage' | 'duration';
 export type AggregationType = 'SUM' | 'AVG' | 'MIN' | 'MAX' | 'COUNT' | 'COUNT_DISTINCT' | 'MEDIAN';
+export type TimeIntelligencePattern =
+  | 'MOM_GROWTH'
+  | 'YOY_GROWTH'
+  | 'YTD'
+  | 'MOM_DELTA'
+  | 'ROLLING_3M';
+
+export interface TimeIntelligenceConfig {
+  pattern: TimeIntelligencePattern;
+  dateColumn: string;
+  targetMeasureOrColumn?: string;
+}
 
 export interface MetricDefinition {
   id: string;
   name: string;
-  category: string; // e.g. "Agile Velocity", "Operations", "Finance"
+  category: string; // e.g. "Agile Velocity", "Operations", "Finance", "Time Intelligence"
   type: 'visual' | 'sql';
   baseTable: string;
   // Visual tier
   column?: string;
   aggregation?: AggregationType;
   sliceCondition?: string; // e.g. "status = 'DONE'"
+  // Time Intelligence tier
+  timeIntelligence?: TimeIntelligenceConfig;
   // SQL tier
   sqlExpression?: string; // e.g. "ROUND(COUNT(CASE WHEN status = 'DONE' THEN 1 END)::FLOAT / NULLIF(COUNT(task_id), 0) * 100, 1)"
   format: {
@@ -38,6 +52,11 @@ export interface MeasureCatalogState {
   setDrawerOpen: (open: boolean) => void;
   openEditor: (measureId?: string | null) => void;
   closeEditor: () => void;
+  createTimeIntelligenceMeasure: (
+    baseMeasureId: string,
+    pattern: TimeIntelligencePattern,
+    dateColumn?: string
+  ) => MetricDefinition | null;
   testMeasure: (
     expression: string,
     baseTable: string,
@@ -181,6 +200,76 @@ export const useMeasureStore = create<MeasureCatalogState>()(
         set({ isEditorOpen: false, editingMeasureId: null });
       },
 
+      createTimeIntelligenceMeasure: (baseMeasureId, pattern, customDateCol) => {
+        const baseMeasure = get().measures[baseMeasureId];
+        if (!baseMeasure) return null;
+
+        const dateCol = customDateCol || 'order_date';
+        const baseCol = baseMeasure.column || 'total_amount';
+        const agg = baseMeasure.aggregation || 'SUM';
+        const baseAgg = `${agg}(${baseCol})`;
+
+        let patternName = '';
+        let sql = '';
+        let format: MetricDefinition['format'] = { type: 'percentage', precision: 1 };
+        let desc = '';
+
+        switch (pattern) {
+          case 'MOM_GROWTH':
+            patternName = `${baseMeasure.name} MoM %`;
+            sql = `ROUND((${baseAgg} - LAG(${baseAgg}, 1) OVER (ORDER BY date_trunc('month', ${dateCol}))) / NULLIF(LAG(${baseAgg}, 1) OVER (ORDER BY date_trunc('month', ${dateCol})), 0) * 100, 1)`;
+            format = { type: 'percentage', precision: 1 };
+            desc = `Month-over-Month percentage change for ${baseMeasure.name} partitioned by ${dateCol}.`;
+            break;
+          case 'YOY_GROWTH':
+            patternName = `${baseMeasure.name} YoY %`;
+            sql = `ROUND((${baseAgg} - LAG(${baseAgg}, 12) OVER (ORDER BY date_trunc('month', ${dateCol}))) / NULLIF(LAG(${baseAgg}, 12) OVER (ORDER BY date_trunc('month', ${dateCol})), 0) * 100, 1)`;
+            format = { type: 'percentage', precision: 1 };
+            desc = `Year-over-Year percentage change for ${baseMeasure.name} compared to 12 months prior.`;
+            break;
+          case 'YTD':
+            patternName = `${baseMeasure.name} YTD`;
+            sql = `SUM(${baseAgg}) OVER (PARTITION BY date_part('year', ${dateCol}) ORDER BY date_trunc('month', ${dateCol}) ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)`;
+            format = baseMeasure.format || { type: 'currency', precision: 0 };
+            desc = `Cumulative Year-to-Date running sum for ${baseMeasure.name}.`;
+            break;
+          case 'MOM_DELTA':
+            patternName = `${baseMeasure.name} MoM Delta`;
+            sql = `${baseAgg} - LAG(${baseAgg}, 1) OVER (ORDER BY date_trunc('month', ${dateCol}))`;
+            format = baseMeasure.format || { type: 'number', precision: 0 };
+            desc = `Month-over-Month absolute variance for ${baseMeasure.name}.`;
+            break;
+          case 'ROLLING_3M':
+            patternName = `${baseMeasure.name} 3M Avg`;
+            sql = `ROUND(AVG(${baseAgg}) OVER (ORDER BY date_trunc('month', ${dateCol}) ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 1)`;
+            format = baseMeasure.format || { type: 'number', precision: 1 };
+            desc = `3-Month Rolling Moving Average for ${baseMeasure.name}.`;
+            break;
+        }
+
+        const newId = `time_${pattern.toLowerCase()}_${Date.now()}`;
+        const newMeasure: MetricDefinition = {
+          id: newId,
+          name: patternName,
+          category: 'Time Intelligence',
+          type: 'sql',
+          baseTable: baseMeasure.baseTable,
+          column: baseMeasure.column,
+          aggregation: baseMeasure.aggregation,
+          sqlExpression: sql,
+          format,
+          description: desc,
+          timeIntelligence: {
+            pattern,
+            dateColumn: dateCol,
+            targetMeasureOrColumn: baseMeasure.column,
+          },
+        };
+
+        get().addMeasure(newMeasure);
+        return newMeasure;
+      },
+
       compileMeasureToSql: (measure) => {
         if (measure.type === 'sql') {
           let expr = measure.sqlExpression || '0';
@@ -252,44 +341,46 @@ export const useMeasureStore = create<MeasureCatalogState>()(
         const startTime = performance.now();
 
         try {
-          // Construct test query specification
-          let spec: QuerySpec;
+          // Resolve bracket references [Other Measure]
+          let evaluatedExpr = expression;
+          const allMeasures = get().measures;
+          evaluatedExpr = evaluatedExpr.replace(/\[(.*?)\]/g, (_, name) => {
+            const found = Object.values(allMeasures).find(
+              (m) => m.name.toLowerCase() === name.toLowerCase()
+            );
+            if (found) {
+              return `(${get().compileMeasureToSql(found)})`;
+            }
+            return name;
+          });
 
+          // Build query spec with real SQL expression
+          let spec: QuerySpec;
           if (type === 'visual') {
-            // Visual expression like SUM(burn_rate)
-            const match = expression.match(/^([A-Z_]+)\((.*?)\)$/i);
+            const match = evaluatedExpr.match(/^([A-Z_]+)\((.*?)\)$/i);
             const agg = (match ? match[1].toUpperCase() : 'SUM') as any;
             const col = match ? match[2].trim() : 'burn_rate';
-
             spec = {
               table: baseTable,
               measures: [{ field: col, aggregation: agg, alias: 'preview' }],
             };
           } else {
-            // SQL tier expression - evaluate via aggregate or projection
             spec = {
               table: baseTable,
-              measures: [{ field: 'burn_rate', aggregation: 'SUM', alias: 'preview' }],
+              measures: [{ sqlExpression: evaluatedExpr, alias: 'preview' }],
             };
           }
 
-          // Execute query
+          // Execute query directly against in-process DuckDB engine
           const table = await runQuery(spec);
           const elapsed = parseFloat((performance.now() - startTime).toFixed(2));
-
-          // Mock evaluation of expression for complex SQL
-          let sampleVal = table.rows[0]?.preview;
-
-          if (expression.includes('COUNT(CASE') || expression.includes('ROUND(')) {
-            // Evaluated completion ratio mock preview
-            sampleVal = 74.2;
-          } else if (expression.includes('DISTINCT')) {
-            sampleVal = 38.5;
-          }
+          const sampleVal = table.rows[0]?.preview;
 
           let inferred = 'DOUBLE';
           if (typeof sampleVal === 'number' && Number.isInteger(sampleVal)) {
             inferred = 'BIGINT';
+          } else if (typeof sampleVal === 'string') {
+            inferred = 'VARCHAR';
           }
 
           return {
@@ -316,3 +407,7 @@ export const useMeasureStore = create<MeasureCatalogState>()(
     }
   )
 );
+
+if (typeof window !== 'undefined') {
+  (window as any).__measureStore = useMeasureStore;
+}

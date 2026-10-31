@@ -8,20 +8,23 @@ import {
   ZoomOut,
   Maximize,
   RotateCcw,
-  Plus,
-  Compass,
   Magnet,
   Zap,
   Activity,
   Table,
   Filter,
   X,
-  Calculator,
+  Compass,
+  Calendar,
 } from 'lucide-react';
-import { KpiCard } from '../widgets/KpiCard';
-import { TimeSeriesChart } from '../widgets/TimeSeriesChart';
 import { OrbitalRadarWidget } from '../widgets/OrbitalRadarWidget';
 import { VirtualDataTable } from '../widgets/VirtualDataTable';
+import { UniversalChartRenderer } from '../widgets/UniversalChartRenderer';
+import { WidgetConfigModal } from '../widgets/WidgetConfigModal';
+import { DateRangeSlicer } from '../widgets/slicers/DateRangeSlicer';
+import { CategorySlicer } from '../widgets/slicers/CategorySlicer';
+import { PivotMatrixWidget } from '../widgets/PivotMatrixWidget';
+import { CanvasPageTabBar } from './CanvasPageTabBar';
 import { useThemeStore } from '../../store/themeStore';
 import { useCanvasStore, DEFAULT_WIDGETS } from '../../store/canvasStore';
 import { useFilterStore } from '../../store/filterStore';
@@ -30,12 +33,15 @@ import { useMeasureStore } from '../../store/measureStore';
 export const MagneticCanvas: React.FC = () => {
   const { setToast } = useThemeStore();
   const { activeFilters, clearFilter, clearAllFilters } = useFilterStore();
-  const { measures, setDrawerOpen } = useMeasureStore();
+  const { measures } = useMeasureStore();
+
   const {
     widgets,
     setWidgets,
     selectedId,
     setSelectedId,
+    configModalWidgetId,
+    setConfigModalWidgetId,
     pan,
     setPan,
     zoom,
@@ -47,6 +53,7 @@ export const MagneticCanvas: React.FC = () => {
     removeWidget,
     resetCanvas,
     zoomToFit,
+    assignMeasureToWidget,
   } = useCanvasStore();
 
   const [guides, setGuides] = useState<SnapGuide[]>([]);
@@ -136,8 +143,16 @@ export const MagneticCanvas: React.FC = () => {
     }
   };
 
-  // 3. Mousewheel Zoom (0.5x to 2.0x)
+  // 3. Mousewheel Zoom (0.5x to 2.0x) or Pan
   const handleWheel = (e: React.WheelEvent) => {
+    // If the wheel event occurred over any widget card or scrollable table/list,
+    // do not pan the canvas!
+    const target = e.target as HTMLElement | null;
+    const isInsideWidget = Boolean(target?.closest('[data-widget-container]'));
+    const isInsideScrollable = Boolean(
+      target?.closest('.overflow-auto, .overflow-y-auto, [data-scrollable="true"], table')
+    );
+
     if (e.ctrlKey || e.metaKey || isSpacePressed) {
       e.preventDefault();
       const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
@@ -145,13 +160,19 @@ export const MagneticCanvas: React.FC = () => {
         const next = Math.min(2.0, Math.max(0.5, prevZoom * zoomFactor));
         return Math.round(next * 100) / 100;
       });
-    } else {
-      // Normal trackpad / mouse scroll pans canvas
-      setPan((prev) => ({
-        x: prev.x - e.deltaX,
-        y: prev.y - e.deltaY,
-      }));
+      return;
     }
+
+    if (isInsideWidget || isInsideScrollable) {
+      // Allow internal scrolling without panning the canvas!
+      return;
+    }
+
+    // Normal trackpad / mouse scroll pans canvas only when hovering over canvas background
+    setPan((prev) => ({
+      x: prev.x - e.deltaX,
+      y: prev.y - e.deltaY,
+    }));
   };
 
   // 4. Snapping Drag Handler
@@ -221,24 +242,55 @@ export const MagneticCanvas: React.FC = () => {
 
   // Render Widget Content by Widget definition
   const renderWidgetContent = (widget: WidgetBounds) => {
-    if (widget.id.startsWith('kpi')) {
-      return <KpiCard widgetId={widget.id} assignedMeasureId={widget.measureId} />;
+    if (widget.config?.chartType === 'pivot_matrix') {
+      return (
+        <PivotMatrixWidget
+          widget={widget}
+          onOpenConfig={(w) => setConfigModalWidgetId(w.id)}
+        />
+      );
     }
-    if (widget.id.startsWith('burndown')) {
-      return <TimeSeriesChart widgetId={widget.id} assignedMeasureId={widget.measureId} />;
+    if (widget.config?.chartType === 'slicer_date') {
+      return (
+        <DateRangeSlicer
+          widget={widget}
+          onOpenConfig={() => setConfigModalWidgetId(widget.id)}
+        />
+      );
     }
-    if (widget.id.startsWith('radar')) return <OrbitalRadarWidget />;
-    if (widget.id.startsWith('grid') || widget.id.startsWith('table')) return <VirtualDataTable />;
+    if (widget.config?.chartType === 'slicer_category') {
+      return (
+        <CategorySlicer
+          widget={widget}
+          onOpenConfig={() => setConfigModalWidgetId(widget.id)}
+        />
+      );
+    }
+    if (widget.config?.chartType === 'radar' || widget.id.startsWith('radar')) {
+      return <OrbitalRadarWidget />;
+    }
+    if (
+      (widget.id === 'grid' || widget.id.startsWith('grid')) &&
+      (!widget.config || widget.config.chartType === 'table') &&
+      (!widget.config?.table || widget.config.table === 'fact_tasks')
+    ) {
+      return <VirtualDataTable />;
+    }
     return (
-      <div className="p-4 text-xs font-mono text-[var(--plx-text-muted)]">
-        Custom Analytical Widget Container
-      </div>
+      <UniversalChartRenderer
+        widget={widget}
+        onOpenConfig={(w) => setConfigModalWidgetId(w.id)}
+      />
     );
   };
 
   const handleCanvasDragOver = (e: React.DragEvent) => {
-    if (e.dataTransfer.types.includes('text/parallax-measure-id')) {
+    if (
+      e.dataTransfer.types.includes('text/parallax-measure-id') ||
+      e.dataTransfer.types.includes('text/plain')
+    ) {
       e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
     }
   };
 
@@ -253,6 +305,7 @@ export const MagneticCanvas: React.FC = () => {
       const dropY = rect ? Math.round((e.clientY - rect.top - pan.y) / zoom) : 100;
 
       const newId = `kpi-${Date.now().toString().slice(-4)}`;
+      const isSql = m?.type === 'sql';
       const newW: WidgetBounds = {
         id: newId,
         title: m?.name || 'Assigned Metric',
@@ -260,9 +313,16 @@ export const MagneticCanvas: React.FC = () => {
         y: Math.max(20, dropY - 100),
         width: 380,
         height: 230,
-        badge: m?.type === 'sql' ? 'SQL MEASURE' : 'VISUAL MEASURE',
+        badge: isSql ? 'SQL MEASURE' : 'VISUAL MEASURE',
         badgeColor: 'var(--prism-primary)',
         measureId,
+        config: {
+          chartType: 'kpi',
+          table: m?.baseTable || 'fact_tasks',
+          metricField: m?.column || (isSql ? 'task_id' : 'burn_rate'),
+          aggregation: (m?.aggregation as any) || 'SUM',
+          format: m?.format?.type || 'number',
+        },
       };
       setWidgets((prev) => [...prev, newW]);
       setSelectedId(newId);
@@ -271,11 +331,20 @@ export const MagneticCanvas: React.FC = () => {
   };
 
   const getWidgetIcon = (id: string) => {
+    const w = widgets.find((item) => item.id === id);
+    const chartType = w?.config?.chartType;
+    if (chartType === 'pivot_matrix') return Table;
+    if (chartType === 'slicer_date') return Calendar;
+    if (chartType === 'slicer_category') return Filter;
+    if (chartType === 'bar' || chartType === 'line' || chartType === 'area') return Activity;
+    if (chartType === 'donut') return Compass;
+    if (chartType === 'kpi') return Zap;
+    if (chartType === 'table') return Table;
     if (id.startsWith('kpi')) return Zap;
     if (id.startsWith('burndown')) return Activity;
     if (id.startsWith('radar')) return Compass;
     if (id.startsWith('grid') || id.startsWith('table')) return Table;
-    return undefined;
+    return Activity;
   };
 
   return (
@@ -297,6 +366,8 @@ export const MagneticCanvas: React.FC = () => {
     >
       {/* Zoomable & Pannable Transform Stage */}
       <div
+        onDragOver={handleCanvasDragOver}
+        onDrop={handleCanvasDrop}
         style={{
           transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
           transformOrigin: '0 0',
@@ -319,9 +390,15 @@ export const MagneticCanvas: React.FC = () => {
             onDragEnd={handleWidgetDragEnd}
             onResize={handleWidgetResize}
             onLockToggle={toggleLock}
+            onConfigure={(id) => setConfigModalWidgetId(id)}
             onDuplicate={handleDuplicate}
             onRemove={handleRemove}
             onResetPosition={handleResetPosition}
+            onAssignMeasure={(wId, mId) => {
+              assignMeasureToWidget(wId, mId);
+              const m = measures[mId];
+              setToast(`Assigned metric "${m?.name || mId}" to card`);
+            }}
           >
             {renderWidgetContent(widget)}
           </WidgetContainer>
@@ -380,49 +457,18 @@ export const MagneticCanvas: React.FC = () => {
 
         <button
           onClick={() => {
-            resetCanvas();
-            setToast('Canvas reset to default configuration.');
+            const res = resetCanvas();
+            if (res?.tableName && res.tableName !== 'fact_tasks') {
+              setToast(`Canvas reset to fresh dashboard for '${res.tableName}'.`);
+            } else {
+              setToast('Canvas reset to default configuration.');
+            }
           }}
-          title="Reset Layout & Positions"
-          className="px-2.5 py-1 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface)] flex items-center gap-1.5 transition-colors"
+          title="Reset Dashboard for Current Data"
+          className="px-2.5 py-1 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface)] flex items-center gap-1.5 transition-colors cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           <span>Reset</span>
-        </button>
-
-        <button
-          onClick={() => setDrawerOpen(true)}
-          title="Open The Vault (Reusable Measures & Calculations)"
-          className="px-2.5 py-1 rounded-lg bg-[var(--plx-surface)] text-[var(--plx-text)] border border-[var(--plx-border)] hover:border-[var(--prism-primary)] flex items-center gap-1.5 transition-colors group"
-        >
-          <Calculator className="w-3.5 h-3.5 text-[var(--prism-primary)] group-hover:scale-110 transition-transform" />
-          <span>The Vault</span>
-          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-[var(--plx-card)] text-[var(--prism-primary)] border border-[var(--plx-border)]">
-            {Object.keys(measures).length}
-          </span>
-        </button>
-
-        <button
-          onClick={() => {
-            const newId = `widget-${Date.now().toString().slice(-4)}`;
-            const newW: WidgetBounds = {
-              id: newId,
-              title: `Telemetry Prism #${widgets.length + 1}`,
-              x: 100 + (widgets.length % 5) * 40,
-              y: 100 + (widgets.length % 5) * 40,
-              width: 360,
-              height: 200,
-              badge: 'CUSTOM',
-              badgeColor: 'var(--prism-secondary)',
-            };
-            setWidgets((prev) => [...prev, newW]);
-            setSelectedId(newId);
-            setToast('New widget container added to canvas');
-          }}
-          className="px-2.5 py-1 rounded-lg bg-[var(--prism-primary)] text-[var(--plx-bg)] font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity"
-        >
-          <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-          <span>Add Widget</span>
         </button>
       </div>
 
@@ -471,12 +517,22 @@ export const MagneticCanvas: React.FC = () => {
         </button>
       </div>
 
+      {/* Multi-Page Workspaces Tab Bar */}
+      <CanvasPageTabBar />
+
       {/* Floating Bottom Center Helper Hint (fades on hover) */}
-      <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-60 hover:opacity-100 transition-opacity flex items-center gap-3 px-3 py-1 rounded-full bg-[var(--plx-surface)]/80 border border-[var(--plx-border)] text-[10px] font-mono text-[var(--plx-text-muted)]">
+      <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-50 hover:opacity-100 transition-opacity flex items-center gap-3 px-3 py-1 rounded-full bg-[var(--plx-surface)]/80 border border-[var(--plx-border)] text-[10px] font-mono text-[var(--plx-text-muted)]">
         <span>Hold <kbd className="px-1 py-0.5 rounded bg-[var(--plx-card)] text-[var(--plx-text)]">Alt</kbd> for micro-snap bypass</span>
         <span>•</span>
         <span><kbd className="px-1 py-0.5 rounded bg-[var(--plx-card)] text-[var(--plx-text)]">Space</kbd> + Drag or Middle-Click to pan</span>
       </div>
+
+      {/* Dynamic Widget Configuration Modal */}
+      <WidgetConfigModal
+        isOpen={Boolean(configModalWidgetId)}
+        widgetId={configModalWidgetId}
+        onClose={() => setConfigModalWidgetId(null)}
+      />
     </div>
   );
 };

@@ -1,0 +1,607 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  X,
+  BarChart3,
+  TrendingUp,
+  PieChart,
+  Zap,
+  Table as TableIcon,
+  Check,
+  Sliders,
+  Database,
+  Sparkles,
+  Calendar,
+  Filter,
+  Layers,
+} from 'lucide-react';
+import type { ChartType, DateTruncInterval } from '../canvas/canvasTypes';
+import { useCatalogStore } from '../../store/catalogStore';
+import { useCanvasStore } from '../../store/canvasStore';
+import { useThemeStore } from '../../store/themeStore';
+
+interface WidgetConfigModalProps {
+  isOpen: boolean;
+  widgetId: string | null;
+  onClose: () => void;
+}
+
+export const WidgetConfigModal: React.FC<WidgetConfigModalProps> = ({
+  isOpen,
+  widgetId,
+  onClose,
+}) => {
+  const { widgets, updateWidgetConfig, updateWidgetTitle } = useCanvasStore();
+  const { tables } = useCatalogStore();
+  const { setToast } = useThemeStore();
+
+  const activeWidget = useMemo(
+    () => widgets.find((w) => w.id === widgetId) || null,
+    [widgets, widgetId]
+  );
+
+  const [title, setTitle] = useState('');
+  const [chartType, setChartType] = useState<ChartType>('bar');
+  const [selectedTable, setSelectedTable] = useState('');
+  const [dimensionField, setDimensionField] = useState('');
+  const [metricField, setMetricField] = useState('');
+  const [dateTrunc, setDateTrunc] = useState<DateTruncInterval | undefined>(undefined);
+  const [aggregation, setAggregation] = useState<'SUM' | 'AVG' | 'COUNT' | 'MIN' | 'MAX' | 'COUNT_DISTINCT'>('SUM');
+  const [format, setFormat] = useState<'number' | 'currency' | 'percentage' | 'duration'>('number');
+  const [sortDirection, setSortDirection] = useState<'ASC' | 'DESC'>('DESC');
+  const [limit, setLimit] = useState<number>(20);
+
+  // Pivot Matrix visual state
+  const [primaryRowField, setPrimaryRowField] = useState('');
+  const [secondaryRowField, setSecondaryRowField] = useState('');
+  const [columnPivotField, setColumnPivotField] = useState('');
+  const [showSubtotals, setShowSubtotals] = useState(true);
+  const [showGrandTotals, setShowGrandTotals] = useState(true);
+  const [showHeatmap, setShowHeatmap] = useState(true);
+
+  // Sync state when active widget changes
+  useEffect(() => {
+    if (!activeWidget) return;
+    setTitle(activeWidget.title);
+
+    const cfg = activeWidget.config;
+    if (cfg) {
+      setChartType(cfg.chartType || 'bar');
+      setSelectedTable(cfg.table || tables[0]?.name || 'fact_tasks');
+      setDimensionField(cfg.dimensionField || '');
+      setDateTrunc(cfg.dateTrunc);
+      setMetricField(cfg.metricField || '');
+      setAggregation(cfg.aggregation || 'SUM');
+      setFormat(cfg.format || 'number');
+      setSortDirection(cfg.sortDirection || 'DESC');
+      setLimit(cfg.limit || 20);
+
+      // Pivot fields
+      setPrimaryRowField(cfg.rowFields?.[0] || cfg.dimensionField || '');
+      setSecondaryRowField(cfg.rowFields?.[1] || '');
+      setColumnPivotField(cfg.columnPivotField || '');
+      setShowSubtotals(cfg.showSubtotals ?? true);
+      setShowGrandTotals(cfg.showGrandTotals ?? true);
+      setShowHeatmap(cfg.showHeatmap ?? true);
+    } else {
+      // Smart defaults from table
+      const firstTable = tables[0];
+      setSelectedTable(firstTable?.name || 'fact_tasks');
+      const numCol = firstTable?.columns.find((c) => c.type === 'INT' || c.type === 'FLOAT')?.name;
+      const strCol = firstTable?.columns.find((c) => c.type === 'VARCHAR')?.name;
+      setMetricField(numCol || firstTable?.columns[0]?.name || 'id');
+      setDimensionField(strCol || firstTable?.columns[1]?.name || 'category');
+      setDateTrunc(undefined);
+
+      setPrimaryRowField(strCol || firstTable?.columns[0]?.name || '');
+      setSecondaryRowField('');
+      setColumnPivotField('');
+      setShowSubtotals(true);
+      setShowGrandTotals(true);
+      setShowHeatmap(true);
+    }
+  }, [activeWidget, tables]);
+
+  // Current table's columns
+  const currentTableColumns = useMemo(() => {
+    const table = tables.find((t) => t.name === selectedTable);
+    return table ? table.columns : [];
+  }, [tables, selectedTable]);
+
+  const selectedCol = currentTableColumns.find((c) => c.name === dimensionField);
+  const isDateColumn = selectedCol?.type === 'TIMESTAMP' || /date|time|created|day|month|year/i.test(dimensionField);
+
+  const isPivot = chartType === 'pivot_matrix';
+  const isSlicer = chartType === 'slicer_date' || chartType === 'slicer_category';
+
+  if (!isOpen || !activeWidget) return null;
+
+  const handleApply = () => {
+    const rowFields = [primaryRowField, secondaryRowField].filter(Boolean);
+
+    updateWidgetTitle(
+      activeWidget.id,
+      title.trim() ||
+        (isSlicer ? 'Interactive Filter Slicer' : isPivot ? 'Hierarchical Pivot Matrix' : 'Custom Chart')
+    );
+    updateWidgetConfig(activeWidget.id, {
+      chartType,
+      table: selectedTable,
+      dimensionField: chartType === 'table' ? undefined : (isPivot ? primaryRowField : dimensionField),
+      dateTrunc: (chartType !== 'table' && chartType !== 'kpi' && !isSlicer && !isPivot) ? dateTrunc : undefined,
+      metricField: (chartType === 'table' || isSlicer) ? undefined : metricField,
+      aggregation: isSlicer ? undefined : aggregation,
+      format: isSlicer ? undefined : format,
+      sortDirection: isSlicer ? undefined : sortDirection,
+      limit: isSlicer ? 100 : isPivot ? 1000 : limit,
+      rowFields: isPivot ? rowFields : undefined,
+      columnPivotField: isPivot ? columnPivotField || undefined : undefined,
+      showSubtotals: isPivot ? showSubtotals : undefined,
+      showGrandTotals: isPivot ? showGrandTotals : undefined,
+      showHeatmap: isPivot ? showHeatmap : undefined,
+    });
+
+    setToast(`Updated configuration for "${title || 'Widget'}"`);
+    onClose();
+  };
+
+  const chartTypes: { type: ChartType; label: string; icon: React.FC<{ className?: string }> }[] = [
+    { type: 'bar', label: 'Bar Chart', icon: BarChart3 },
+    { type: 'line', label: 'Line Chart', icon: TrendingUp },
+    { type: 'area', label: 'Area Chart', icon: Sparkles },
+    { type: 'donut', label: 'Donut Chart', icon: PieChart },
+    { type: 'kpi', label: 'KPI Metric', icon: Zap },
+    { type: 'table', label: 'Data Grid', icon: TableIcon },
+    { type: 'pivot_matrix', label: 'Pivot Matrix', icon: Layers },
+    { type: 'slicer_date', label: 'Date Slicer', icon: Calendar },
+    { type: 'slicer_category', label: 'Category Slicer', icon: Filter },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-mono select-none animate-in fade-in duration-150">
+      <div className="relative w-full max-w-lg bg-[var(--plx-surface)] border border-[var(--plx-border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+        {/* Header */}
+        <div className="p-4 border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Sliders className="w-4 h-4 text-[var(--prism-primary)]" />
+            <h3 className="font-display font-semibold text-sm text-[var(--plx-text)] tracking-wide">
+              Configure Visual Widget
+            </h3>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Content Body */}
+        <div className="p-5 flex flex-col gap-4 overflow-y-auto max-h-[75vh]">
+          {/* 1. Widget Title */}
+          <div>
+            <label className="block text-xs font-semibold text-[var(--plx-text-muted)] mb-1.5">
+              Widget Title
+            </label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Monthly Revenue by Region"
+              className="w-full px-3 py-2 rounded-lg bg-[var(--plx-card)] border border-[var(--plx-border)] text-xs text-[var(--plx-text)] focus:border-[var(--prism-primary)] outline-hidden transition-colors"
+            />
+          </div>
+
+          {/* 2. Chart Type Picker */}
+          <div>
+            <label className="block text-xs font-semibold text-[var(--plx-text-muted)] mb-1.5">
+              Visualisation Type
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {chartTypes.map(({ type, label, icon: Icon }) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setChartType(type)}
+                  className={`flex flex-col items-center gap-1.5 p-2.5 rounded-xl border text-xs transition-all ${
+                    chartType === type
+                      ? 'bg-[var(--prism-primary)]/15 border-[var(--prism-primary)] text-[var(--prism-primary)] shadow-sm'
+                      : 'bg-[var(--plx-card)] border-[var(--plx-border)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:border-[var(--plx-border-hover)]'
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  <span className="text-[11px] font-semibold text-center">{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 3. Data Source Table */}
+          <div>
+            <label className="block text-xs font-semibold text-[var(--plx-text-muted)] mb-1.5">
+              Target Data Source Table
+            </label>
+            <div className="relative">
+              <select
+                value={selectedTable}
+                onChange={(e) => {
+                  setSelectedTable(e.target.value);
+                  const tbl = tables.find((t) => t.name === e.target.value);
+                  if (tbl && tbl.columns.length > 0) {
+                    setMetricField(tbl.columns[0].name);
+                    setDimensionField(tbl.columns[1]?.name || tbl.columns[0].name);
+                  }
+                }}
+                className="w-full px-3 py-2 rounded-lg bg-[var(--plx-card)] border border-[var(--plx-border)] text-xs text-[var(--plx-text)] focus:border-[var(--prism-primary)] outline-hidden transition-colors cursor-pointer appearance-none"
+              >
+                {tables.map((t) => (
+                  <option key={t.name} value={t.name}>
+                    {t.name} ({t.format.toUpperCase()} • {t.rowCount} rows)
+                  </option>
+                ))}
+              </select>
+              <Database className="w-3.5 h-3.5 text-[var(--plx-text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          </div>
+
+          {/* 4. Slicer Target Column Well */}
+          {isSlicer && (
+            <div className="p-3.5 rounded-xl bg-[var(--prism-primary)]/10 border border-[var(--prism-primary)]/25 flex flex-col gap-2 animate-in fade-in">
+              <label className="text-xs font-semibold text-[var(--prism-primary)] flex items-center gap-1.5">
+                {chartType === 'slicer_date' ? (
+                  <>
+                    <Calendar className="w-4 h-4" />
+                    <span>Target Date / Time Column to Filter (Timeline)</span>
+                  </>
+                ) : (
+                  <>
+                    <Filter className="w-4 h-4" />
+                    <span>Target Category Column to Filter (Multi-Select)</span>
+                  </>
+                )}
+              </label>
+              <select
+                value={dimensionField}
+                onChange={(e) => setDimensionField(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-[var(--plx-card)] border border-[var(--plx-border)] text-xs text-[var(--plx-text)] focus:border-[var(--prism-primary)] outline-hidden transition-colors cursor-pointer"
+              >
+                {currentTableColumns.map((col) => (
+                  <option key={col.name} value={col.name}>
+                    {col.name} ({col.type})
+                  </option>
+                ))}
+              </select>
+              <div className="text-[10px] text-[var(--plx-text-muted)] font-mono">
+                {chartType === 'slicer_date'
+                  ? 'Controls all connected canvas charts via interactive date range slider (BETWEEN filter).'
+                  : 'Controls all connected canvas charts via multi-select checklist (IN filter).'}
+              </div>
+            </div>
+          )}
+
+          {/* 4. Pivot Matrix Configuration Well */}
+          {isPivot && (
+            <div className="p-3.5 rounded-xl bg-[var(--plx-card)] border border-[var(--prism-primary)]/40 flex flex-col gap-3 animate-in fade-in">
+              <div className="flex items-center justify-between pb-2 border-b border-[var(--plx-border)]">
+                <span className="text-xs font-semibold text-[var(--prism-primary)] flex items-center gap-1.5">
+                  <Layers className="w-4 h-4" />
+                  Pivot Matrix Hierarchy & Aggregations
+                </span>
+                <span className="text-[10px] text-[var(--plx-text-muted)]">Power BI Matrix Model</span>
+              </div>
+
+              {/* Row Hierarchy: Level 1 & Level 2 */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--plx-text-muted)] mb-1">
+                    Row Group Level 1 (Primary)
+                  </label>
+                  <select
+                    value={primaryRowField}
+                    onChange={(e) => setPrimaryRowField(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--plx-surface)] border border-[var(--plx-border)] text-xs text-[var(--plx-text)] focus:border-[var(--prism-primary)] outline-hidden cursor-pointer"
+                  >
+                    {currentTableColumns.map((col) => (
+                      <option key={col.name} value={col.name}>
+                        {col.name} ({col.type})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--plx-text-muted)] mb-1">
+                    Row Group Level 2 (Sub-Group)
+                  </label>
+                  <select
+                    value={secondaryRowField}
+                    onChange={(e) => setSecondaryRowField(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--plx-surface)] border border-[var(--plx-border)] text-xs text-[var(--plx-text)] focus:border-[var(--prism-primary)] outline-hidden cursor-pointer"
+                  >
+                    <option value="">(None - 1 Level)</option>
+                    {currentTableColumns
+                      .filter((c) => c.name !== primaryRowField)
+                      .map((col) => (
+                        <option key={col.name} value={col.name}>
+                          {col.name} ({col.type})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Column Pivot Field */}
+              <div>
+                <label className="block text-[11px] font-semibold text-[var(--plx-text-muted)] mb-1">
+                  Transposed Column Pivot (Horizontal)
+                </label>
+                <select
+                  value={columnPivotField}
+                  onChange={(e) => setColumnPivotField(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--plx-surface)] border border-[var(--plx-border)] text-xs text-[var(--plx-text)] focus:border-[var(--prism-primary)] outline-hidden cursor-pointer"
+                >
+                  <option value="">(None - Single Total Column)</option>
+                  {currentTableColumns
+                    .filter((c) => c.name !== primaryRowField && c.name !== secondaryRowField)
+                    .map((col) => (
+                      <option key={col.name} value={col.name}>
+                        {col.name} ({col.type})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              {/* Metric & Aggregation */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--plx-text-muted)] mb-1">
+                    Value Measure Column
+                  </label>
+                  <select
+                    value={metricField}
+                    onChange={(e) => setMetricField(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--plx-surface)] border border-[var(--plx-border)] text-xs text-[var(--plx-text)] focus:border-[var(--prism-primary)] outline-hidden cursor-pointer"
+                  >
+                    {currentTableColumns.map((col) => (
+                      <option key={col.name} value={col.name}>
+                        {col.name} ({col.type})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--plx-text-muted)] mb-1">
+                    Aggregation
+                  </label>
+                  <select
+                    value={aggregation}
+                    onChange={(e) => setAggregation(e.target.value as any)}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--plx-surface)] border border-[var(--plx-border)] text-xs text-[var(--plx-text)] focus:border-[var(--prism-primary)] outline-hidden cursor-pointer"
+                  >
+                    <option value="SUM">SUM (Total)</option>
+                    <option value="AVG">AVG (Average)</option>
+                    <option value="COUNT">COUNT (Rows)</option>
+                    <option value="MIN">MIN (Minimum)</option>
+                    <option value="MAX">MAX (Maximum)</option>
+                    <option value="COUNT_DISTINCT">COUNT DISTINCT</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Toggles */}
+              <div className="flex items-center justify-between pt-2 border-t border-[var(--plx-border)] text-[11px] text-[var(--plx-text)]">
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showSubtotals}
+                    onChange={(e) => setShowSubtotals(e.target.checked)}
+                    className="rounded accent-[var(--prism-primary)]"
+                  />
+                  <span>Subtotals</span>
+                </label>
+
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showGrandTotals}
+                    onChange={(e) => setShowGrandTotals(e.target.checked)}
+                    className="rounded accent-[var(--prism-primary)]"
+                  />
+                  <span>Grand Totals</span>
+                </label>
+
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showHeatmap}
+                    onChange={(e) => setShowHeatmap(e.target.checked)}
+                    className="rounded accent-[var(--prism-primary)]"
+                  />
+                  <span>Heatmap Glow</span>
+                </label>
+              </div>
+            </div>
+          )}
+
+          {/* Standard Dimension & Metric Wells (if not Table, not Slicer, not Pivot) */}
+          {chartType !== 'table' && !isSlicer && !isPivot && (
+            <div className="grid grid-cols-2 gap-3">
+              {/* Category / Dimension (X-Axis) */}
+              {chartType !== 'kpi' && (
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--plx-text-muted)] mb-1.5">
+                    Category (X-Axis Dimension)
+                  </label>
+                  <select
+                    value={dimensionField}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDimensionField(val);
+                      const col = currentTableColumns.find((c) => c.name === val);
+                      if (col?.type === 'TIMESTAMP' || /date|time|created|day|month|year/i.test(val)) {
+                        setDateTrunc('MONTH');
+                      } else {
+                        setDateTrunc(undefined);
+                      }
+                    }}
+                    className="w-full px-3 py-2 rounded-lg bg-[var(--plx-card)] border border-[var(--plx-border)] text-xs text-[var(--plx-text)] focus:border-[var(--prism-primary)] outline-hidden transition-colors cursor-pointer"
+                  >
+                    {currentTableColumns.map((col) => (
+                      <option key={col.name} value={col.name}>
+                        {col.name} ({col.type})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Auto-Date Grouping (Temporal Bucketing) */}
+              {chartType !== 'kpi' && (isDateColumn || dateTrunc) && (
+                <div className="col-span-2 p-3 rounded-xl bg-[var(--prism-primary)]/10 border border-[var(--prism-primary)]/25 animate-in fade-in">
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-[11px] font-semibold text-[var(--prism-primary)] flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5" />
+                      Auto-Date Grouping (Temporal Hierarchy)
+                    </label>
+                    <span className="text-[10px] font-mono text-[var(--plx-text-muted)]">Automatic OLAP bucket</span>
+                  </div>
+                  <div className="grid grid-cols-6 gap-1.5">
+                    {[
+                      { id: undefined, label: 'Raw' },
+                      { id: 'DAY', label: 'Day' },
+                      { id: 'WEEK', label: 'Week' },
+                      { id: 'MONTH', label: 'Month' },
+                      { id: 'QUARTER', label: 'Quarter' },
+                      { id: 'YEAR', label: 'Year' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => setDateTrunc(opt.id as any)}
+                        className={`px-2 py-1.5 text-center rounded text-[11px] font-mono font-medium border transition-colors ${
+                          dateTrunc === opt.id
+                            ? 'bg-[var(--prism-primary)] text-black font-bold border-[var(--prism-primary)] shadow-xs'
+                            : 'bg-[var(--plx-card)] border-[var(--plx-border)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Metric / Value (Y-Axis) */}
+              <div className={chartType === 'kpi' ? 'col-span-2' : ''}>
+                <label className="block text-xs font-semibold text-[var(--plx-text-muted)] mb-1.5">
+                  Metric Field (Y-Axis Value)
+                </label>
+                <select
+                  value={metricField}
+                  onChange={(e) => setMetricField(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[var(--plx-card)] border border-[var(--plx-border)] text-xs text-[var(--plx-text)] focus:border-[var(--prism-primary)] outline-hidden transition-colors cursor-pointer"
+                >
+                  {currentTableColumns.map((col) => (
+                    <option key={col.name} value={col.name}>
+                      {col.name} ({col.type})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Aggregation Function */}
+              <div>
+                <label className="block text-xs font-semibold text-[var(--plx-text-muted)] mb-1.5">
+                  Aggregation Function
+                </label>
+                <select
+                  value={aggregation}
+                  onChange={(e) => setAggregation(e.target.value as any)}
+                  className="w-full px-3 py-2 rounded-lg bg-[var(--plx-card)] border border-[var(--plx-border)] text-xs text-[var(--plx-text)] focus:border-[var(--prism-primary)] outline-hidden transition-colors cursor-pointer"
+                >
+                  <option value="SUM">SUM (Total)</option>
+                  <option value="AVG">AVG (Average)</option>
+                  <option value="COUNT">COUNT (Rows)</option>
+                  <option value="COUNT_DISTINCT">COUNT DISTINCT</option>
+                  <option value="MIN">MIN (Smallest)</option>
+                  <option value="MAX">MAX (Largest)</option>
+                </select>
+              </div>
+
+              {/* Number Formatting */}
+              <div>
+                <label className="block text-xs font-semibold text-[var(--plx-text-muted)] mb-1.5">
+                  Format
+                </label>
+                <select
+                  value={format}
+                  onChange={(e) => setFormat(e.target.value as any)}
+                  className="w-full px-3 py-2 rounded-lg bg-[var(--plx-card)] border border-[var(--plx-border)] text-xs text-[var(--plx-text)] focus:border-[var(--prism-primary)] outline-hidden transition-colors cursor-pointer"
+                >
+                  <option value="number">Number (1,234.5)</option>
+                  <option value="currency">Currency ($1,234.5)</option>
+                  <option value="percentage">Percentage (12.5%)</option>
+                  <option value="duration">Duration (e.g. 14.5s)</option>
+                </select>
+              </div>
+            </div>
+          )}
+
+          {/* 5. Sort Order & Limit (Only for standard charts) */}
+          {!isSlicer && !isPivot && (
+            <div className="grid grid-cols-2 gap-3 pt-1 border-t border-[var(--plx-border)]">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--plx-text-muted)] mb-1.5">
+                  Sort Order
+                </label>
+                <select
+                  value={sortDirection}
+                  onChange={(e) => setSortDirection(e.target.value as any)}
+                  className="w-full px-3 py-2 rounded-lg bg-[var(--plx-card)] border border-[var(--plx-border)] text-xs text-[var(--plx-text)] focus:border-[var(--prism-primary)] outline-hidden transition-colors cursor-pointer"
+                >
+                  <option value="DESC">Descending (Highest first)</option>
+                  <option value="ASC">Ascending (Lowest first)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--plx-text-muted)] mb-1.5">
+                  Max Records
+                </label>
+                <select
+                  value={limit}
+                  onChange={(e) => setLimit(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-lg bg-[var(--plx-card)] border border-[var(--plx-border)] text-xs text-[var(--plx-text)] focus:border-[var(--prism-primary)] outline-hidden transition-colors cursor-pointer"
+                >
+                  <option value={10}>Top 10</option>
+                  <option value={20}>Top 20</option>
+                  <option value={50}>Top 50</option>
+                  <option value={100}>Top 100</option>
+                </select>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="p-4 border-t border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl border border-[var(--plx-border)] text-xs text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleApply}
+            className="px-4 py-2 rounded-xl bg-[var(--prism-primary)] text-[var(--plx-bg)] font-semibold text-xs hover:opacity-90 active:scale-95 transition-all shadow-md flex items-center gap-1.5"
+          >
+            <Check className="w-4 h-4 stroke-[2.5]" />
+            Apply Changes
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

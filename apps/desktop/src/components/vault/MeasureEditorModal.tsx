@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   X,
   Sparkles,
@@ -8,8 +8,15 @@ import {
   Play,
   CheckCircle2,
   AlertTriangle,
+  Zap,
 } from 'lucide-react';
-import { useMeasureStore, MetricDefinition, AggregationType, MetricFormat } from '../../store/measureStore';
+import {
+  useMeasureStore,
+  MetricDefinition,
+  AggregationType,
+  MetricFormat,
+  TimeIntelligencePattern,
+} from '../../store/measureStore';
 import { useCatalogStore } from '../../store/catalogStore';
 import { useThemeStore } from '../../store/themeStore';
 
@@ -30,7 +37,7 @@ export const MeasureEditorModal: React.FC = () => {
   const { setToast } = useThemeStore();
 
   // Active Tab
-  const [activeTab, setActiveTab] = useState<'visual' | 'sql'>('visual');
+  const [activeTab, setActiveTab] = useState<'visual' | 'sql' | 'time'>('visual');
 
   // Form State
   const [name, setName] = useState('');
@@ -42,6 +49,10 @@ export const MeasureEditorModal: React.FC = () => {
   const [column, setColumn] = useState('burn_rate');
   const [aggregation, setAggregation] = useState<AggregationType>('SUM');
   const [sliceCondition, setSliceCondition] = useState('');
+
+  // Time Intelligence fields
+  const [timePattern, setTimePattern] = useState<TimeIntelligencePattern>('MOM_GROWTH');
+  const [timeDateCol, setTimeDateCol] = useState('order_date');
 
   // SQL Editor fields
   const [sqlExpression, setSqlExpression] = useState('');
@@ -100,24 +111,77 @@ export const MeasureEditorModal: React.FC = () => {
   const selectedTableObj = tables.find((t) => t.name === baseTable) || tables[0];
   const tableColumns = selectedTableObj?.columns || [];
 
+  const generateTimeSql = useCallback(
+    (pattern: TimeIntelligencePattern, valCol: string, agg: AggregationType, dateCol: string) => {
+      const baseAgg = `${agg}(${valCol})`;
+      switch (pattern) {
+        case 'MOM_GROWTH':
+          return `ROUND((${baseAgg} - LAG(${baseAgg}, 1) OVER (ORDER BY date_trunc('month', ${dateCol}))) / NULLIF(LAG(${baseAgg}, 1) OVER (ORDER BY date_trunc('month', ${dateCol})), 0) * 100, 1)`;
+        case 'YOY_GROWTH':
+          return `ROUND((${baseAgg} - LAG(${baseAgg}, 12) OVER (ORDER BY date_trunc('month', ${dateCol}))) / NULLIF(LAG(${baseAgg}, 12) OVER (ORDER BY date_trunc('month', ${dateCol})), 0) * 100, 1)`;
+        case 'YTD':
+          return `SUM(${baseAgg}) OVER (PARTITION BY date_part('year', ${dateCol}) ORDER BY date_trunc('month', ${dateCol}) ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)`;
+        case 'MOM_DELTA':
+          return `${baseAgg} - LAG(${baseAgg}, 1) OVER (ORDER BY date_trunc('month', ${dateCol}))`;
+        case 'ROLLING_3M':
+          return `ROUND(AVG(${baseAgg}) OVER (ORDER BY date_trunc('month', ${dateCol}) ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 1)`;
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (activeTab === 'time') {
+      const sql = generateTimeSql(timePattern, column, aggregation, timeDateCol);
+      setSqlExpression(sql);
+      if (timePattern === 'MOM_GROWTH' || timePattern === 'YOY_GROWTH') {
+        setFormatType('percentage');
+      }
+    }
+  }, [activeTab, timePattern, column, aggregation, timeDateCol, generateTimeSql]);
+
   // Temporary synthetic measure to preview compiled SQL
   const currentMeasureDraft: MetricDefinition = useMemo(() => ({
     id: editingMeasureId || 'draft',
     name,
     category,
-    type: activeTab,
+    type: activeTab === 'time' ? 'sql' : activeTab,
     baseTable,
     column,
     aggregation,
     sliceCondition,
     sqlExpression,
+    timeIntelligence:
+      activeTab === 'time'
+        ? {
+            pattern: timePattern,
+            dateColumn: timeDateCol,
+            targetMeasureOrColumn: column,
+          }
+        : undefined,
     format: {
       type: formatType,
       precision,
       currencySymbol,
     },
     description,
-  }), [editingMeasureId, name, category, activeTab, baseTable, column, aggregation, sliceCondition, sqlExpression, formatType, precision, currencySymbol, description]);
+  }), [
+    editingMeasureId,
+    name,
+    category,
+    activeTab,
+    baseTable,
+    column,
+    aggregation,
+    sliceCondition,
+    sqlExpression,
+    timePattern,
+    timeDateCol,
+    formatType,
+    precision,
+    currencySymbol,
+    description,
+  ]);
 
   const compiledSqlPreview = useMemo(() => {
     return compileMeasureToSql(currentMeasureDraft);
@@ -125,8 +189,8 @@ export const MeasureEditorModal: React.FC = () => {
 
   const handleRunTest = async () => {
     setIsTesting(true);
-    const expr = activeTab === 'sql' ? sqlExpression : compiledSqlPreview;
-    const res = await testMeasure(expr, baseTable, activeTab);
+    const expr = activeTab === 'sql' || activeTab === 'time' ? sqlExpression : compiledSqlPreview;
+    const res = await testMeasure(expr, baseTable, activeTab === 'visual' ? 'visual' : 'sql');
     setIsTesting(false);
     setTestResult({
       tested: true,
@@ -217,10 +281,30 @@ export const MeasureEditorModal: React.FC = () => {
               <Code2 className="w-3.5 h-3.5" />
               <span>Analytical SQL (DuckDB)</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('time');
+                setCategory('Time Intelligence');
+              }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all ${
+                activeTab === 'time'
+                  ? 'bg-[var(--plx-card)] text-[var(--prism-primary)] font-bold shadow-xs border border-[var(--plx-border)]'
+                  : 'text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>Time Intelligence (1-Click)</span>
+            </button>
           </div>
 
           <span className="text-[10px] text-[var(--plx-text-muted)] hidden sm:inline">
-            {activeTab === 'visual' ? '80% of use cases: Aggr + Condition' : 'Power users: Windowing & Ratios'}
+            {activeTab === 'visual'
+              ? 'No-code aggr + condition'
+              : activeTab === 'time'
+              ? '1-click MoM, YoY, YTD windowing'
+              : 'Power users: Custom DuckDB SQL'}
           </span>
         </div>
 
@@ -403,6 +487,116 @@ export const MeasureEditorModal: React.FC = () => {
                       {col.name}
                     </button>
                   ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: 1-Click Time Intelligence Builder */}
+          {activeTab === 'time' && (
+            <div className="p-4 rounded-xl border border-[var(--prism-primary)]/40 bg-[var(--plx-card)]/50 space-y-3.5 animate-in fade-in duration-150">
+              <div className="flex items-center justify-between pb-2 border-b border-[var(--plx-border)]">
+                <span className="text-xs font-semibold text-[var(--prism-primary)] flex items-center gap-1.5">
+                  <Zap className="w-4 h-4 text-[var(--prism-warning)]" />
+                  Time Intelligence Template
+                </span>
+                <span className="text-[10px] text-[var(--plx-text-muted)] font-mono">
+                  DuckDB Window Function Synthesizer
+                </span>
+              </div>
+
+              {/* Pattern Selector */}
+              <div>
+                <label className="block text-[11px] text-[var(--plx-text-muted)] mb-1.5">
+                  Calculation Pattern
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  {[
+                    { id: 'MOM_GROWTH', label: 'MoM Growth %', desc: 'Month-over-Month % change' },
+                    { id: 'YOY_GROWTH', label: 'YoY Growth %', desc: 'Year-over-Year % change' },
+                    { id: 'YTD', label: 'YTD Running Total', desc: 'Cumulative sum within year' },
+                    { id: 'MOM_DELTA', label: 'MoM Variance ($)', desc: 'Absolute month delta' },
+                    { id: 'ROLLING_3M', label: 'Rolling 3M Avg', desc: '3-month moving average' },
+                  ].map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setTimePattern(p.id as TimeIntelligencePattern);
+                        setName(`${tableColumns.find((c) => c.name === column)?.name || 'Metric'} ${p.label}`);
+                      }}
+                      className={`p-2 rounded-lg border text-left transition-all ${
+                        timePattern === p.id
+                          ? 'bg-[var(--prism-primary)]/15 border-[var(--prism-primary)] text-[var(--prism-primary)] font-bold'
+                          : 'bg-[var(--plx-surface)] border-[var(--plx-border)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
+                      }`}
+                    >
+                      <div className="text-[11px] font-semibold">{p.label}</div>
+                      <div className="text-[9px] opacity-70 font-normal">{p.desc}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Measure Column & Date Column Inputs */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] text-[var(--plx-text-muted)] mb-1">
+                    Value Column
+                  </label>
+                  <select
+                    value={column}
+                    onChange={(e) => setColumn(e.target.value)}
+                    className="w-full px-2.5 py-1.5 bg-[var(--plx-surface)] text-[var(--plx-text)] rounded-lg border border-[var(--plx-border)] focus:border-[var(--plx-border-focus)] outline-none cursor-pointer"
+                  >
+                    {tableColumns.map((col) => (
+                      <option key={col.name} value={col.name}>
+                        {col.name} ({col.type})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] text-[var(--plx-text-muted)] mb-1">
+                    Aggregation
+                  </label>
+                  <select
+                    value={aggregation}
+                    onChange={(e) => setAggregation(e.target.value as any)}
+                    className="w-full px-2.5 py-1.5 bg-[var(--plx-surface)] text-[var(--plx-text)] rounded-lg border border-[var(--plx-border)] focus:border-[var(--plx-border-focus)] outline-none cursor-pointer"
+                  >
+                    <option value="SUM">SUM (Total)</option>
+                    <option value="AVG">AVG (Average)</option>
+                    <option value="COUNT">COUNT (Rows)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] text-[var(--plx-text-muted)] mb-1">
+                    Timeline Date Column
+                  </label>
+                  <select
+                    value={timeDateCol}
+                    onChange={(e) => setTimeDateCol(e.target.value)}
+                    className="w-full px-2.5 py-1.5 bg-[var(--plx-surface)] text-[var(--plx-text)] rounded-lg border border-[var(--plx-border)] focus:border-[var(--plx-border-focus)] outline-none cursor-pointer"
+                  >
+                    {tableColumns.map((col) => (
+                      <option key={col.name} value={col.name}>
+                        {col.name} ({col.type})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Synthesized SQL Window Code Preview */}
+              <div>
+                <label className="block text-[10px] text-[var(--plx-text-muted)] mb-1">
+                  Synthesized DuckDB Window Function (Auto-Generated)
+                </label>
+                <div className="p-2.5 rounded-lg bg-[var(--plx-bg)] border border-[var(--plx-border)] text-[10px] text-[var(--prism-primary)] font-mono break-all select-all">
+                  {sqlExpression || generateTimeSql(timePattern, column, aggregation, timeDateCol)}
                 </div>
               </div>
             </div>

@@ -38,6 +38,7 @@ export const TheConstellationView: React.FC = () => {
     setSelectedEdgeId,
     autoLayoutStarSchema,
     autoDetectRelationships,
+    pruneOrphanedRelationships,
     validateSchema,
     ensureNodesExist,
     resetToDefaultStarSchema,
@@ -91,12 +92,13 @@ export const TheConstellationView: React.FC = () => {
   const canvasRef = useRef<HTMLDivElement>(null);
   const portRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
-  // Ensure all loaded catalog tables exist in relationship nodes
+  // Ensure all loaded catalog tables exist in relationship nodes, and prune any orphaned relationships
   useEffect(() => {
     if (tables.length > 0) {
       ensureNodesExist(tables.map((t) => ({ name: t.name, type: t.type })));
+      pruneOrphanedRelationships(tables);
     }
-  }, [tables, ensureNodesExist]);
+  }, [tables, ensureNodesExist, pruneOrphanedRelationships]);
 
   // Convert screen coordinates to canvas coordinate space
   const screenToCanvas = useCallback(
@@ -111,11 +113,15 @@ export const TheConstellationView: React.FC = () => {
     [pan, zoom]
   );
 
-  // Helper to compute port coordinates on a table node
+  // Helper to compute deterministic port coordinates on a table node in local canvas space
   const getPortCoordinates = useCallback(
-    (tableName: string, columnName: string, preferSide?: 'left' | 'right', otherNodeX?: number): Point => {
+    (tableName: string, columnName: string, preferSide?: 'left' | 'right', otherNodeX?: number): Point | null => {
       const node = nodes[tableName];
-      if (!node) return { x: 0, y: 0 };
+      const tableObj = tables.find((t) => t.name === tableName);
+      if (!node || !tableObj) return null;
+
+      const colIndex = tableObj.columns.findIndex((c) => c.name === columnName);
+      if (colIndex < 0) return null;
 
       // Pick cleanest horizontal port side
       let side: 'left' | 'right' = preferSide || 'right';
@@ -123,30 +129,13 @@ export const TheConstellationView: React.FC = () => {
         side = otherNodeX < node.x ? 'left' : 'right';
       }
 
-      // 1. Try registered DOM element position first for sub-pixel accuracy
-      const key = `${tableName}:${columnName}:${side}`;
-      const el = portRefs.current.get(key);
-      if (el && canvasRef.current) {
-        const elRect = el.getBoundingClientRect();
-        const canvasRect = canvasRef.current.getBoundingClientRect();
-        return {
-          x: (elRect.left + elRect.width / 2 - canvasRect.left - pan.x) / zoom,
-          y: (elRect.top + elRect.height / 2 - canvasRect.top - pan.y) / zoom,
-        };
-      }
-
-      // 2. Fallback mathematical coordinate if DOM element not yet measured
-      const tableObj = tables.find((t) => t.name === tableName);
-      const colIndex = tableObj ? tableObj.columns.findIndex((c) => c.name === columnName) : 0;
-      const safeIndex = colIndex >= 0 ? colIndex : 0;
-
       const portX = side === 'left' ? node.x : node.x + 256;
-      // Header is ~47px, padding 4px, row height ~29px, center is 14.5px
-      const portY = node.y + 51 + safeIndex * 29 + 14.5;
+      // Header is ~48px, p-1 padding is 4px, row height is 32px, center is 16px
+      const portY = node.y + 49 + colIndex * 32 + 16;
 
       return { x: portX, y: portY };
     },
-    [nodes, tables, pan.x, pan.y, zoom]
+    [nodes, tables]
   );
 
   // Form a new relationship between two table columns
@@ -318,6 +307,7 @@ export const TheConstellationView: React.FC = () => {
     if (!connectingSource) {
       // First click: select as source
       const portPt = getPortCoordinates(tableName, columnName);
+      if (!portPt) return;
       setConnectingSource({
         tableName,
         columnName,
@@ -355,8 +345,8 @@ export const TheConstellationView: React.FC = () => {
       tableName,
       columnName,
       side,
-      startX: exactPortPt.x || pt.x,
-      startY: exactPortPt.y || pt.y,
+      startX: exactPortPt?.x ?? pt.x,
+      startY: exactPortPt?.y ?? pt.y,
     });
     setMouseCanvasPos(pt);
   };
@@ -404,11 +394,27 @@ export const TheConstellationView: React.FC = () => {
     }
   };
 
-  // Wheel zoom
+  // Smooth wheel zoom centered on cursor
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
+    if (!canvasRef.current) return;
+
     const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
-    setZoom((prev) => Math.min(2.0, Math.max(0.4, parseFloat((prev * zoomFactor).toFixed(3)))));
+    const newZoom = Math.min(2.0, Math.max(0.4, parseFloat((zoom * zoomFactor).toFixed(3))));
+    if (newZoom === zoom) return;
+
+    const rect = canvasRef.current.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+
+    const canvasX = (mouseX - pan.x) / zoom;
+    const canvasY = (mouseY - pan.y) / zoom;
+
+    setPan({
+      x: mouseX - canvasX * newZoom,
+      y: mouseY - canvasY * newZoom,
+    });
+    setZoom(newZoom);
   };
 
   const handleZoomIn = () => setZoom((prev) => Math.min(2.0, parseFloat((prev + 0.15).toFixed(2))));
@@ -421,13 +427,16 @@ export const TheConstellationView: React.FC = () => {
 
   // Auto-Layout & Auto-Wiring Execution
   const handleAutoLayoutAndWire = () => {
-    // 1. Arrange nodes into a clean horizontal Star Schema layout
+    // 1. Prune any stale/ghost relationships first
+    pruneOrphanedRelationships(tables);
+
+    // 2. Arrange nodes into a clean horizontal Star Schema layout
     autoLayoutStarSchema(tables.map((t) => ({ name: t.name, type: t.type })));
 
-    // 2. Auto-detect any missing foreign key relationships
+    // 3. Auto-detect any missing foreign key relationships
     const newRels = autoDetectRelationships(tables);
 
-    // 3. Reset viewport to center the layout
+    // 4. Reset viewport to center the layout
     setPan({ x: 50, y: 40 });
     setZoom(0.95);
 
@@ -440,6 +449,7 @@ export const TheConstellationView: React.FC = () => {
 
   // Auto-Detect Relationships only
   const handleAutoDetectOnly = () => {
+    pruneOrphanedRelationships(tables);
     const added = autoDetectRelationships(tables);
     if (added > 0) {
       setToast(`Auto-detected and created ${added} new Star-Schema relationship(s)`);
@@ -531,13 +541,13 @@ export const TheConstellationView: React.FC = () => {
           {/* Reset Layout Button */}
           <button
             onClick={() => {
-              resetToDefaultStarSchema();
+              resetToDefaultStarSchema(tables);
               setPan({ x: 50, y: 40 });
               setZoom(1.0);
-              setToast('Reset to default Star Schema configuration');
+              setToast('Reset to clean Star Schema layout for active data');
             }}
             className="p-1.5 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--plx-border)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors"
-            title="Reset Model to Default Layout"
+            title="Reset Model to Clean Layout"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -657,12 +667,25 @@ export const TheConstellationView: React.FC = () => {
 
             {/* Existing Star-Schema Relationships */}
             {relationships.map((rel) => {
+              // 1. Both tables must exist in active catalog
+              const fromTable = tables.find((t) => t.name === rel.fromTable);
+              const toTable = tables.find((t) => t.name === rel.toTable);
+              if (!fromTable || !toTable) return null;
+
+              // 2. Both columns must exist in respective tables
+              const fromCol = fromTable.columns.find((c) => c.name === rel.fromColumn);
+              const toCol = toTable.columns.find((c) => c.name === rel.toColumn);
+              if (!fromCol || !toCol) return null;
+
+              // 3. Both nodes must have layout positions
               const fromNode = nodes[rel.fromTable];
               const toNode = nodes[rel.toTable];
               if (!fromNode || !toNode) return null;
 
+              // 4. Compute ports; if either is null, never draw dangling ghost line
               const startPt = getPortCoordinates(rel.fromTable, rel.fromColumn, undefined, toNode.x);
               const endPt = getPortCoordinates(rel.toTable, rel.toColumn, undefined, fromNode.x);
+              if (!startPt || !endPt) return null;
 
               return (
                 <RelationshipEdge

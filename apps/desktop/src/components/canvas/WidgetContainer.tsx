@@ -8,6 +8,8 @@ import {
   Copy,
   Trash2,
   Maximize2,
+  Sliders,
+  Sparkles,
 } from 'lucide-react';
 import { WidgetBounds } from './canvasTypes';
 
@@ -26,6 +28,8 @@ interface WidgetContainerProps {
   onDuplicate?: (id: string) => void;
   onRemove?: (id: string) => void;
   onResetPosition?: (id: string) => void;
+  onConfigure?: (id: string) => void;
+  onAssignMeasure?: (widgetId: string, measureId: string) => void;
 }
 
 type ResizeDirection = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
@@ -45,10 +49,43 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
   onDuplicate,
   onRemove,
   onResetPosition,
+  onConfigure,
+  onAssignMeasure,
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [isMetricDragOver, setIsMetricDragOver] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const handleCardDragOver = (e: React.DragEvent) => {
+    if (
+      e.dataTransfer.types.includes('text/parallax-measure-id') ||
+      e.dataTransfer.types.includes('text/plain')
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'copy';
+      if (!isMetricDragOver) {
+        setIsMetricDragOver(true);
+      }
+    }
+  };
+
+  const handleCardDragLeave = (e: React.DragEvent) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsMetricDragOver(false);
+    }
+  };
+
+  const handleCardDrop = (e: React.DragEvent) => {
+    const measureId = e.dataTransfer.getData('text/parallax-measure-id');
+    if (measureId) {
+      e.preventDefault();
+      e.stopPropagation();
+      setIsMetricDragOver(false);
+      onAssignMeasure?.(widget.id, measureId);
+    }
+  };
 
   // Drag tracking refs
   const dragStartPos = useRef({ x: widget.x, y: widget.y });
@@ -155,6 +192,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
   return (
     <div
       ref={containerRef}
+      data-widget-container="true"
       onClick={(e) => {
         e.stopPropagation();
         onSelect(widget.id);
@@ -168,64 +206,87 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
       }}
       className={`absolute left-0 top-0 select-none ${isSelected ? 'z-30' : 'z-10'}`}
     >
-      {/* Quick Action Toolbar on Hover / Selection */}
+      {/* Quick Action Toolbar on Hover / Selection with Seamless Hover Bridge */}
       {(isHovered || isSelected) && (
-        <div className="absolute -top-9 right-1 flex items-center gap-1 p-1 rounded-lg bg-[var(--plx-surface)]/95 backdrop-blur-md border border-[var(--plx-border)] shadow-xl z-40 text-xs font-mono animate-in fade-in duration-100">
-          {/* Lock / Unlock Toggle */}
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onLockToggle?.(widget.id);
-            }}
-            title={widget.locked ? 'Unlock Position' : 'Lock Position'}
-            className={`p-1 rounded transition-colors ${
-              widget.locked
-                ? 'text-[var(--prism-warning)] bg-[var(--prism-warning)]/15'
-                : 'text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)]'
-            }`}
-          >
-            {widget.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-          </button>
+        <div className="absolute -top-10 right-1 pt-2 pb-2 z-40">
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--plx-surface)]/95 backdrop-blur-md border border-[var(--plx-border)] shadow-xl text-xs font-mono animate-in fade-in duration-100">
+            {/* Lock / Unlock Toggle */}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onLockToggle?.(widget.id);
+              }}
+              title={widget.locked ? 'Unlock Position' : 'Lock Position'}
+              className={`p-1 rounded transition-colors cursor-pointer ${
+                widget.locked
+                  ? 'text-[var(--prism-warning)] bg-[var(--prism-warning)]/15 hover:bg-[var(--prism-warning)]/25'
+                  : 'text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)]'
+              }`}
+            >
+              {widget.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+            </button>
 
-          {/* Duplicate Card */}
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onDuplicate?.(widget.id);
-            }}
-            title="Duplicate Card"
-            className="p-1 rounded text-[var(--plx-text-muted)] hover:text-[var(--prism-primary)] hover:bg-[var(--plx-card)] transition-colors"
-          >
-            <Copy className="w-3.5 h-3.5" />
-          </button>
+            {/* Duplicate Card */}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onDuplicate?.(widget.id);
+              }}
+              title="Duplicate Card"
+              className="p-1 rounded text-[var(--plx-text-muted)] hover:text-[var(--prism-primary)] hover:bg-[var(--plx-card)] transition-colors cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+            </button>
 
-          {/* Remove Card */}
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onRemove?.(widget.id);
-            }}
-            title="Remove Card"
-            className="p-1 rounded text-[var(--plx-text-muted)] hover:text-[var(--prism-danger)] hover:bg-[var(--plx-card)] transition-colors"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
+            {/* Remove Card */}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onRemove?.(widget.id);
+              }}
+              title="Remove Card"
+              className="p-1 rounded text-[var(--plx-text-muted)] hover:text-[var(--prism-danger)] hover:bg-[var(--plx-card)] transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
       {/* Inner Card Container (Handles Rounded Corners, Surface Fill, and Content Clipping) */}
       <div
+        onDragOver={handleCardDragOver}
+        onDragLeave={handleCardDragLeave}
+        onDrop={handleCardDrop}
         style={{
-          boxShadow: isSelected
+          boxShadow: isMetricDragOver
+            ? '0 0 28px -2px var(--plx-accent-glow), 0 16px 36px -8px rgba(0, 0, 0, 0.6)'
+            : isSelected
             ? '0 16px 36px -8px rgba(0, 0, 0, 0.6), 0 0 20px -2px var(--plx-accent-glow)'
             : '0 8px 24px -6px rgba(0, 0, 0, 0.4)',
         }}
-        className={`w-full h-full rounded-xl bg-[var(--plx-card)] backdrop-blur-md transition-shadow duration-150 border flex flex-col overflow-hidden ${
-          isSelected
+        className={`w-full h-full rounded-xl bg-[var(--plx-card)] backdrop-blur-md transition-all duration-150 border flex flex-col overflow-hidden relative ${
+          isMetricDragOver
+            ? 'border-[var(--prism-primary)] ring-2 ring-[var(--prism-primary)] scale-[1.01]'
+            : isSelected
             ? 'border-[var(--plx-border-focus)] ring-1 ring-[var(--plx-border-focus)]'
             : 'border-[var(--plx-border)] hover:border-[var(--plx-border-hover)]'
         }`}
       >
+        {/* Metric Drag-Over Drop Target Overlay */}
+        {isMetricDragOver && (
+          <div className="absolute inset-0 z-50 bg-[var(--plx-surface)]/90 backdrop-blur-xs rounded-xl flex flex-col items-center justify-center gap-2 border-2 border-[var(--prism-primary)] pointer-events-none animate-in fade-in duration-100 font-mono">
+            <div className="w-10 h-10 rounded-full bg-[var(--prism-primary)]/20 border border-[var(--prism-primary)] flex items-center justify-center text-[var(--prism-primary)]">
+              <Sparkles className="w-5 h-5 animate-pulse" />
+            </div>
+            <span className="font-bold text-xs text-[var(--plx-text)] tracking-wider">
+              DROP TO ASSIGN MEASURE
+            </span>
+            <span className="text-[10px] text-[var(--prism-primary)]">
+              Apply to {widget.title}
+            </span>
+          </div>
+        )}
         {/* Header Bar: Drag Handle */}
         <div
           {...(widget.locked ? {} : bindDrag())}
@@ -238,7 +299,17 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
             {!widget.locked ? (
               <GripHorizontal className="w-4 h-4 text-[var(--plx-text-muted)] hover:text-[var(--prism-primary)] transition-colors" />
             ) : (
-              <Lock className="w-3.5 h-3.5 text-[var(--prism-warning)]" />
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onLockToggle?.(widget.id);
+                }}
+                title="Locked (Click to Unlock)"
+                className="p-1 -m-1 rounded-md text-[var(--prism-warning)] hover:bg-[var(--prism-warning)]/20 transition-all cursor-pointer group flex items-center justify-center"
+              >
+                <Lock className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
+              </button>
             )}
             {Icon && <Icon className="w-4 h-4 text-[var(--prism-primary)]" />}
             <span className="font-display font-medium text-xs tracking-wide text-[var(--plx-text)]">
@@ -255,10 +326,22 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
           </div>
 
           {/* Right: Coordinates & Context Menu */}
-          <div className="flex items-center gap-2 relative">
-            <span className="text-[10px] font-mono text-[var(--plx-text-muted)] opacity-70">
+          <div className="flex items-center gap-1.5 relative">
+            <span className="text-[10px] font-mono text-[var(--plx-text-muted)] opacity-70 mr-1">
               {Math.round(widget.x)},{Math.round(widget.y)}
             </span>
+
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onConfigure?.(widget.id);
+              }}
+              title="Configure Chart Dimensions & Metrics"
+              className="p-1 rounded hover:bg-[var(--plx-surface)] text-[var(--plx-text-muted)] hover:text-[var(--prism-primary)] transition-colors"
+            >
+              <Sliders className="w-3.5 h-3.5" />
+            </button>
+
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -271,6 +354,17 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
 
             {isMenuOpen && (
               <div className="absolute right-0 top-7 w-44 rounded-lg border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl py-1 z-50 text-xs">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onConfigure?.(widget.id);
+                    setIsMenuOpen(false);
+                  }}
+                  className="w-full px-3 py-1.5 text-left text-[var(--plx-text)] hover:bg-[var(--plx-card)] flex items-center gap-2"
+                >
+                  <Sliders className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
+                  Configure Chart
+                </button>
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -330,7 +424,12 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
         </div>
 
         {/* Card Content Body */}
-        <div className="flex-1 min-h-0 p-4 flex flex-col overflow-hidden">{children}</div>
+        <div
+          onWheel={(e) => e.stopPropagation()}
+          className="flex-1 min-h-0 p-4 flex flex-col overflow-hidden"
+        >
+          {children}
+        </div>
       </div>
 
       {/* 8-Point Resize Handles (Full, Unclipped Circles Positioned Centered on the Boundary) */}

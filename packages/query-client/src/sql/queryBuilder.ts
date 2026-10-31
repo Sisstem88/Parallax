@@ -1,0 +1,230 @@
+export interface QueryFilter {
+  field: string;
+  table?: string;
+  column?: string;
+  operator: 'EQUALS' | 'NOT_EQUALS' | 'IN' | 'BETWEEN' | 'GREATER_THAN' | 'LESS_THAN';
+  values: (string | number | boolean)[];
+}
+
+export interface MeasureSpec {
+  field?: string;
+  aggregation?: 'COUNT' | 'SUM' | 'AVG' | 'MIN' | 'MAX' | 'COUNT_DISTINCT';
+  alias?: string;
+  sqlExpression?: string;
+}
+
+export interface JoinSpec {
+  table: string;
+  on: [string, string];
+  type?: 'LEFT' | 'INNER';
+}
+
+export type DateTruncInterval = 'YEAR' | 'QUARTER' | 'MONTH' | 'WEEK' | 'DAY';
+
+export interface DimensionSpec {
+  field: string;
+  alias?: string;
+  dateTrunc?: DateTruncInterval;
+}
+
+export type DimensionItem = string | DimensionSpec;
+
+export interface QuerySpec {
+  table: string;
+  joins?: JoinSpec[];
+  dimensions?: DimensionItem[];
+  measures?: MeasureSpec[];
+  filters?: QueryFilter[];
+  groupBy?: string[];
+  orderBy?: Array<{ field: string; direction: 'ASC' | 'DESC' }>;
+  limit?: number;
+}
+
+/**
+ * Quotes an identifier (table or column name) safely for DuckDB SQL.
+ */
+function quoteIdent(ident: string): string {
+  if (ident.includes('.')) {
+    return ident.split('.').map(p => `"${p.replace(/"/g, '""')}"`).join('.');
+  }
+  return `"${ident.replace(/"/g, '""')}"`;
+}
+
+/**
+ * Quotes a SQL literal value safely.
+ */
+function quoteLiteral(val: string | number | boolean): string {
+  if (typeof val === 'number') return String(val);
+  if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
+  return `'${String(val).replace(/'/g, "''")}'`;
+}
+
+/**
+ * Builds an ANSI SQL aggregation expression from a MeasureSpec.
+ */
+function buildMeasureSql(measure: MeasureSpec): string {
+  const alias = measure.alias ? ` AS "${measure.alias.replace(/"/g, '""')}"` : '';
+
+  if (measure.sqlExpression) {
+    return `${measure.sqlExpression}${alias}`;
+  }
+
+  const col = !measure.field || measure.field === '*' ? '*' : quoteIdent(measure.field);
+
+  switch (measure.aggregation) {
+    case 'COUNT':
+      return `COUNT(${col})${alias}`;
+    case 'COUNT_DISTINCT':
+      return `COUNT(DISTINCT ${col})${alias}`;
+    case 'SUM':
+      return `CAST(COALESCE(SUM(${col}), 0) AS DOUBLE)${alias}`;
+    case 'AVG':
+      return `ROUND(CAST(AVG(${col}) AS DOUBLE), 2)${alias}`;
+    case 'MIN':
+      return `MIN(${col})${alias}`;
+    case 'MAX':
+      return `MAX(${col})${alias}`;
+    default:
+      return `COUNT(${col})${alias}`;
+  }
+}
+
+/**
+ * Builds a WHERE condition predicate from a QueryFilter.
+ */
+function buildFilterSql(filter: QueryFilter): string {
+  const colIdent = quoteIdent(filter.field || `${filter.table}.${filter.column}`);
+  const vals = filter.values;
+
+  if (!vals || vals.length === 0) return '1=1';
+
+  switch (filter.operator) {
+    case 'EQUALS':
+      return `${colIdent} = ${quoteLiteral(vals[0])}`;
+    case 'NOT_EQUALS':
+      return `${colIdent} != ${quoteLiteral(vals[0])}`;
+    case 'IN':
+      return `${colIdent} IN (${vals.map(quoteLiteral).join(', ')})`;
+    case 'BETWEEN':
+      if (vals.length >= 2) {
+        return `${colIdent} BETWEEN ${quoteLiteral(vals[0])} AND ${quoteLiteral(vals[1])}`;
+      }
+      return `${colIdent} >= ${quoteLiteral(vals[0])}`;
+    case 'GREATER_THAN':
+      return `${colIdent} > ${quoteLiteral(vals[0])}`;
+    case 'LESS_THAN':
+      return `${colIdent} < ${quoteLiteral(vals[0])}`;
+    default:
+      return `${colIdent} = ${quoteLiteral(vals[0])}`;
+  }
+}
+
+/**
+ * Compiles a declarative QuerySpec into standard DuckDB ANSI SQL.
+ */
+export function compileQuerySpecToSql(spec: QuerySpec): string {
+  if (!spec.table) {
+    throw new Error('QuerySpec must specify a base table.');
+  }
+
+  const selectParts: string[] = [];
+  const dims = spec.dimensions || [];
+  const measures = spec.measures || [];
+  const autoGroupByParts: string[] = [];
+
+  // Add dimensions
+  dims.forEach((d) => {
+    if (typeof d === 'string') {
+      if (d.includes('.')) {
+        selectParts.push(`${quoteIdent(d)} AS "${d.replace(/"/g, '""')}"`);
+      } else {
+        selectParts.push(quoteIdent(d));
+      }
+      autoGroupByParts.push(quoteIdent(d));
+    } else {
+      const alias = d.alias || d.field;
+      const colIdent = quoteIdent(d.field);
+      if (d.dateTrunc) {
+        let dateExpr = '';
+        switch (d.dateTrunc) {
+          case 'YEAR':
+            dateExpr = `STRFTIME(TRY_CAST(${colIdent} AS TIMESTAMP), '%Y')`;
+            break;
+          case 'QUARTER':
+            dateExpr = `CONCAT(STRFTIME(TRY_CAST(${colIdent} AS TIMESTAMP), '%Y'), '-Q', QUARTER(TRY_CAST(${colIdent} AS TIMESTAMP)))`;
+            break;
+          case 'MONTH':
+            dateExpr = `STRFTIME(TRY_CAST(${colIdent} AS TIMESTAMP), '%Y-%m')`;
+            break;
+          case 'WEEK':
+            dateExpr = `STRFTIME(TRY_CAST(${colIdent} AS TIMESTAMP), '%Y-W%W')`;
+            break;
+          case 'DAY':
+            dateExpr = `STRFTIME(TRY_CAST(${colIdent} AS TIMESTAMP), '%Y-%m-%d')`;
+            break;
+          default:
+            dateExpr = `STRFTIME(TRY_CAST(${colIdent} AS TIMESTAMP), '%Y-%m-%d')`;
+        }
+        selectParts.push(`${dateExpr} AS "${alias.replace(/"/g, '""')}"`);
+        autoGroupByParts.push(dateExpr);
+      } else if (d.alias) {
+        selectParts.push(`${colIdent} AS "${d.alias.replace(/"/g, '""')}"`);
+        autoGroupByParts.push(`"${d.alias.replace(/"/g, '""')}"`);
+      } else if (d.field.includes('.')) {
+        selectParts.push(`${colIdent} AS "${d.field.replace(/"/g, '""')}"`);
+        autoGroupByParts.push(colIdent);
+      } else {
+        selectParts.push(colIdent);
+        autoGroupByParts.push(colIdent);
+      }
+    }
+  });
+
+  // Add measures
+  measures.forEach((m) => {
+    selectParts.push(buildMeasureSql(m));
+  });
+
+  // Fallback if neither dimensions nor measures specified
+  if (selectParts.length === 0) {
+    selectParts.push('*');
+  }
+
+  let sql = `SELECT ${selectParts.join(', ')}\nFROM ${quoteIdent(spec.table)}`;
+
+  // Add JOINs
+  if (spec.joins && spec.joins.length > 0) {
+    spec.joins.forEach((j) => {
+      const joinType = j.type || 'LEFT';
+      const [fromCol, toCol] = j.on;
+      sql += `\n${joinType} JOIN ${quoteIdent(j.table)} ON ${quoteIdent(`${spec.table}.${fromCol}`)} = ${quoteIdent(`${j.table}.${toCol}`)}`;
+    });
+  }
+
+  // Add WHERE filters
+  if (spec.filters && spec.filters.length > 0) {
+    const whereClauses = spec.filters.map(buildFilterSql);
+    sql += `\nWHERE ${whereClauses.join(' AND ')}`;
+  }
+
+  // Add GROUP BY
+  const groupByCols = spec.groupBy
+    ? spec.groupBy.map(quoteIdent)
+    : (measures.length > 0 && autoGroupByParts.length > 0 ? autoGroupByParts : []);
+  if (groupByCols.length > 0) {
+    sql += `\nGROUP BY ${groupByCols.join(', ')}`;
+  }
+
+  // Add ORDER BY
+  if (spec.orderBy && spec.orderBy.length > 0) {
+    const orderClauses = spec.orderBy.map((o) => `${quoteIdent(o.field)} ${o.direction}`);
+    sql += `\nORDER BY ${orderClauses.join(', ')}`;
+  }
+
+  // Add LIMIT
+  if (spec.limit && spec.limit > 0) {
+    sql += `\nLIMIT ${spec.limit}`;
+  }
+
+  return `${sql};`;
+}

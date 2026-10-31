@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { runQuery, QuerySpec, QueryFilter, ArrowTable, setMemoryCatalogCache } from '@parallax/query-client';
+import { runQuery, QuerySpec, QueryFilter, ArrowTable } from '@parallax/query-client';
 import { useFilterStore } from '../store/filterStore';
 import { useCatalogStore } from '../store/catalogStore';
 
@@ -23,17 +23,6 @@ export function useWidgetQuery(widgetId: string, baseSpec: QuerySpec): UseWidget
   const [error, setError] = useState<string | null>(null);
   const [lastExecuted, setLastExecuted] = useState<number>(Date.now());
   const [manualTrigger, setManualTrigger] = useState<number>(0);
-
-  // Sync catalog tables into query client memory cache
-  useEffect(() => {
-    if (tables && tables.length > 0) {
-      const cacheMap: Record<string, Record<string, any>[]> = {};
-      tables.forEach((t) => {
-        cacheMap[t.name] = t.previewRows;
-      });
-      setMemoryCatalogCache(cacheMap);
-    }
-  }, [tables]);
 
   // 1. Merge active filters with Self-Filter Exclusion
   const { mergedSpec, isFiltered } = useMemo(() => {

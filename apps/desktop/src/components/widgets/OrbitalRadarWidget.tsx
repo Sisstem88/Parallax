@@ -140,6 +140,11 @@ export const OrbitalRadarWidget: React.FC = () => {
               <stop offset="0%" stopColor="var(--prism-primary)" stopOpacity="0.4" />
               <stop offset="100%" stopColor="var(--prism-primary)" stopOpacity="0.0" />
             </radialGradient>
+            {/* Trailing fade gradient for the rotating sweep cone */}
+            <linearGradient id="radarSweepGradient" x1="0%" y1="100%" x2="0%" y2="0%">
+              <stop offset="0%" stopColor="var(--prism-primary)" stopOpacity="0.25" />
+              <stop offset="100%" stopColor="var(--prism-primary)" stopOpacity="0.0" />
+            </linearGradient>
           </defs>
 
           {/* Crosshairs */}
@@ -234,18 +239,58 @@ export const OrbitalRadarWidget: React.FC = () => {
           {/* Center Point */}
           <circle cx={center} cy={center} r={3} fill="var(--prism-primary)" />
 
-          {/* Radar Sweep Ray (Gentle orbital rotation) */}
+          {/* Radar Sweep Ray (Continuous 360-degree rotation) */}
           {showSweep && (
-            <line
-              x1={center}
-              y1={center}
-              x2={center + rOuter * Math.cos((Date.now() / 3000) % (Math.PI * 2))}
-              y2={center + rOuter * Math.sin((Date.now() / 3000) % (Math.PI * 2))}
-              stroke="var(--prism-primary)"
-              strokeWidth="1.5"
-              strokeOpacity="0.6"
-              className="pointer-events-none"
-            />
+            <g key={`sweep-${radarSize}`} className="pointer-events-none">
+              {/* Trailing Radar Sweep Cone / Fan */}
+              <path
+                d={`M ${center} ${center} L ${center + rOuter} ${center} A ${rOuter} ${rOuter} 0 0 0 ${
+                  center + rOuter * Math.cos((-30 * Math.PI) / 180)
+                } ${center + rOuter * Math.sin((-30 * Math.PI) / 180)} Z`}
+                fill="url(#radarSweepGradient)"
+              />
+
+              {/* Trailing subtle accent ray */}
+              <line
+                x1={center}
+                y1={center}
+                x2={center + rOuter * Math.cos((-14 * Math.PI) / 180)}
+                y2={center + rOuter * Math.sin((-14 * Math.PI) / 180)}
+                stroke="var(--prism-primary)"
+                strokeWidth="1"
+                strokeOpacity="0.25"
+              />
+
+              {/* Leading Primary Sweep Ray */}
+              <line
+                x1={center}
+                y1={center}
+                x2={center + rOuter}
+                y2={center}
+                stroke="var(--prism-primary)"
+                strokeWidth="1.5"
+                strokeOpacity="0.8"
+              />
+
+              {/* Leading Edge Tip Indicator */}
+              <circle
+                cx={center + rOuter}
+                cy={center}
+                r={2}
+                fill="var(--prism-primary)"
+                opacity="0.9"
+              />
+
+              {/* Continuous Smooth 360-degree Rotation */}
+              <animateTransform
+                attributeName="transform"
+                type="rotate"
+                from={`0 ${center} ${center}`}
+                to={`360 ${center} ${center}`}
+                dur="4s"
+                repeatCount="indefinite"
+              />
+            </g>
           )}
         </svg>
       </div>

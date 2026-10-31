@@ -15,14 +15,18 @@ import {
   Anchor,
   CircleDot,
   Cpu,
-  FolderOpen
+  FolderOpen,
+  GitFork,
 } from 'lucide-react';
 import { useCatalogStore, TableSummary } from '../../store/catalogStore';
 import { useThemeStore } from '../../store/themeStore';
+import { useCanvasStore } from '../../store/canvasStore';
+import { useWorkspaceStore } from '../../store/workspaceStore';
 import { DataPreviewGrid } from './DataPreviewGrid';
 import { SchemaInspector } from './SchemaInspector';
 import { FileDropzone } from './FileDropzone';
 import { ComputedColumnModal } from './ComputedColumnModal';
+import { ExtractDimensionModal } from './ExtractDimensionModal';
 
 export const TheForgeView: React.FC = () => {
   const {
@@ -39,11 +43,14 @@ export const TheForgeView: React.FC = () => {
   } = useCatalogStore();
 
   const { setToast } = useThemeStore();
+  const { generateDashboardForTable } = useCanvasStore();
+  const { setActiveWorkspace } = useWorkspaceStore();
 
   const [isAddSourceOpen, setIsAddSourceOpen] = useState(false);
   const [activeContextMenu, setActiveContextMenu] = useState<string | null>(null);
   const [isDropzoneModalOpen, setIsDropzoneModalOpen] = useState(false);
   const [computedModalTable, setComputedModalTable] = useState<string | null>(null);
+  const [extractModalTable, setExtractModalTable] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const apogeeInputRef = useRef<HTMLInputElement>(null);
@@ -88,27 +95,27 @@ export const TheForgeView: React.FC = () => {
   };
 
   return (
-    <div className="h-[calc(100vh-3.5rem)] w-full flex bg-[var(--plx-bg)] select-none text-[var(--plx-text)] overflow-hidden">
+    <div className="h-[calc(100vh-3.5rem)] w-full flex bg-[var(--plx-bg)] select-none text-[var(--plx-text)] overflow-hidden p-3.5 gap-3.5">
       {/* Hidden File Inputs */}
       <input
         ref={fileInputRef}
         type="file"
-        accept=".parquet,.csv,.arrow,.json"
+        accept=".xlsx,.xls,.parquet,.csv,.arrow,.json"
         onChange={handleFileUpload}
         className="hidden"
       />
       <input
         ref={apogeeInputRef}
         type="file"
-        accept=".apogee,.db,.sqlite"
+        accept=".apogee,.json,.db,.sqlite"
         onChange={handleFileUpload}
         className="hidden"
       />
 
-      {/* LEFT RAIL: Data Sources & Catalog Explorer (w-80) */}
-      <div className="w-80 border-r border-[var(--plx-border)] bg-[var(--plx-surface)]/60 flex flex-col shrink-0">
+      {/* LEFT RAIL: Elevated Catalog Island (w-80) */}
+      <div className="w-80 rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)]/80 backdrop-blur-md flex flex-col shrink-0 shadow-xl overflow-hidden">
         {/* Catalog Header */}
-        <div className="p-3.5 border-b border-[var(--plx-border)] flex items-center justify-between">
+        <div className="p-3.5 border-b border-[var(--plx-border)] flex items-center justify-between bg-[var(--plx-card-header)]/70">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-md bg-[var(--prism-primary)]/15 border border-[var(--prism-primary)]/30 flex items-center justify-center">
               <Database className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
@@ -151,7 +158,7 @@ export const TheForgeView: React.FC = () => {
                   }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors"
                 >
-                  <FileSpreadsheet className="w-4 h-4 text-[#38bdf8]" />
+                  <FileSpreadsheet className="w-4 h-4 text-[var(--prism-primary)]" />
                   <div>
                     <div className="font-medium text-[11px]">Local File</div>
                     <div className="text-[9px] text-[var(--plx-text-muted)]">.parquet, .csv, .arrow, .json</div>
@@ -165,7 +172,7 @@ export const TheForgeView: React.FC = () => {
                   }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors"
                 >
-                  <Database className="w-4 h-4 text-[#a855f7]" />
+                  <Database className="w-4 h-4 text-[var(--prism-secondary)]" />
                   <div>
                     <div className="font-medium text-[11px]">Apogee Workspace Bridge</div>
                     <div className="text-[9px] text-[var(--plx-text-muted)]">.apogee or SQLite database</div>
@@ -179,7 +186,7 @@ export const TheForgeView: React.FC = () => {
                   }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors"
                 >
-                  <FolderOpen className="w-4 h-4 text-[#34d399]" />
+                  <FolderOpen className="w-4 h-4 text-[var(--prism-success)]" />
                   <div>
                     <div className="font-medium text-[11px]">Dropzone Modal</div>
                     <div className="text-[9px] text-[var(--plx-text-muted)]">Visual drag & drop canvas</div>
@@ -223,109 +230,164 @@ export const TheForgeView: React.FC = () => {
 
         {/* Catalog Tree View */}
         <div className="flex-1 overflow-y-auto p-2 space-y-4">
-          {/* Fact Tables (Anchors) */}
-          <div>
-            <div className="px-2 mb-1.5 flex items-center justify-between text-[10px] font-mono text-[var(--plx-text-muted)] uppercase tracking-wider">
-              <div className="flex items-center gap-1.5 text-[var(--prism-primary)]">
-                <Anchor className="w-3 h-3" />
-                <span className="font-bold">Fact Tables (Anchors)</span>
-              </div>
-              <span>{factTables.length}</span>
-            </div>
-
-            <div className="space-y-1">
-              {factTables.length === 0 ? (
-                <div className="px-3 py-2 text-[10px] font-mono text-[var(--plx-text-muted)]/60 italic">
-                  No fact tables found
+          {factTables.length > 0 && dimTables.length > 0 ? (
+            <>
+              {/* Fact Tables (Anchors) */}
+              <div>
+                <div className="px-2 mb-1.5 flex items-center justify-between text-[10px] font-mono text-[var(--plx-text-muted)] uppercase tracking-wider">
+                  <div className="flex items-center gap-1.5 text-[var(--prism-primary)]">
+                    <Anchor className="w-3 h-3" />
+                    <span className="font-bold">Fact Tables (Anchors)</span>
+                  </div>
+                  <span>{factTables.length}</span>
                 </div>
-              ) : (
-                factTables.map((tbl) => (
-                  <TableTreeItem
-                    key={tbl.name}
-                    table={tbl}
-                    isSelected={selectedTableName === tbl.name}
-                    isContextMenuOpen={activeContextMenu === tbl.name}
-                    onSelect={() => selectTable(tbl.name)}
-                    onToggleContextMenu={(e) => {
-                      e.stopPropagation();
-                      setActiveContextMenu(activeContextMenu === tbl.name ? null : tbl.name);
-                    }}
-                    onProfile={() => {
-                      selectTable(tbl.name);
-                      setInspectorView('data');
-                      setActiveContextMenu(null);
-                    }}
-                    onInspectSchema={() => {
-                      selectTable(tbl.name);
-                      setInspectorView('schema');
-                      setActiveContextMenu(null);
-                    }}
-                    onCreateComputed={() => {
-                      setComputedModalTable(tbl.name);
-                      setActiveContextMenu(null);
-                    }}
-                    onUnload={() => {
-                      unloadTable(tbl.name);
-                      setToast(`Unloaded table '${tbl.name}' from DuckDB`);
-                      setActiveContextMenu(null);
-                    }}
-                  />
-                ))
-              )}
-            </div>
-          </div>
 
-          {/* Dimension Tables (Satellites) */}
-          <div>
-            <div className="px-2 mb-1.5 flex items-center justify-between text-[10px] font-mono text-[var(--plx-text-muted)] uppercase tracking-wider">
-              <div className="flex items-center gap-1.5 text-[var(--prism-secondary)]">
-                <CircleDot className="w-3 h-3" />
-                <span className="font-bold">Dimension Tables (Satellites)</span>
-              </div>
-              <span>{dimTables.length}</span>
-            </div>
-
-            <div className="space-y-1">
-              {dimTables.length === 0 ? (
-                <div className="px-3 py-2 text-[10px] font-mono text-[var(--plx-text-muted)]/60 italic">
-                  No dimension tables found
+                <div className="space-y-1">
+                  {factTables.map((tbl) => (
+                    <TableTreeItem
+                      key={tbl.name}
+                      table={tbl}
+                      isSelected={selectedTableName === tbl.name}
+                      isContextMenuOpen={activeContextMenu === tbl.name}
+                      onSelect={() => selectTable(tbl.name)}
+                      onToggleContextMenu={(e) => {
+                        e.stopPropagation();
+                        setActiveContextMenu(activeContextMenu === tbl.name ? null : tbl.name);
+                      }}
+                      onProfile={() => {
+                        selectTable(tbl.name);
+                        setInspectorView('data');
+                        setActiveContextMenu(null);
+                      }}
+                      onInspectSchema={() => {
+                        selectTable(tbl.name);
+                        setInspectorView('schema');
+                        setActiveContextMenu(null);
+                      }}
+                      onCreateComputed={() => {
+                        setComputedModalTable(tbl.name);
+                        setActiveContextMenu(null);
+                      }}
+                      onExtractDimension={() => {
+                        setExtractModalTable(tbl.name);
+                        setActiveContextMenu(null);
+                      }}
+                      onUnload={() => {
+                        unloadTable(tbl.name);
+                        setToast(`Unloaded table '${tbl.name}' from DuckDB`);
+                        setActiveContextMenu(null);
+                      }}
+                    />
+                  ))}
                 </div>
-              ) : (
-                dimTables.map((tbl) => (
-                  <TableTreeItem
-                    key={tbl.name}
-                    table={tbl}
-                    isSelected={selectedTableName === tbl.name}
-                    isContextMenuOpen={activeContextMenu === tbl.name}
-                    onSelect={() => selectTable(tbl.name)}
-                    onToggleContextMenu={(e) => {
-                      e.stopPropagation();
-                      setActiveContextMenu(activeContextMenu === tbl.name ? null : tbl.name);
-                    }}
-                    onProfile={() => {
-                      selectTable(tbl.name);
-                      setInspectorView('data');
-                      setActiveContextMenu(null);
-                    }}
-                    onInspectSchema={() => {
-                      selectTable(tbl.name);
-                      setInspectorView('schema');
-                      setActiveContextMenu(null);
-                    }}
-                    onCreateComputed={() => {
-                      setComputedModalTable(tbl.name);
-                      setActiveContextMenu(null);
-                    }}
-                    onUnload={() => {
-                      unloadTable(tbl.name);
-                      setToast(`Unloaded table '${tbl.name}' from DuckDB`);
-                      setActiveContextMenu(null);
-                    }}
-                  />
-                ))
-              )}
+              </div>
+
+              {/* Dimension Tables (Satellites) */}
+              <div>
+                <div className="px-2 mb-1.5 flex items-center justify-between text-[10px] font-mono text-[var(--plx-text-muted)] uppercase tracking-wider">
+                  <div className="flex items-center gap-1.5 text-[var(--prism-secondary)]">
+                    <CircleDot className="w-3 h-3" />
+                    <span className="font-bold">Dimension Tables (Satellites)</span>
+                  </div>
+                  <span>{dimTables.length}</span>
+                </div>
+
+                <div className="space-y-1">
+                  {dimTables.map((tbl) => (
+                    <TableTreeItem
+                      key={tbl.name}
+                      table={tbl}
+                      isSelected={selectedTableName === tbl.name}
+                      isContextMenuOpen={activeContextMenu === tbl.name}
+                      onSelect={() => selectTable(tbl.name)}
+                      onToggleContextMenu={(e) => {
+                        e.stopPropagation();
+                        setActiveContextMenu(activeContextMenu === tbl.name ? null : tbl.name);
+                      }}
+                      onProfile={() => {
+                        selectTable(tbl.name);
+                        setInspectorView('data');
+                        setActiveContextMenu(null);
+                      }}
+                      onInspectSchema={() => {
+                        selectTable(tbl.name);
+                        setInspectorView('schema');
+                        setActiveContextMenu(null);
+                      }}
+                      onCreateComputed={() => {
+                        setComputedModalTable(tbl.name);
+                        setActiveContextMenu(null);
+                      }}
+                      onExtractDimension={() => {
+                        setExtractModalTable(tbl.name);
+                        setActiveContextMenu(null);
+                      }}
+                      onUnload={() => {
+                        unloadTable(tbl.name);
+                        setToast(`Unloaded table '${tbl.name}' from DuckDB`);
+                        setActiveContextMenu(null);
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div>
+              <div className="px-2 mb-1.5 flex items-center justify-between text-[10px] font-mono text-[var(--plx-text-muted)] uppercase tracking-wider">
+                <div className="flex items-center gap-1.5 text-[var(--prism-primary)]">
+                  <Table className="w-3 h-3" />
+                  <span className="font-bold">Data Tables (Flat Mode)</span>
+                </div>
+                <span>{filteredTables.length}</span>
+              </div>
+
+              <div className="space-y-1">
+                {filteredTables.length === 0 ? (
+                  <div className="px-3 py-2 text-[10px] font-mono text-[var(--plx-text-muted)]/60 italic">
+                    No tables mounted in DuckDB
+                  </div>
+                ) : (
+                  filteredTables.map((tbl) => (
+                    <TableTreeItem
+                      key={tbl.name}
+                      table={tbl}
+                      isSelected={selectedTableName === tbl.name}
+                      isContextMenuOpen={activeContextMenu === tbl.name}
+                      onSelect={() => selectTable(tbl.name)}
+                      onToggleContextMenu={(e) => {
+                        e.stopPropagation();
+                        setActiveContextMenu(activeContextMenu === tbl.name ? null : tbl.name);
+                      }}
+                      onProfile={() => {
+                        selectTable(tbl.name);
+                        setInspectorView('data');
+                        setActiveContextMenu(null);
+                      }}
+                      onInspectSchema={() => {
+                        selectTable(tbl.name);
+                        setInspectorView('schema');
+                        setActiveContextMenu(null);
+                      }}
+                      onCreateComputed={() => {
+                        setComputedModalTable(tbl.name);
+                        setActiveContextMenu(null);
+                      }}
+                      onExtractDimension={() => {
+                        setExtractModalTable(tbl.name);
+                        setActiveContextMenu(null);
+                      }}
+                      onUnload={() => {
+                        unloadTable(tbl.name);
+                        setToast(`Unloaded table '${tbl.name}' from DuckDB`);
+                        setActiveContextMenu(null);
+                      }}
+                    />
+                  ))
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Engine Hardware Telemetry Footnote */}
@@ -344,9 +406,9 @@ export const TheForgeView: React.FC = () => {
       {/* MAIN STAGE: Interactive Data & Schema Inspector */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {selectedTable ? (
-          <>
+          <div className="flex-1 flex flex-col min-w-0 rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl overflow-hidden">
             {/* Table Header Summary */}
-            <div className="h-14 border-b border-[var(--plx-border)] px-6 flex items-center justify-between bg-[var(--plx-surface)]/40 shrink-0">
+            <div className="h-14 border-b border-[var(--plx-border)] px-5 flex items-center justify-between bg-[var(--plx-card-header)]/80 backdrop-blur-md shrink-0">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-8 h-8 rounded-lg bg-[var(--plx-card)] border border-[var(--plx-border)] flex items-center justify-center shrink-0">
                   <Table className="w-4 h-4 text-[var(--prism-primary)]" />
@@ -401,6 +463,16 @@ export const TheForgeView: React.FC = () => {
                   </button>
                 </div>
 
+                {/* Extract Dimension / Star Schema Splitter Button */}
+                <button
+                  onClick={() => setExtractModalTable(selectedTable.name)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--prism-secondary)]/15 hover:bg-[var(--prism-secondary)]/25 border border-[var(--prism-secondary)]/40 hover:border-[var(--prism-secondary)] text-xs font-mono text-[var(--prism-secondary)] font-medium transition-colors shadow-sm cursor-pointer"
+                  title="Decompose flat table into star-schema dimension satellites"
+                >
+                  <GitFork className="w-3.5 h-3.5 rotate-90" />
+                  <span>Extract Dimension</span>
+                </button>
+
                 {/* Add Computed Column Shortcut Button */}
                 <button
                   onClick={() => setComputedModalTable(selectedTable.name)}
@@ -409,8 +481,68 @@ export const TheForgeView: React.FC = () => {
                   <Plus className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
                   <span>Computed Column</span>
                 </button>
+
+                {/* Auto-Generate Dashboard Button */}
+                <button
+                  onClick={() => {
+                    generateDashboardForTable(selectedTable);
+                    setActiveWorkspace('lens');
+                    setToast(`Auto-generated 4-widget executive dashboard for '${selectedTable.name}'`);
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--prism-primary)] hover:opacity-90 text-black font-semibold text-xs font-mono transition-opacity shadow-sm cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Auto-Dashboard</span>
+                </button>
               </div>
             </div>
+
+            {/* Small Business Flat Table Guidance Banner */}
+            {(dimTables.length === 0 || tables.length <= 2) && (
+              <div className="mx-6 mt-3 p-3 rounded-xl bg-[var(--prism-primary)]/10 border border-[var(--prism-primary)]/25 flex items-center justify-between font-mono animate-in fade-in shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="w-7 h-7 rounded-lg bg-[var(--prism-primary)]/20 border border-[var(--prism-primary)]/30 flex items-center justify-center shrink-0">
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-[var(--prism-primary)]">Flat Table Mode Active</span>
+                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-[var(--prism-primary)]/20 text-[var(--prism-primary)] font-semibold">Zero Star-Schema Complexity</span>
+                    </div>
+                    <p className="text-[11px] text-[var(--plx-text-muted)] mt-0.5">
+                      Your spreadsheet is mounted in DuckDB-WASM. Build reports directly, or extract dimension satellites into a full Star Schema.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => setExtractModalTable(selectedTable.name)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--prism-secondary)]/15 hover:bg-[var(--prism-secondary)]/25 border border-[var(--prism-secondary)]/40 text-[var(--prism-secondary)] font-semibold text-xs transition-colors cursor-pointer shadow-sm"
+                    title="Split flat table into normalized star-schema dimensions"
+                  >
+                    <GitFork className="w-3.5 h-3.5 rotate-90" />
+                    <span>Extract Star Schema</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      generateDashboardForTable(selectedTable);
+                      setActiveWorkspace('lens');
+                      setToast(`Auto-generated 4-widget executive dashboard for '${selectedTable.name}'`);
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--prism-primary)] text-black font-bold text-xs hover:opacity-90 transition-opacity cursor-pointer shadow-sm"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Generate Dashboard</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveWorkspace('lens')}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--plx-card)] border border-[var(--plx-border)] text-xs text-[var(--plx-text)] hover:border-[var(--plx-border-hover)] transition-colors cursor-pointer"
+                  >
+                    <span>Open Canvas</span>
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Inspector Body */}
             <div className="flex-1 overflow-hidden">
@@ -423,10 +555,12 @@ export const TheForgeView: React.FC = () => {
                 />
               )}
             </div>
-          </>
+          </div>
         ) : (
           /* Empty State Dropzone when no table exists */
-          <FileDropzone />
+          <div className="flex-1 flex flex-col min-w-0 rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl overflow-hidden">
+            <FileDropzone />
+          </div>
         )}
       </div>
 
@@ -460,6 +594,14 @@ export const TheForgeView: React.FC = () => {
           onClose={() => setComputedModalTable(null)}
         />
       )}
+
+      {/* Extract Dimension / Star Schema Splitter Modal */}
+      {extractModalTable && (
+        <ExtractDimensionModal
+          tableName={extractModalTable}
+          onClose={() => setExtractModalTable(null)}
+        />
+      )}
     </div>
   );
 };
@@ -473,6 +615,7 @@ interface TableTreeItemProps {
   onProfile: () => void;
   onInspectSchema: () => void;
   onCreateComputed: () => void;
+  onExtractDimension: () => void;
   onUnload: () => void;
 }
 
@@ -485,19 +628,23 @@ const TableTreeItem: React.FC<TableTreeItemProps> = ({
   onProfile,
   onInspectSchema,
   onCreateComputed,
+  onExtractDimension,
   onUnload,
 }) => {
   return (
     <div className="relative group">
       <div
         onClick={onSelect}
-        className={`p-2.5 rounded-lg border transition-all cursor-pointer flex items-center justify-between ${
+        className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between relative overflow-hidden ${
           isSelected
-            ? 'bg-[var(--plx-card)] border-[var(--plx-border-focus)] shadow-sm'
-            : 'border-transparent hover:bg-[var(--plx-card)]/50 text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
+            ? 'bg-[var(--plx-card)] border-[var(--plx-border)] shadow-md text-[var(--plx-text)] ring-1 ring-[var(--prism-primary)]/40'
+            : 'border-[var(--plx-border)]/40 hover:border-[var(--plx-border)] bg-[var(--plx-surface)]/40 hover:bg-[var(--plx-card)]/50 text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
         }`}
       >
-        <div className="flex items-center gap-2 min-w-0">
+        {isSelected && (
+          <div className="absolute left-0 top-0 bottom-0 w-1 bg-[var(--prism-primary)] shadow-[0_0_8px_var(--prism-primary)]" />
+        )}
+        <div className="flex items-center gap-2 min-w-0 pl-1">
           <Table
             className={`w-3.5 h-3.5 shrink-0 ${
               isSelected ? 'text-[var(--prism-primary)]' : 'text-[var(--plx-text-muted)]'
@@ -549,6 +696,14 @@ const TableTreeItem: React.FC<TableTreeItemProps> = ({
           >
             <Plus className="w-3.5 h-3.5 text-[var(--prism-tertiary)]" />
             <span>Create Computed Col</span>
+          </button>
+
+          <button
+            onClick={onExtractDimension}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-[var(--plx-card)] text-left text-[var(--prism-secondary)]"
+          >
+            <GitFork className="w-3.5 h-3.5 text-[var(--prism-secondary)] rotate-90" />
+            <span>Extract Dimension</span>
           </button>
 
           <div className="my-1 border-t border-[var(--plx-border)]" />

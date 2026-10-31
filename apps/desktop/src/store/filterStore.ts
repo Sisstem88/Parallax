@@ -68,3 +68,8 @@ export const useFilterStore = create<FilterState>((set, get) => ({
     return current.values.some((v) => String(v) === String(value));
   },
 }));
+
+// Expose on window for runtime automation and inspection
+if (typeof window !== 'undefined') {
+  (window as any).__filterStore = useFilterStore;
+}

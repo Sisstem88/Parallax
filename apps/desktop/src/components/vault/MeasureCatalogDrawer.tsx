@@ -12,6 +12,7 @@ import {
   Code2,
   Layers,
   Sparkles,
+  Zap,
 } from 'lucide-react';
 import { useMeasureStore, MetricDefinition } from '../../store/measureStore';
 import { useThemeStore } from '../../store/themeStore';
@@ -23,6 +24,7 @@ export const MeasureCatalogDrawer: React.FC = () => {
     setDrawerOpen,
     openEditor,
     deleteMeasure,
+    createTimeIntelligenceMeasure,
     formatMetricValue,
     compileMeasureToSql,
   } = useMeasureStore();
@@ -66,17 +68,9 @@ export const MeasureCatalogDrawer: React.FC = () => {
   if (!isDrawerOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden flex justify-end pointer-events-none animate-in fade-in duration-200">
-      {/* Backdrop */}
-      <div
-        onClick={() => setDrawerOpen(false)}
-        className="fixed inset-0 bg-black/50 backdrop-blur-xs pointer-events-auto transition-opacity"
-      />
-
-      {/* Slide-Over Drawer Content */}
-      <div className="relative w-full max-w-md h-full bg-[var(--plx-surface)] border-l border-[var(--plx-border)] shadow-2xl flex flex-col pointer-events-auto z-10 font-mono select-none">
-        {/* Drawer Header */}
-        <div className="p-4 border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between shrink-0">
+    <div className="fixed top-14 right-0 bottom-0 w-full max-w-md z-40 bg-[var(--plx-surface)] border-l border-[var(--plx-border)] shadow-2xl flex flex-col pointer-events-auto font-mono select-none animate-in slide-in-from-right duration-200">
+      {/* Drawer Header */}
+      <div className="p-4 border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[var(--prism-primary)]/15 border border-[var(--prism-primary)]/30 flex items-center justify-center">
               <Calculator className="w-4 h-4 text-[var(--prism-primary)]" />
@@ -181,7 +175,8 @@ export const MeasureCatalogDrawer: React.FC = () => {
                             onDragStart={(e) => {
                               e.dataTransfer.setData('text/parallax-measure-id', measure.id);
                               e.dataTransfer.setData('text/plain', measure.name);
-                              setToast(`Dragging metric "${measure.name}" — drop onto any card`);
+                              e.dataTransfer.effectAllowed = 'copyMove';
+                              setToast(`Dragging metric "${measure.name}" — drop onto any card or canvas`);
                             }}
                             className="p-2.5 rounded-lg border border-[var(--plx-border)]/60 bg-[var(--plx-surface)]/80 hover:bg-[var(--plx-card)] hover:border-[var(--plx-border-hover)] transition-all cursor-grab active:cursor-grabbing group shadow-xs relative"
                           >
@@ -240,6 +235,52 @@ export const MeasureCatalogDrawer: React.FC = () => {
                             <div className="text-[10px] text-[var(--plx-text-muted)] truncate font-normal pl-4">
                               {measure.description || compiledSql}
                             </div>
+
+                            {/* 1-Click Time Intelligence Presets */}
+                            {measure.category !== 'Time Intelligence' && (
+                              <div className="flex items-center gap-1.5 mt-2 pt-1.5 border-t border-[var(--plx-border)]/40 text-[9px] pl-4">
+                                <span className="text-[var(--plx-text-muted)] flex items-center gap-0.5">
+                                  <Zap className="w-2.5 h-2.5 text-[var(--prism-warning)]" />
+                                  <span>Time Intel:</span>
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const m = createTimeIntelligenceMeasure(measure.id, 'MOM_GROWTH');
+                                    if (m) setToast(`Created "${m.name}" in The Vault`);
+                                  }}
+                                  className="px-1.5 py-0.5 rounded bg-[var(--plx-card)] hover:bg-[var(--prism-primary)]/20 text-[var(--plx-text)] hover:text-[var(--prism-primary)] border border-[var(--plx-border)] transition-colors cursor-pointer"
+                                  title="Create 1-click Month-over-Month Growth %"
+                                >
+                                  MoM %
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const m = createTimeIntelligenceMeasure(measure.id, 'YOY_GROWTH');
+                                    if (m) setToast(`Created "${m.name}" in The Vault`);
+                                  }}
+                                  className="px-1.5 py-0.5 rounded bg-[var(--plx-card)] hover:bg-[var(--prism-primary)]/20 text-[var(--plx-text)] hover:text-[var(--prism-primary)] border border-[var(--plx-border)] transition-colors cursor-pointer"
+                                  title="Create 1-click Year-over-Year Growth %"
+                                >
+                                  YoY %
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const m = createTimeIntelligenceMeasure(measure.id, 'YTD');
+                                    if (m) setToast(`Created "${m.name}" in The Vault`);
+                                  }}
+                                  className="px-1.5 py-0.5 rounded bg-[var(--plx-card)] hover:bg-[var(--prism-primary)]/20 text-[var(--plx-text)] hover:text-[var(--prism-primary)] border border-[var(--plx-border)] transition-colors cursor-pointer"
+                                  title="Create 1-click Year-to-Date Cumulative Total"
+                                >
+                                  YTD
+                                </button>
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -265,6 +306,5 @@ export const MeasureCatalogDrawer: React.FC = () => {
           </button>
         </div>
       </div>
-    </div>
   );
 };

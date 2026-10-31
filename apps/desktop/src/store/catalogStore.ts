@@ -1,4 +1,26 @@
 import { create } from 'zustand';
+import { get as idbGet, set as idbSet } from 'idb-keyval';
+import {
+  parseExcelBuffer,
+  parseCsvText,
+  parseApogeeWorkspace,
+  ParallaxEngine,
+} from '@parallax/query-client';
+
+const IDB_METADATA_KEY = 'parallax_catalog_metadata_v2';
+const IDB_DATA_KEY = 'parallax_catalog_data_v2';
+
+async function persistCatalog(tables: TableSummary[], tableDataMap?: Record<string, any[]>) {
+  try {
+    await idbSet(IDB_METADATA_KEY, tables);
+    if (tableDataMap) {
+      const existing = (await idbGet<Record<string, any[]>>(IDB_DATA_KEY)) || {};
+      await idbSet(IDB_DATA_KEY, { ...existing, ...tableDataMap });
+    }
+  } catch (err) {
+    console.warn('Failed to persist catalog to IndexedDB:', err);
+  }
+}
 
 export type ColumnDataType = 'INT' | 'BIGINT' | 'VARCHAR' | 'FLOAT' | 'DOUBLE' | 'TIMESTAMP' | 'BOOLEAN';
 
@@ -20,7 +42,7 @@ export interface TableSummary {
   name: string;
   type: 'fact' | 'dimension';
   sourceFile: string;
-  format: 'parquet' | 'csv' | 'apogee_sqlite' | 'arrow' | 'json';
+  format: 'parquet' | 'csv' | 'apogee_sqlite' | 'arrow' | 'json' | 'excel' | 'apogee_workspace';
   rowCount: number;
   columnCount: number;
   memorySize: string;
@@ -29,7 +51,98 @@ export interface TableSummary {
   previewRows: Record<string, any>[];
 }
 
-// Generate realistic mock sample data for pre-seeded tables
+/**
+ * Computes realistic statistical column profiles from actual row data.
+ */
+export function buildColumnProfilesFromRows(rows: Record<string, any>[]): ColumnProfile[] {
+  if (!rows || rows.length === 0) return [];
+
+  const headers = Object.keys(rows[0]);
+  const rowCount = rows.length;
+
+  return headers.map((h, colIdx) => {
+    let nullCount = 0;
+    const valuesSet = new Set<any>();
+    const numValues: number[] = [];
+    let isBoolean = true;
+    let isTimestamp = true;
+
+    for (const row of rows) {
+      const v = row[h];
+      if (v === null || v === undefined || v === '') {
+        nullCount++;
+      } else {
+        valuesSet.add(v);
+        if (typeof v === 'number') {
+          numValues.push(v);
+          isBoolean = false;
+          isTimestamp = false;
+        } else if (typeof v === 'boolean') {
+          isTimestamp = false;
+        } else if (typeof v === 'string') {
+          if (!/^\d{4}-\d{2}-\d{2}/.test(v)) {
+            isTimestamp = false;
+          }
+          if (v !== 'true' && v !== 'false') {
+            isBoolean = false;
+          }
+        }
+      }
+    }
+
+    const nonNullCount = rowCount - nullCount;
+    const nullPercentage = parseFloat(((nullCount / Math.max(1, rowCount)) * 100).toFixed(1));
+    const distinctCount = valuesSet.size;
+
+    let type: ColumnDataType = 'VARCHAR';
+    let min: number | string | undefined = undefined;
+    let max: number | string | undefined = undefined;
+    let mean: number | undefined = undefined;
+    let histogram: number[] | undefined = undefined;
+
+    if (numValues.length > 0 && numValues.length === nonNullCount) {
+      const allInts = numValues.every((n) => Number.isInteger(n));
+      type = allInts ? 'INT' : 'FLOAT';
+
+      const minNum = Math.min(...numValues);
+      const maxNum = Math.max(...numValues);
+      const sum = numValues.reduce((a, b) => a + b, 0);
+      min = minNum;
+      max = maxNum;
+      mean = parseFloat((sum / numValues.length).toFixed(2));
+
+      // Build 6-bin histogram
+      const bins = [0, 0, 0, 0, 0, 0];
+      const range = Math.max(0.001, maxNum - minNum);
+      numValues.forEach((val) => {
+        const binIdx = Math.min(5, Math.floor(((val - minNum) / range) * 6));
+        bins[binIdx]++;
+      });
+      histogram = bins;
+    } else if (isBoolean && nonNullCount > 0) {
+      type = 'BOOLEAN';
+      histogram = [valuesSet.has(true) ? 60 : 0, valuesSet.has(false) ? 40 : 0];
+    } else if (isTimestamp && nonNullCount > 0) {
+      type = 'TIMESTAMP';
+    }
+
+    const isPrimaryKey = colIdx === 0 && distinctCount === rowCount && rowCount > 1;
+
+    return {
+      name: h,
+      type,
+      nullPercentage,
+      distinctCount,
+      min,
+      max,
+      mean,
+      histogram,
+      isPrimaryKey,
+    };
+  });
+}
+
+// Generate realistic initial sample data
 const generateFactTasks = (): TableSummary => {
   const rowCount = 1420;
   const statuses = ['DONE', 'IN_FLIGHT', 'BACKLOG', 'REVIEW', 'BLOCKED'];
@@ -143,6 +256,15 @@ const INITIAL_TABLES: TableSummary[] = [
   generateDimDates(),
 ];
 
+export interface ExtractDimensionParams {
+  sourceTableName: string;
+  dimensionTableName: string;
+  primaryKey: string;
+  selectedColumns: string[];
+  removeFromSource: boolean;
+  autoWire: boolean;
+}
+
 interface CatalogState {
   tables: TableSummary[];
   selectedTableName: string | null;
@@ -157,6 +279,7 @@ interface CatalogState {
   loadSampleDataset: () => void;
   unloadTable: (name: string) => void;
   createComputedColumn: (tableName: string, colName: string, expr: string) => void;
+  extractDimension: (params: ExtractDimensionParams) => Promise<{ success: boolean; newTableName?: string; rowCount?: number; error?: string }>;
   registerUploadedFile: (file: File) => Promise<{ success: boolean; tableName?: string; error?: string }>;
 }
 
@@ -171,10 +294,26 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
   setInspectorView: (view) => set({ activeInspectorView: view }),
   setFilterQuery: (query) => set({ filterQuery: query }),
 
-  loadSampleDataset: () => {
+  loadSampleDataset: async () => {
+    const engine = ParallaxEngine.getInstance();
+    await engine.init();
+    const fact = generateFactTasks();
+    const dimP = generateDimProjects();
+    const dimD = generateDimDates();
+
+    await engine.registerTable('fact_tasks', fact.previewRows);
+    await engine.registerTable('dim_projects', dimP.previewRows);
+    await engine.registerTable('dim_dates', dimD.previewRows);
+
+    const initial = [fact, dimP, dimD];
     set({
-      tables: [generateFactTasks(), generateDimProjects(), generateDimDates()],
+      tables: initial,
       selectedTableName: 'fact_tasks',
+    });
+    persistCatalog(initial, {
+      fact_tasks: fact.previewRows,
+      dim_projects: dimP.previewRows,
+      dim_dates: dimD.previewRows,
     });
   },
 
@@ -184,30 +323,185 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
       tables: updated,
       selectedTableName: updated.length > 0 ? updated[0].name : null,
     });
+    persistCatalog(updated);
   },
 
-  createComputedColumn: (tableName, colName, _expr) => {
-    const tables = get().tables.map((t) => {
-      if (t.name !== tableName) return t;
-      const newCol: ColumnProfile = {
-        name: colName,
-        type: 'FLOAT',
-        nullPercentage: 0,
-        distinctCount: Math.round(t.rowCount * 0.4),
-        histogram: [10, 25, 45, 60, 80, 55, 30, 15],
+  createComputedColumn: async (tableName, colName, expr) => {
+    try {
+      const engine = ParallaxEngine.getInstance();
+      await engine.init();
+      // Real DuckDB table transformation with computed expression
+      await engine.rawQuery(`CREATE OR REPLACE TABLE "${tableName}" AS SELECT *, (${expr}) AS "${colName}" FROM "${tableName}";`);
+
+      const { rows } = await engine.rawQuery(`SELECT * FROM "${tableName}" LIMIT 100;`);
+      const countRes = await engine.rawQuery(`SELECT COUNT(*)::INT as cnt FROM "${tableName}";`);
+      const totalCount = countRes.rows[0]?.cnt || rows.length;
+      const colProfiles = buildColumnProfilesFromRows(rows);
+
+      const tables = get().tables.map((t) => {
+        if (t.name !== tableName) return t;
+        return {
+          ...t,
+          rowCount: totalCount,
+          columnCount: colProfiles.length,
+          columns: colProfiles,
+          previewRows: rows,
+        };
+      });
+
+      set({ tables });
+      persistCatalog(tables, { [tableName]: rows });
+    } catch (err: any) {
+      console.error('Failed to create computed column:', err);
+      throw err;
+    }
+  },
+
+  extractDimension: async (params: ExtractDimensionParams) => {
+    try {
+      const {
+        sourceTableName,
+        dimensionTableName,
+        primaryKey,
+        selectedColumns,
+        removeFromSource,
+      } = params;
+
+      const engine = ParallaxEngine.getInstance();
+      await engine.init();
+
+      const quote = (ident: string) => `"${ident.replace(/"/g, '""')}"`;
+
+      // 1. Ensure PK is included in selected columns
+      const allDimCols = selectedColumns.includes(primaryKey)
+        ? selectedColumns
+        : [primaryKey, ...selectedColumns];
+
+      const dimColsSql = allDimCols.map(quote).join(', ');
+
+      // 2. Execute DuckDB DDL: Extract distinct records into the new dimension satellite
+      await engine.rawQuery(`
+        CREATE OR REPLACE TABLE ${quote(dimensionTableName)} AS
+        SELECT DISTINCT ${dimColsSql}
+        FROM ${quote(sourceTableName)}
+        WHERE ${quote(primaryKey)} IS NOT NULL;
+      `);
+
+      // 3. Introspect the new dimension table
+      const dimPreviewRes = await engine.rawQuery(`SELECT * FROM ${quote(dimensionTableName)} LIMIT 100;`);
+      const dimCountRes = await engine.rawQuery(`SELECT COUNT(*)::INT as cnt FROM ${quote(dimensionTableName)};`);
+      const dimTotalCount = dimCountRes.rows[0]?.cnt || dimPreviewRes.rows.length;
+      const dimProfiles = buildColumnProfilesFromRows(dimPreviewRes.rows);
+
+      // Flag PK metadata
+      dimProfiles.forEach((p) => {
+        if (p.name === primaryKey) {
+          p.isPrimaryKey = true;
+        }
+      });
+
+      const newDimTable: TableSummary = {
+        name: dimensionTableName,
+        type: 'dimension',
+        sourceFile: `Extracted from ${sourceTableName}`,
+        format: 'json',
+        rowCount: dimTotalCount,
+        columnCount: dimProfiles.length,
+        memorySize: `${Math.max(1, Math.round((dimTotalCount * dimProfiles.length * 24) / 1024))} KB`,
+        loadedAt: 'Just now',
+        columns: dimProfiles,
+        previewRows: dimPreviewRes.rows,
       };
-      const updatedRows = t.previewRows.map((r) => ({
-        ...r,
-        [colName]: 42.0, // Evaluated computed expression
-      }));
-      return {
-        ...t,
-        columnCount: t.columnCount + 1,
-        columns: [...t.columns, newCol],
-        previewRows: updatedRows,
+
+      // 4. Update source table (if removeFromSource is true)
+      let updatedSourceTable: TableSummary | null = null;
+      const sourceTable = get().tables.find((t) => t.name === sourceTableName);
+
+      if (sourceTable) {
+        if (removeFromSource) {
+          // Columns to drop: any extracted column other than the primary key
+          const colsToDrop = allDimCols.filter((c) => c !== primaryKey);
+          const remainingCols = sourceTable.columns
+            .map((c) => c.name)
+            .filter((c) => !colsToDrop.includes(c));
+
+          if (remainingCols.length > 0) {
+            const srcColsSql = remainingCols.map(quote).join(', ');
+            await engine.rawQuery(`
+              CREATE OR REPLACE TABLE ${quote(sourceTableName)} AS
+              SELECT ${srcColsSql}
+              FROM ${quote(sourceTableName)};
+            `);
+
+            const srcPreviewRes = await engine.rawQuery(`SELECT * FROM ${quote(sourceTableName)} LIMIT 100;`);
+            const srcCountRes = await engine.rawQuery(`SELECT COUNT(*)::INT as cnt FROM ${quote(sourceTableName)};`);
+            const srcTotalCount = srcCountRes.rows[0]?.cnt || srcPreviewRes.rows.length;
+            const srcProfiles = buildColumnProfilesFromRows(srcPreviewRes.rows);
+
+            // Flag FK link on source table
+            srcProfiles.forEach((p) => {
+              if (p.name === primaryKey) {
+                p.isForeignKey = true;
+                p.fkTarget = `${dimensionTableName}.${primaryKey}`;
+              }
+            });
+
+            updatedSourceTable = {
+              ...sourceTable,
+              type: 'fact',
+              rowCount: srcTotalCount,
+              columnCount: srcProfiles.length,
+              columns: srcProfiles,
+              previewRows: srcPreviewRes.rows,
+            };
+          }
+        } else {
+          // Flag FK link on source table without dropping columns
+          const srcProfiles = sourceTable.columns.map((p) => {
+            if (p.name === primaryKey) {
+              return { ...p, isForeignKey: true, fkTarget: `${dimensionTableName}.${primaryKey}` };
+            }
+            return p;
+          });
+          updatedSourceTable = {
+            ...sourceTable,
+            type: 'fact',
+            columns: srcProfiles,
+          };
+        }
+      }
+
+      // 5. Update catalog state
+      const currentTables = get().tables;
+      const updatedTables = currentTables.map((t) => {
+        if (updatedSourceTable && t.name === sourceTableName) {
+          return updatedSourceTable;
+        }
+        return t;
+      });
+
+      // Insert new dimension table at the beginning of the list
+      updatedTables.unshift(newDimTable);
+
+      set({
+        tables: updatedTables,
+        selectedTableName: dimensionTableName,
+      });
+
+      // 6. Persist to IndexedDB
+      const dataMap: Record<string, any[]> = {
+        [dimensionTableName]: dimPreviewRes.rows,
       };
-    });
-    set({ tables });
+      if (updatedSourceTable) {
+        dataMap[sourceTableName] = updatedSourceTable.previewRows;
+      }
+      persistCatalog(updatedTables, dataMap);
+
+      return { success: true, newTableName: dimensionTableName, rowCount: dimTotalCount };
+    } catch (err: any) {
+      console.error('Failed to extract dimension:', err);
+      return { success: false, error: err.message || 'Failed to extract dimension' };
+    }
   },
 
   registerUploadedFile: async (file: File) => {
@@ -218,117 +512,261 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
       const baseName = fileName.replace(/\.[^/.]+$/, '').toLowerCase().replace(/[^a-z0-9_]/g, '_');
       const ext = fileName.split('.').pop()?.toLowerCase() || '';
 
-      // Check if Tauri is present
-      const isTauri = typeof window !== 'undefined' && ('__TAURI_INTERNALS__' in window || '__TAURI__' in window);
+      const engine = ParallaxEngine.getInstance();
+      await engine.init();
 
-      let format: 'parquet' | 'csv' | 'apogee_sqlite' | 'arrow' | 'json' = 'csv';
-      if (ext === 'parquet') format = 'parquet';
-      else if (ext === 'apogee' || ext === 'db' || ext === 'sqlite') format = 'apogee_sqlite';
-      else if (ext === 'arrow') format = 'arrow';
-      else if (ext === 'json') format = 'json';
+      const newTablesToAdd: TableSummary[] = [];
 
-      if (isTauri) {
-        // Native Tauri DuckDB IPC invocation via global tauri hook if present
+      // 1. EXCEL WORKBOOK INGESTION (.xlsx, .xls)
+      if (ext === 'xlsx' || ext === 'xls') {
+        const buffer = await file.arrayBuffer();
+        const workbook = parseExcelBuffer(buffer);
+
+        for (const sheetName of workbook.sheetNames) {
+          const sheet = workbook.sheets[sheetName];
+          if (sheet.rowCount === 0) continue;
+
+          const sheetTableName = workbook.sheetNames.length > 1
+            ? `${baseName}_${sheetName.toLowerCase().replace(/[^a-z0-9_]/g, '_')}`
+            : baseName;
+
+          // Register in DuckDB
+          await engine.registerTable(sheetTableName, sheet.rows);
+
+          // Build statistical profiles
+          const colProfiles = buildColumnProfilesFromRows(sheet.rows);
+          const isFact = sheetTableName.startsWith('fact_') || sheet.rowCount > 200;
+
+          newTablesToAdd.push({
+            name: sheetTableName,
+            type: isFact ? 'fact' : 'dimension',
+            sourceFile: `${fileName} [${sheetName}]`,
+            format: 'excel',
+            rowCount: sheet.rowCount,
+            columnCount: colProfiles.length,
+            memorySize: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+            loadedAt: 'Just now',
+            columns: colProfiles,
+            previewRows: sheet.rows.slice(0, 100),
+          });
+        }
+      }
+      // 2. CSV INGESTION (.csv)
+      else if (ext === 'csv') {
+        const text = await file.text();
+        const parsed = parseCsvText(text);
+
+        await engine.registerTable(baseName, parsed.rows);
+        const colProfiles = buildColumnProfilesFromRows(parsed.rows);
+        const isFact = baseName.startsWith('fact_') || parsed.rowCount > 200;
+
+        newTablesToAdd.push({
+          name: baseName,
+          type: isFact ? 'fact' : 'dimension',
+          sourceFile: fileName,
+          format: 'csv',
+          rowCount: parsed.rowCount,
+          columnCount: colProfiles.length,
+          memorySize: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+          loadedAt: 'Just now',
+          columns: colProfiles,
+          previewRows: parsed.rows.slice(0, 100),
+        });
+      }
+      // 3. APOGEE WORKSPACE INGESTION (.apogee or JSON)
+      else if (ext === 'apogee' || ext === 'json') {
+        const text = await file.text();
+
         try {
-          const tauri = (window as any).__TAURI__ || (window as any).__TAURI_INTERNALS__;
-          if (tauri && typeof tauri.invoke === 'function') {
-            await tauri.invoke('register_file_source', {
-              tableName: baseName,
-              filePath: (file as any).path || fileName,
-              format,
+          const apogee = parseApogeeWorkspace(text);
+
+          // Register Cores table
+          if (apogee.cores.length > 0) {
+            const coresName = `${baseName}_cores`;
+            await engine.registerTable(coresName, apogee.cores);
+            const coreProfiles = buildColumnProfilesFromRows(apogee.cores);
+            newTablesToAdd.push({
+              name: coresName,
+              type: 'dimension',
+              sourceFile: `${fileName} (Cores)`,
+              format: 'apogee_workspace',
+              rowCount: apogee.cores.length,
+              columnCount: coreProfiles.length,
+              memorySize: `${Math.max(1, Math.round(file.size / 2048))} KB`,
+              loadedAt: 'Just now',
+              columns: coreProfiles,
+              previewRows: apogee.cores.slice(0, 100),
             });
           }
-        } catch (tauriErr) {
-          console.warn('Native DuckDB register failed, falling back to client parser:', tauriErr);
-        }
-      }
 
-      // Browser fallback parsing: Read text preview for CSV / JSON
-      let previewRows: Record<string, any>[] = [];
-      let cols: ColumnProfile[] = [];
-
-      if (format === 'csv') {
-        const text = await file.slice(0, 50000).text();
-        const lines = text.split('\n').filter((l) => l.trim().length > 0);
-        if (lines.length > 0) {
-          const header = lines[0].split(',').map((h) => h.trim().replace(/^["']|["']$/g, ''));
-          for (let i = 1; i < Math.min(lines.length, 101); i++) {
-            const vals = lines[i].split(',').map((v) => v.trim().replace(/^["']|["']$/g, ''));
-            const row: Record<string, any> = {};
-            header.forEach((h, idx) => {
-              const val = vals[idx] !== undefined ? vals[idx] : null;
-              const numVal = Number(val);
-              row[h] = !isNaN(numVal) && val !== '' ? numVal : val;
+          // Register Tasks table
+          if (apogee.tasks.length > 0) {
+            const tasksName = `${baseName}_tasks`;
+            await engine.registerTable(tasksName, apogee.tasks);
+            const taskProfiles = buildColumnProfilesFromRows(apogee.tasks);
+            newTablesToAdd.push({
+              name: tasksName,
+              type: 'fact',
+              sourceFile: `${fileName} (Tasks)`,
+              format: 'apogee_workspace',
+              rowCount: apogee.tasks.length,
+              columnCount: taskProfiles.length,
+              memorySize: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+              loadedAt: 'Just now',
+              columns: taskProfiles,
+              previewRows: apogee.tasks.slice(0, 100),
             });
-            previewRows.push(row);
           }
+        } catch (jsonErr) {
+          // Standard JSON array fallback
+          const raw = JSON.parse(text);
+          if (Array.isArray(raw) && raw.length > 0) {
+            await engine.registerTable(baseName, raw);
+            const colProfiles = buildColumnProfilesFromRows(raw);
+            newTablesToAdd.push({
+              name: baseName,
+              type: baseName.startsWith('fact_') ? 'fact' : 'dimension',
+              sourceFile: fileName,
+              format: 'json',
+              rowCount: raw.length,
+              columnCount: colProfiles.length,
+              memorySize: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+              loadedAt: 'Just now',
+              columns: colProfiles,
+              previewRows: raw.slice(0, 100),
+            });
+          } else {
+            throw jsonErr;
+          }
+        }
+      }
+      // 4. PARQUET INGESTION (.parquet)
+      else if (ext === 'parquet') {
+        const buffer = await file.arrayBuffer();
+        const uint8 = new Uint8Array(buffer);
+        const virtualFileName = `${baseName}_${Date.now()}.parquet`;
 
-          cols = header.map((h, idx) => {
-            const sample = previewRows[0]?.[h];
-            const isNum = typeof sample === 'number';
-            return {
-              name: h,
-              type: isNum ? 'FLOAT' : 'VARCHAR',
-              nullPercentage: 0,
-              distinctCount: Math.min(previewRows.length, 50),
-              isPrimaryKey: idx === 0,
-              histogram: isNum ? [15, 30, 50, 75, 45, 20] : undefined,
-            };
-          });
-        }
-      } else {
-        // Mock data generator for Parquet / SQLite / Arrow preview
-        for (let i = 1; i <= 25; i++) {
-          previewRows.push({
-            id: i,
-            source_ref: `${baseName}_${i}`,
-            metric_val: parseFloat((10 + Math.random() * 90).toFixed(2)),
-            category: ['ALPHA', 'BETA', 'GAMMA', 'DELTA'][i % 4],
-            recorded_at: `2026-10-${String((i % 20) + 1).padStart(2, '0')} 12:00:00`,
-          });
-        }
-        cols = [
-          { name: 'id', type: 'INT', nullPercentage: 0, distinctCount: 25, isPrimaryKey: true, histogram: [10, 20, 30, 40] },
-          { name: 'source_ref', type: 'VARCHAR', nullPercentage: 0, distinctCount: 25 },
-          { name: 'metric_val', type: 'FLOAT', nullPercentage: 0, distinctCount: 25, min: 10, max: 100, histogram: [20, 40, 60, 40, 20] },
-          { name: 'category', type: 'VARCHAR', nullPercentage: 0, distinctCount: 4 },
-          { name: 'recorded_at', type: 'TIMESTAMP', nullPercentage: 0, distinctCount: 25 },
-        ];
+        await engine.registerFileBuffer(virtualFileName, uint8);
+        await engine.rawQuery(`CREATE OR REPLACE TABLE "${baseName}" AS SELECT * FROM read_parquet('${virtualFileName}');`);
+
+        const previewRes = await engine.rawQuery(`SELECT * FROM "${baseName}" LIMIT 100;`);
+        const countRes = await engine.rawQuery(`SELECT COUNT(*)::INT as cnt FROM "${baseName}";`);
+        const totalCount = countRes.rows[0]?.cnt || previewRes.rows.length;
+        const colProfiles = buildColumnProfilesFromRows(previewRes.rows);
+
+        newTablesToAdd.push({
+          name: baseName,
+          type: baseName.startsWith('fact_') || totalCount > 200 ? 'fact' : 'dimension',
+          sourceFile: fileName,
+          format: 'parquet',
+          rowCount: totalCount,
+          columnCount: colProfiles.length,
+          memorySize: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+          loadedAt: 'Just now',
+          columns: colProfiles,
+          previewRows: previewRes.rows,
+        });
+      }
+      // 5. ARROW / IPC INGESTION (.arrow)
+      else if (ext === 'arrow') {
+        const buffer = await file.arrayBuffer();
+        const uint8 = new Uint8Array(buffer);
+        const virtualFileName = `${baseName}_${Date.now()}.arrow`;
+
+        await engine.registerFileBuffer(virtualFileName, uint8);
+        await engine.rawQuery(`CREATE OR REPLACE TABLE "${baseName}" AS SELECT * FROM read_ipc('${virtualFileName}');`);
+
+        const previewRes = await engine.rawQuery(`SELECT * FROM "${baseName}" LIMIT 100;`);
+        const countRes = await engine.rawQuery(`SELECT COUNT(*)::INT as cnt FROM "${baseName}";`);
+        const totalCount = countRes.rows[0]?.cnt || previewRes.rows.length;
+        const colProfiles = buildColumnProfilesFromRows(previewRes.rows);
+
+        newTablesToAdd.push({
+          name: baseName,
+          type: baseName.startsWith('fact_') || totalCount > 200 ? 'fact' : 'dimension',
+          sourceFile: fileName,
+          format: 'arrow',
+          rowCount: totalCount,
+          columnCount: colProfiles.length,
+          memorySize: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+          loadedAt: 'Just now',
+          columns: colProfiles,
+          previewRows: previewRes.rows,
+        });
       }
 
-      const isFact = baseName.startsWith('fact_') || previewRows.length > 500;
-      const newTable: TableSummary = {
-        name: baseName,
-        type: isFact ? 'fact' : 'dimension',
-        sourceFile: fileName,
-        format,
-        rowCount: Math.max(previewRows.length, 120),
-        columnCount: cols.length,
-        memorySize: `${Math.max(1, Math.round(file.size / 1024))} KB`,
-        loadedAt: 'Just now',
-        columns: cols,
-        previewRows,
-      };
-
-      const existingIndex = get().tables.findIndex((t) => t.name === baseName);
-      let updatedTables: TableSummary[];
-      if (existingIndex >= 0) {
-        updatedTables = [...get().tables];
-        updatedTables[existingIndex] = newTable;
-      } else {
-        updatedTables = [newTable, ...get().tables];
+      if (newTablesToAdd.length === 0) {
+        throw new Error('No valid tables or records were found in this file.');
       }
+
+      // Merge new tables into existing catalog state
+      const currentTables = get().tables;
+      const updatedTables = [...currentTables];
+
+      newTablesToAdd.forEach((newT) => {
+        const idx = updatedTables.findIndex((t) => t.name === newT.name);
+        if (idx >= 0) {
+          updatedTables[idx] = newT;
+        } else {
+          updatedTables.unshift(newT);
+        }
+      });
 
       set({
         tables: updatedTables,
-        selectedTableName: baseName,
+        selectedTableName: newTablesToAdd[0].name,
         isIngesting: false,
       });
 
-      return { success: true, tableName: baseName };
+      // Persist metadata and table data to IndexedDB
+      const dataMap: Record<string, any[]> = {};
+      newTablesToAdd.forEach((t) => {
+        dataMap[t.name] = t.previewRows;
+      });
+      persistCatalog(updatedTables, dataMap);
+
+      return { success: true, tableName: newTablesToAdd[0].name };
     } catch (err: any) {
       set({ isIngesting: false });
       return { success: false, error: err.message || 'Failed to ingest file' };
     }
   },
 }));
+
+/**
+ * Initializes catalog from IndexedDB persistence or defaults on app startup.
+ */
+export async function initCatalogPersistence(): Promise<void> {
+  const engine = ParallaxEngine.getInstance();
+  await engine.init();
+
+  try {
+    const savedTables = await idbGet<TableSummary[]>(IDB_METADATA_KEY);
+    const savedData = await idbGet<Record<string, any[]>>(IDB_DATA_KEY);
+
+    if (savedTables && savedTables.length > 0) {
+      for (const t of savedTables) {
+        const rows = savedData?.[t.name] || t.previewRows;
+        if (rows && rows.length > 0) {
+          await engine.registerTable(t.name, rows);
+        }
+      }
+      useCatalogStore.setState({
+        tables: savedTables,
+        selectedTableName: savedTables[0].name,
+      });
+      return;
+    }
+  } catch (err) {
+    console.warn('Catalog restore from IndexedDB failed, loading defaults:', err);
+  }
+
+  // Register initial sample tables if first run
+  for (const t of INITIAL_TABLES) {
+    await engine.registerTable(t.name, t.previewRows);
+  }
+}
+
+if (typeof window !== 'undefined') {
+  (window as any).__catalogStore = useCatalogStore;
+}

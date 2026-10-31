@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Parallax Brand Identity Review | Triangle Orbital Concepts</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Default: Obsidian Theme */
+      --plx-bg: #090c14;
+      --plx-surface: #101524;
+      --plx-card: #151c30;
+      --plx-border: #1e293b;
+      --plx-text: #f1f5f9;
+      --plx-text-muted: #94a3b8;
+      --prism-primary: #38bdf8;
+      --prism-secondary: #818cf8;
+      --prism-tertiary: #c084fc;
+      --prism-quaternary: #f472b6;
+      --prism-success: #34d399;
+      --prism-warning: #fbbf24;
+      --prism-danger: #f43f5e;
+    }
+
+    [data-theme="ember"] {
+      --plx-bg: #140d0c;
+      --plx-surface: #201413;
+      --plx-card: #2c1c1b;
+      --plx-border: #442a27;
+      --plx-text: #fdf5f2;
+      --plx-text-muted: #bfa39e;
+      --prism-primary: #f38d70;
+      --prism-secondary: #f9cc6c;
+      --prism-tertiary: #d4a373;
+      --prism-quaternary: #e76f51;
+      --prism-success: #a7c080;
+      --prism-warning: #f9cc6c;
+      --prism-danger: #e06c75;
+    }
+
+    [data-theme="nord"] {
+      --plx-bg: #0e1218;
+      --plx-surface: #171d26;
+      --plx-card: #202834;
+      --plx-border: #2e3a4e;
+      --plx-text: #eceff4;
+      --plx-text-muted: #9aa8be;
+      --prism-primary: #88c0d0;
+      --prism-secondary: #81a1c1;
+      --prism-tertiary: #b48ead;
+      --prism-quaternary: #d08770;
+      --prism-success: #a3be8c;
+      --prism-warning: #ebcb8b;
+      --prism-danger: #bf616a;
+    }
+
+    [data-theme="neon-cyber"] {
+      --plx-bg: #0d0b14;
+      --plx-surface: #161224;
+      --plx-card: #211c34;
+      --plx-border: #352c54;
+      --plx-text: #f5f3ff;
+      --plx-text-muted: #a79ec4;
+      --prism-primary: #cba6f7;
+      --prism-secondary: #89b4fa;
+      --prism-tertiary: #f5c2e7;
+      --prism-quaternary: #fab387;
+      --prism-success: #a6e3a1;
+      --prism-warning: #f9e2af;
+      --prism-danger: #f38ba8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--plx-bg);
+      color: var(--plx-text);
+      font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      padding: 2.5rem 1.5rem;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      line-height: 1.5;
+    }
+
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 2.5rem;
+      padding-bottom: 1.75rem;
+      border-bottom: 1px solid var(--plx-border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1.5rem;
+    }
+
+    .title-group h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 9999px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--prism-primary);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      text-transform: uppercase;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+    }
+
+    .subtitle {
+      color: var(--plx-text-muted);
+      margin-top: 0.4rem;
+      font-size: 0.95rem;
+      max-width: 650px;
+    }
+
+    .theme-picker {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--plx-surface);
+      padding: 0.35rem 0.5rem;
+      border-radius: 0.75rem;
+      border: 1px solid var(--plx-border);
+    }
+
+    .theme-picker span {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--plx-text-muted);
+      margin-right: 0.25rem;
+    }
+
+    .theme-btn {
+      background: var(--plx-card);
+      border: 1px solid var(--plx-border);
+      color: var(--plx-text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 0.5rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .theme-btn:hover {
+      border-color: var(--prism-primary);
+      color: var(--prism-primary);
+    }
+
+    .theme-btn.active {
+      background: var(--prism-primary);
+      color: var(--plx-bg);
+      border-color: var(--prism-primary);
+      font-weight: 700;
+    }
+
+    /* Comparison Banner */
+    .banner {
+      background: var(--plx-surface);
+      border: 1px solid var(--plx-border);
+      border-radius: 1rem;
+      padding: 1.5rem;
+      margin-bottom: 2.5rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+    }
+
+    @media (max-width: 768px) {
+      .banner {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .banner-col h3 {
+      font-size: 0.9rem;
+      font-family: 'JetBrains Mono', monospace;
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .banner-col p {
+      font-size: 0.85rem;
+      color: var(--plx-text-muted);
+    }
+
+    .tag-old {
+      color: var(--prism-danger);
+    }
+
+    .tag-new {
+      color: var(--prism-success);
+    }
+
+    /* Concept Grid */
+    .concept-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 1.75rem;
+      margin-bottom: 3rem;
+    }
+
+    .concept-card {
+      background: var(--plx-surface);
+      border: 1px solid var(--plx-border);
+      border-radius: 1rem;
+      padding: 1.5rem;
+      display: flex;
+      flex-col: column;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      transition: all 0.2s ease;
+    }
+
+    .concept-card:hover {
+      border-color: var(--prism-primary);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+      transform: translateY(-2px);
+    }
+
+    .concept-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 1.25rem;
+    }
+
+    .concept-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .concept-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--prism-primary);
+      font-weight: 600;
+    }
+
+    .preview-stage {
+      background: var(--plx-card);
+      border: 1px solid var(--plx-border);
+      border-radius: 0.75rem;
+      padding: 2rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1.25rem;
+      min-height: 180px;
+      position: relative;
+    }
+
+    .preview-stage svg {
+      width: 110px;
+      height: 110px;
+      filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.4));
+      transition: transform 0.2s ease;
+    }
+
+    .concept-card:hover .preview-stage svg {
+      transform: scale(1.05);
+    }
+
+    .in-context-tests {
+      background: var(--plx-bg);
+      border: 1px solid var(--plx-border);
+      border-radius: 0.65rem;
+      padding: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .in-context-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--plx-text-muted);
+      margin-bottom: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .mock-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.5rem 0.75rem;
+      background: var(--plx-surface);
+      border: 1px solid var(--plx-border);
+      border-radius: 0.5rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .mock-logo-box {
+      padding: 0.35rem;
+      border-radius: 0.45rem;
+      background: var(--plx-card);
+      border: 1px solid var(--plx-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mock-logo-box svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .mock-brand-text {
+      font-weight: 700;
+      font-size: 0.85rem;
+      letter-spacing: 0.08em;
+    }
+
+    .mock-tab {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 0.6rem;
+      background: var(--plx-card);
+      border: 1px solid var(--plx-border);
+      border-radius: 0.4rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+    }
+
+    .mock-tab svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .concept-desc {
+      font-size: 0.85rem;
+      color: var(--plx-text-muted);
+      line-height: 1.45;
+      margin-bottom: 1rem;
+    }
+
+    .concept-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: auto;
+    }
+
+    .concept-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 0.25rem;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--plx-border);
+      color: var(--plx-text-muted);
+    }
+
+    /* Old logo comparison box */
+    .old-logo-preview svg {
+      width: 100px;
+      height: 100px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>
+          Parallax Brand Identity
+          <span class="badge">Triangle Orbital Reticle</span>
+        </h1>
+        <p class="subtitle">
+          Design exploration replacing the Pink Floyd prism light dispersion with precision "triangle-within-a-triangle" geometry that echoes Apogee's concentric orbital architecture.
+        </p>
+      </div>
+
+      <!-- Theme Switcher -->
+      <div class="theme-picker">
+        <span>Palette:</span>
+        <button class="theme-btn" onclick="setTheme('obsidian', this)">Obsidian</button>
+        <button class="theme-btn active" onclick="setTheme('ember', this)">Ember (Active)</button>
+        <button class="theme-btn" onclick="setTheme('nord', this)">Nord</button>
+        <button class="theme-btn" onclick="setTheme('neon-cyber', this)">Neon</button>
+      </div>
+    </header>
+
+    <!-- Context & Rationale Banner -->
+    <div class="banner">
+      <div class="banner-col">
+        <h3 class="tag-old font-mono">✕ Retiring: Pink Floyd Dispersion</h3>
+        <p>
+          The existing in-app logo featured a white incident light beam splitting into 3 colored rainbow dispersion rays through a glass triangle. As noted in review, it strongly recalls Pink Floyd's <em>Dark Side of the Moon</em> album art rather than a technical analytical instrument.
+        </p>
+      </div>
+      <div class="banner-col">
+        <h3 class="tag-new font-mono">✓ Adopting: Apogee Orbital Triad</h3>
+        <p>
+          Apogee's identity is defined by concentric orbits (<strong>Core &bull; Inner Orbit &bull; Outer Orbit</strong>). Parallax, as Apogee's companion engine, translates those circular orbits into <strong>nested triangular reticles</strong> &mdash; honoring the optical principle of parallax triangulation.
+        </p>
+      </div>
+    </div>
+
+    <!-- 5 Concept Variations Grid -->
+    <div class="concept-grid">
+
+      <!-- ================= CONCEPT 1 ================= -->
+      <div class="concept-card">
+        <div>
+          <div class="concept-header">
+            <span class="concept-title">1. Orbital Triad</span>
+            <span class="concept-num font-mono">CONCEPT 01</span>
+          </div>
+
+          <div class="preview-stage">
+            <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <filter id="glow-c1" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="1.5" result="blur" />
+                  <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                </filter>
+              </defs>
+              <!-- Outer Orbit (Dashed) -->
+              <polygon points="32,7 57,50.4 7,50.4" stroke="var(--prism-primary)" stroke-width="1.75" stroke-linejoin="round" stroke-dasharray="7 3.5" opacity="0.55" />
+              <!-- Inner Orbit (Solid) -->
+              <polygon points="32,18 48.25,46.1 15.75,46.1" stroke="var(--prism-secondary)" stroke-width="2" stroke-linejoin="round" opacity="0.85" />
+              <!-- Core Orbit (Accent with Glow Fill) -->
+              <polygon points="32,27.1 40,40.8 24,40.8" stroke="var(--prism-primary)" stroke-width="2.25" stroke-linejoin="round" fill="var(--prism-primary)" fill-opacity="0.18" filter="url(#glow-c1)" />
+              <!-- Core Node -->
+              <circle cx="32" cy="36.2" r="2.2" fill="var(--prism-primary)" />
+              <!-- Reticle Axes -->
+              <line x1="32" y1="2" x2="32" y2="5" stroke="var(--prism-primary)" stroke-width="1.5" stroke-linecap="round" opacity="0.6" />
+              <line x1="32" y1="52.5" x2="32" y2="55.5" stroke="var(--prism-primary)" stroke-width="1.5" stroke-linecap="round" opacity="0.6" />
+              <line x1="2" y1="36.2" x2="5" y2="36.2" stroke="var(--prism-primary)" stroke-width="1.5" stroke-linecap="round" opacity="0.6" />
+              <line x1="59" y1="36.2" x2="62" y2="36.2" stroke="var(--prism-primary)" stroke-width="1.5" stroke-linecap="round" opacity="0.6" />
+            </svg>
+          </div>
+
+          <div class="in-context-tests">
+            <div class="in-context-label">Header & Tab Scale (20px / 16px)</div>
+            <div class="mock-header">
+              <div class="mock-logo-box">
+                <svg viewBox="0 0 64 64" fill="none">
+                  <polygon points="32,7 57,50.4 7,50.4" stroke="var(--prism-primary)" stroke-width="3" stroke-dasharray="7 3.5" opacity="0.6" />
+                  <polygon points="32,18 48.25,46.1 15.75,46.1" stroke="var(--prism-secondary)" stroke-width="3.5" />
+                  <polygon points="32,27.1 40,40.8 24,40.8" stroke="var(--prism-primary)" stroke-width="4" fill="var(--prism-primary)" fill-opacity="0.25" />
+                  <circle cx="32" cy="36.2" r="3.5" fill="var(--prism-primary)" />
+                </svg>
+              </div>
+              <span class="mock-brand-text">PARALLAX</span>
+            </div>
+            <div class="mock-tab">
+              <svg viewBox="0 0 64 64" fill="none">
+                <polygon points="32,7 57,50.4 7,50.4" stroke="var(--prism-primary)" stroke-width="4" stroke-dasharray="8 4" />
+                <polygon points="32,20 46,45 18,45" stroke="var(--prism-secondary)" stroke-width="4.5" fill="var(--prism-secondary)" fill-opacity="0.3" />
+                <circle cx="32" cy="36.5" r="4" fill="var(--prism-primary)" />
+              </svg>
+              <span>Parallax | Lens</span>
+            </div>
+          </div>
+
+          <p class="concept-desc">
+            Direct sister-identity to Apogee. Translates Apogee's 3 orbital layers into nested triangular reticles: dashed outer orbit, solid inner orbit, vibrant glowing core node, and subtle coordinate axes.
+          </p>
+        </div>
+
+        <div class="concept-tags">
+          <span class="concept-tag">Apogee Sister</span>
+          <span class="concept-tag">3 Orbits</span>
+          <span class="concept-tag">Reticle Axes</span>
+        </div>
+      </div>
+
+      <!-- ================= CONCEPT 2 ================= -->
+      <div class="concept-card">
+        <div>
+          <div class="concept-header">
+            <span class="concept-title">2. Parallax Shift</span>
+            <span class="concept-num font-mono">CONCEPT 02</span>
+          </div>
+
+          <div class="preview-stage">
+            <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="grad-c2" x1="32" y1="6" x2="32" y2="52" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="var(--prism-primary)" stopOpacity="0.25" />
+                  <stop offset="100%" stopColor="var(--prism-secondary)" stopOpacity="0.05" />
+                </linearGradient>
+              </defs>
+              <polygon points="32,8 58,52 6,52" stroke="var(--prism-primary)" stroke-width="2" stroke-linejoin="round" fill="url(#grad-c2)" />
+              <!-- Perspective Sightlines -->
+              <line x1="32" y1="8" x2="32" y2="20" stroke="var(--prism-tertiary)" stroke-width="1.25" stroke-dasharray="2 2" opacity="0.75" />
+              <line x1="6" y1="52" x2="19" y2="44" stroke="var(--prism-tertiary)" stroke-width="1.25" stroke-dasharray="2 2" opacity="0.75" />
+              <line x1="58" y1="52" x2="45" y2="44" stroke="var(--prism-tertiary)" stroke-width="1.25" stroke-dasharray="2 2" opacity="0.75" />
+              <!-- Inner Shifted Triangle -->
+              <polygon points="32,20 45,44 19,44" stroke="var(--prism-secondary)" stroke-width="2.25" stroke-linejoin="round" fill="var(--prism-secondary)" fill-opacity="0.2" />
+              <!-- Vertices -->
+              <circle cx="32" cy="20" r="2.5" fill="var(--prism-primary)" />
+              <circle cx="6" cy="52" r="1.75" fill="var(--prism-secondary)" opacity="0.8" />
+              <circle cx="58" cy="52" r="1.75" fill="var(--prism-secondary)" opacity="0.8" />
+            </svg>
+          </div>
+
+          <div class="in-context-tests">
+            <div class="in-context-label">Header & Tab Scale (20px / 16px)</div>
+            <div class="mock-header">
+              <div class="mock-logo-box">
+                <svg viewBox="0 0 64 64" fill="none">
+                  <polygon points="32,8 58,52 6,52" stroke="var(--prism-primary)" stroke-width="3" />
+                  <polygon points="32,20 45,44 19,44" stroke="var(--prism-secondary)" stroke-width="3.5" fill="var(--prism-secondary)" fill-opacity="0.3" />
+                  <circle cx="32" cy="20" r="3.5" fill="var(--prism-primary)" />
+                </svg>
+              </div>
+              <span class="mock-brand-text">PARALLAX</span>
+            </div>
+            <div class="mock-tab">
+              <svg viewBox="0 0 64 64" fill="none">
+                <polygon points="32,8 58,52 6,52" stroke="var(--prism-primary)" stroke-width="3.5" />
+                <polygon points="32,20 45,44 19,44" stroke="var(--prism-secondary)" stroke-width="4" fill="var(--prism-secondary)" fill-opacity="0.3" />
+              </svg>
+              <span>Parallax | Lens</span>
+            </div>
+          </div>
+
+          <p class="concept-desc">
+            Celebrates the astronomical definition of <em>Parallax</em> &mdash; the shift in position observed from two baseline points. Uses isometric perspective lines connecting outer baseline vertices to an elevated focal apex.
+          </p>
+        </div>
+
+        <div class="concept-tags">
+          <span class="concept-tag">Stereoscopic</span>
+          <span class="concept-tag">Triangulation</span>
+          <span class="concept-tag">Isometric 3D</span>
+        </div>
+      </div>
+
+      <!-- ================= CONCEPT 3 ================= -->
+      <div class="concept-card">
+        <div>
+          <div class="concept-header">
+            <span class="concept-title">3. Delta Prism</span>
+            <span class="concept-num font-mono">CONCEPT 03</span>
+          </div>
+
+          <div class="preview-stage">
+            <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <filter id="glow-c3" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="2" result="blur" />
+                  <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                </filter>
+              </defs>
+              <!-- Outer Upright Triangle -->
+              <polygon points="32,7 57,51 7,51" stroke="var(--prism-primary)" stroke-width="2.5" stroke-linejoin="round" />
+              <!-- Inverted Central Core Triangle -->
+              <polygon points="32,51 44.5,29 19.5,29" stroke="var(--prism-secondary)" stroke-width="2" stroke-linejoin="round" fill="var(--prism-secondary)" fill-opacity="0.22" filter="url(#glow-c3)" />
+              <!-- Central Reticle Node -->
+              <circle cx="32" cy="36.3" r="2.5" fill="var(--prism-primary)" />
+              <!-- Workspace Nodes: The Lens, The Forge, The Constellation -->
+              <circle cx="32" cy="7" r="2.2" fill="var(--prism-primary)" />
+              <circle cx="7" cy="51" r="2.2" fill="var(--prism-tertiary)" />
+              <circle cx="57" cy="51" r="2.2" fill="var(--prism-secondary)" />
+            </svg>
+          </div>
+
+          <div class="in-context-tests">
+            <div class="in-context-label">Header & Tab Scale (20px / 16px)</div>
+            <div class="mock-header">
+              <div class="mock-logo-box">
+                <svg viewBox="0 0 64 64" fill="none">
+                  <polygon points="32,7 57,51 7,51" stroke="var(--prism-primary)" stroke-width="3.5" />
+                  <polygon points="32,51 44.5,29 19.5,29" stroke="var(--prism-secondary)" stroke-width="3.5" fill="var(--prism-secondary)" fill-opacity="0.3" />
+                  <circle cx="32" cy="36.3" r="3.5" fill="var(--prism-primary)" />
+                </svg>
+              </div>
+              <span class="mock-brand-text">PARALLAX</span>
+            </div>
+            <div class="mock-tab">
+              <svg viewBox="0 0 64 64" fill="none">
+                <polygon points="32,7 57,51 7,51" stroke="var(--prism-primary)" stroke-width="4" />
+                <polygon points="32,51 44.5,29 19.5,29" stroke="var(--prism-secondary)" stroke-width="4" fill="var(--prism-secondary)" fill-opacity="0.35" />
+              </svg>
+              <span>Parallax | Lens</span>
+            </div>
+          </div>
+
+          <p class="concept-desc">
+            Directly echoes the browser tab icon you liked, refined with balanced proportions and node vertices. The 3 outer facets represent Parallax's 3 pillars (The Forge, The Constellation, The Lens) bound by an inverted central core.
+          </p>
+        </div>
+
+        <div class="concept-tags">
+          <span class="concept-tag">Tab Icon Evolution</span>
+          <span class="concept-tag">3 Workspaces</span>
+          <span class="concept-tag">Geometric Core</span>
+        </div>
+      </div>
+
+      <!-- ================= CONCEPT 4 ================= -->
+      <div class="concept-card">
+        <div>
+          <div class="concept-header">
+            <span class="concept-title">4. Kinetic Aperture</span>
+            <span class="concept-num font-mono">CONCEPT 04</span>
+          </div>
+
+          <div class="preview-stage">
+            <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <filter id="glow-c4" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="1.5" result="blur" />
+                  <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                </filter>
+              </defs>
+              <polygon points="32,7 57,50.4 7,50.4" stroke="var(--prism-primary)" stroke-width="1.8" stroke-linejoin="round" opacity="0.45" />
+              <polygon points="32,16.5 49,45.8 15,45.8" stroke="var(--prism-secondary)" stroke-width="2.2" stroke-linejoin="round" opacity="0.8" transform="rotate(14 32 36)" />
+              <polygon points="32,24.5 42,41.8 22,41.8" stroke="var(--prism-primary)" stroke-width="2.5" stroke-linejoin="round" fill="var(--prism-primary)" fill-opacity="0.25" transform="rotate(28 32 36)" filter="url(#glow-c4)" />
+              <circle cx="32" cy="36" r="2.25" fill="var(--prism-primary)" />
+            </svg>
+          </div>
+
+          <div class="in-context-tests">
+            <div class="in-context-label">Header & Tab Scale (20px / 16px)</div>
+            <div class="mock-header">
+              <div class="mock-logo-box">
+                <svg viewBox="0 0 64 64" fill="none">
+                  <polygon points="32,7 57,50.4 7,50.4" stroke="var(--prism-primary)" stroke-width="2.5" opacity="0.5" />
+                  <polygon points="32,16.5 49,45.8 15,45.8" stroke="var(--prism-secondary)" stroke-width="3" transform="rotate(14 32 36)" />
+                  <polygon points="32,24.5 42,41.8 22,41.8" stroke="var(--prism-primary)" stroke-width="3.5" fill="var(--prism-primary)" fill-opacity="0.3" transform="rotate(28 32 36)" />
+                  <circle cx="32" cy="36" r="3" fill="var(--prism-primary)" />
+                </svg>
+              </div>
+              <span class="mock-brand-text">PARALLAX</span>
+            </div>
+            <div class="mock-tab">
+              <svg viewBox="0 0 64 64" fill="none">
+                <polygon points="32,7 57,50.4 7,50.4" stroke="var(--prism-primary)" stroke-width="3" opacity="0.5" />
+                <polygon points="32,16.5 49,45.8 15,45.8" stroke="var(--prism-secondary)" stroke-width="3.5" transform="rotate(14 32 36)" />
+                <polygon points="32,24.5 42,41.8 22,41.8" stroke="var(--prism-primary)" stroke-width="4" transform="rotate(28 32 36)" />
+              </svg>
+              <span>Parallax | Lens</span>
+            </div>
+          </div>
+
+          <p class="concept-desc">
+            Progressive rotational offsets create an optical aperture / iris effect. Evokes focusing a telescope lens and real-time streaming computation. Energetic and kinetic while maintaining pure triangular geometry.
+          </p>
+        </div>
+
+        <div class="concept-tags">
+          <span class="concept-tag">Lens Aperture</span>
+          <span class="concept-tag">Kinetic Spiral</span>
+          <span class="concept-tag">High Energy</span>
+        </div>
+      </div>
+
+      <!-- ================= CONCEPT 5 ================= -->
+      <div class="concept-card">
+        <div>
+          <div class="concept-header">
+            <span class="concept-title">5. Precision Reticle</span>
+            <span class="concept-num font-mono">CONCEPT 05</span>
+          </div>
+
+          <div class="preview-stage">
+            <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <filter id="glow-c5" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="1.5" result="blur" />
+                  <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                </filter>
+              </defs>
+              <polygon points="32,8 57,51.3 7,51.3" stroke="var(--prism-primary)" stroke-width="1.75" stroke-linejoin="round" opacity="0.6" />
+              <!-- Fiducial Notch Marks -->
+              <line x1="28" y1="5" x2="36" y2="5" stroke="var(--prism-primary)" stroke-width="1.5" stroke-linecap="round" />
+              <line x1="3" y1="53.5" x2="9" y2="53.5" stroke="var(--prism-primary)" stroke-width="1.5" stroke-linecap="round" />
+              <line x1="55" y1="53.5" x2="61" y2="53.5" stroke="var(--prism-primary)" stroke-width="1.5" stroke-linecap="round" />
+              <!-- Inner Orbit -->
+              <polygon points="32,20 47,46 17,46" stroke="var(--prism-secondary)" stroke-width="2.2" stroke-linejoin="round" fill="var(--prism-secondary)" fill-opacity="0.12" />
+              <!-- Center Crosshairs -->
+              <line x1="32" y1="31" x2="32" y2="43.5" stroke="var(--prism-primary)" stroke-width="1.25" stroke-linecap="round" opacity="0.8" />
+              <line x1="26" y1="37.3" x2="38" y2="37.3" stroke="var(--prism-primary)" stroke-width="1.25" stroke-linecap="round" opacity="0.8" />
+              <!-- Core Node -->
+              <circle cx="32" cy="37.3" r="2.5" fill="var(--prism-primary)" filter="url(#glow-c5)" />
+            </svg>
+          </div>
+
+          <div class="in-context-tests">
+            <div class="in-context-label">Header & Tab Scale (20px / 16px)</div>
+            <div class="mock-header">
+              <div class="mock-logo-box">
+                <svg viewBox="0 0 64 64" fill="none">
+                  <polygon points="32,8 57,51.3 7,51.3" stroke="var(--prism-primary)" stroke-width="3" opacity="0.6" />
+                  <polygon points="32,20 47,46 17,46" stroke="var(--prism-secondary)" stroke-width="3.5" fill="var(--prism-secondary)" fill-opacity="0.25" />
+                  <circle cx="32" cy="37.3" r="3.5" fill="var(--prism-primary)" />
+                </svg>
+              </div>
+              <span class="mock-brand-text">PARALLAX</span>
+            </div>
+            <div class="mock-tab">
+              <svg viewBox="0 0 64 64" fill="none">
+                <polygon points="32,8 57,51.3 7,51.3" stroke="var(--prism-primary)" stroke-width="3.5" opacity="0.7" />
+                <polygon points="32,20 47,46 17,46" stroke="var(--prism-secondary)" stroke-width="4" fill="var(--prism-secondary)" fill-opacity="0.3" />
+                <circle cx="32" cy="37.3" r="3.5" fill="var(--prism-primary)" />
+              </svg>
+              <span>Parallax | Lens</span>
+            </div>
+          </div>
+
+          <p class="concept-desc">
+            Utilitarian aerospace navigation reticle. Features corner fiducial registration ticks, dual nested triangles, and central targeting crosshairs. Extremely crisp, technical, and high-precision at micro sizes.
+          </p>
+        </div>
+
+        <div class="concept-tags">
+          <span class="concept-tag">Aerospace HUD</span>
+          <span class="concept-tag">Precision Ticks</span>
+          <span class="concept-tag">Micro-Legible</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    function setTheme(themeName, btn) {
+      if (themeName === 'obsidian') {
+        document.documentElement.removeAttribute('data-theme');
+      } else {
+        document.documentElement.setAttribute('data-theme', themeName);
+      }
+      document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    // Set initial theme to ember matching the user's active theme
+    document.documentElement.setAttribute('data-theme', 'ember');
+  </script>
+</body>
+</html>

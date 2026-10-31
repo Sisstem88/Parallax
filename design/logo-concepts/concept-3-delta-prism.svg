@@ -1,0 +1,47 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Concept 3: Delta Prism / Trifacet Core -->
+  <!-- The 3 outer facets represent The Forge, The Constellation, and The Lens -->
+  <!-- The inverted inner triangle binds them into the unified Parallax OLAP Core -->
+  <defs>
+    <filter id="glow-c3" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Outer Upright Triangle Boundary -->
+  <polygon
+    points="32,7 57,51 7,51"
+    stroke="var(--prism-primary, #38bdf8)"
+    stroke-width="2.5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Inverted Central Core Triangle -->
+  <!-- Vertices touch the midpoints of the outer edges: (32, 51), (44.5, 29), (19.5, 29) -->
+  <polygon
+    points="32,51 44.5,29 19.5,29"
+    stroke="var(--prism-secondary, #818cf8)"
+    stroke-width="2"
+    stroke-linejoin="round"
+    fill="var(--prism-secondary, #818cf8)"
+    fill-opacity="0.22"
+    filter="url(#glow-c3)"
+  />
+
+  <!-- Internal Focal Reticle Node -->
+  <circle
+    cx="32"
+    cy="36.3"
+    r="2.5"
+    fill="var(--prism-primary, #38bdf8)"
+  />
+
+  <!-- Apex Nodes for the Three Workspaces -->
+  <!-- Top: The Lens -->
+  <circle cx="32" cy="7" r="2.2" fill="var(--prism-primary, #38bdf8)" />
+  <!-- Bottom-Left: The Forge -->
+  <circle cx="7" cy="51" r="2.2" fill="var(--prism-tertiary, #c084fc)" />
+  <!-- Bottom-Right: The Constellation -->
+  <circle cx="57" cy="51" r="2.2" fill="var(--prism-secondary, #818cf8)" />
+</svg>

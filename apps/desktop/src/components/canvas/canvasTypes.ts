@@ -1,3 +1,41 @@
+export type ChartType =
+  | 'bar'
+  | 'line'
+  | 'area'
+  | 'donut'
+  | 'kpi'
+  | 'table'
+  | 'radar'
+  | 'slicer_date'
+  | 'slicer_category'
+  | 'pivot_matrix';
+export type DateTruncInterval = 'YEAR' | 'QUARTER' | 'MONTH' | 'WEEK' | 'DAY';
+
+export interface WidgetConfig {
+  chartType: ChartType;
+  table: string;
+  dimensionField?: string;
+  dateTrunc?: DateTruncInterval;
+  metricField?: string;
+  aggregation?: 'SUM' | 'AVG' | 'COUNT' | 'MIN' | 'MAX' | 'COUNT_DISTINCT';
+  secondaryMetricField?: string;
+  secondaryAggregation?: 'SUM' | 'AVG' | 'COUNT';
+  limit?: number;
+  sortBy?: 'dimension' | 'metric';
+  sortDirection?: 'ASC' | 'DESC';
+  format?: 'number' | 'currency' | 'percentage' | 'duration';
+  prefix?: string;
+  suffix?: string;
+  colorScheme?: string;
+
+  // Pivot Table / Hierarchical Matrix visual fields
+  rowFields?: string[];         // Hierarchical row groups (e.g. ['product_category', 'product_name'])
+  columnPivotField?: string;    // Transposed column pivot (e.g. 'customer_segment')
+  showSubtotals?: boolean;      // Toggle row group subtotals (default: true)
+  showGrandTotals?: boolean;    // Toggle grand total row & column (default: true)
+  showHeatmap?: boolean;        // Toggle cell heatmap glow (default: true)
+}
+
 export interface WidgetBounds {
   id: string;
   title: string;
@@ -9,6 +47,15 @@ export interface WidgetBounds {
   badge?: string;
   badgeColor?: string;
   measureId?: string;
+  config?: WidgetConfig;
+}
+
+export interface CanvasPage {
+  id: string;
+  title: string;
+  widgets: WidgetBounds[];
+  pan: { x: number; y: number };
+  zoom: number;
 }
 
 export type SnapOrientation = 'vertical' | 'horizontal';

@@ -128,7 +128,7 @@ export const ModelTableNode: React.FC<ModelTableNodeProps> = ({
       </div>
 
       {/* Column List with Port Handles */}
-      <div className="max-h-64 overflow-y-auto divide-y divide-[var(--plx-border)]/30 p-1">
+      <div className="divide-y divide-[var(--plx-border)]/30 p-1">
         {table.columns.map((col) => {
           const colorInfo = getTypeColor(col.type as ColumnDataType);
           const isSourceCol =
@@ -147,7 +147,7 @@ export const ModelTableNode: React.FC<ModelTableNodeProps> = ({
           return (
             <div
               key={col.name}
-              className={`relative px-3 py-1.5 flex items-center justify-between text-xs font-mono group hover:bg-[var(--plx-surface)]/50 transition-colors ${
+              className={`relative px-3 h-8 flex items-center justify-between text-xs font-mono group hover:bg-[var(--plx-surface)]/50 transition-colors ${
                 isSourceCol
                   ? 'bg-[var(--prism-primary)]/20 text-[var(--prism-primary)] font-semibold'
                   : isTargetColLeft || isTargetColRight

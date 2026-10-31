@@ -1,0 +1,65 @@
+{
+  "apogeeSignature": "APOGEE_WORKSPACE",
+  "savedAt": "2026-10-25T12:00:00.000Z",
+  "state": {
+    "cores": [
+      {
+        "id": "core-1",
+        "title": "Test",
+        "category": "Engineering",
+        "status": "In Progress",
+        "desc": "Core engineering initiatives",
+        "valAmount": 50000,
+        "currentIteration": 1
+      },
+      {
+        "id": "core-2",
+        "title": "Mobile Checkout",
+        "category": "Mobile",
+        "status": "Completed",
+        "desc": "Native checkout flow",
+        "valAmount": 25000,
+        "currentIteration": 2
+      }
+    ],
+    "tasks": [
+      {
+        "id": "task-1",
+        "title": "Stripe Webhook Handler",
+        "category": "Engineering",
+        "phase": "Focus",
+        "status": "Done",
+        "coreIds": ["core-1"],
+        "oeiFib": 5,
+        "dependsOn": []
+      },
+      {
+        "id": "task-2",
+        "title": "Apple Pay Integration",
+        "category": "Mobile",
+        "phase": "Focus",
+        "status": "In Progress",
+        "coreIds": ["core-2"],
+        "oeiFib": 8,
+        "dependsOn": []
+      },
+      {
+        "id": "task-3",
+        "title": "Idempotency Keys",
+        "category": "Engineering",
+        "phase": "Focus",
+        "status": "Blocked",
+        "coreIds": ["core-1"],
+        "oeiFib": 3,
+        "dependsOn": ["task-1"]
+      }
+    ],
+    "sprint": {
+      "number": 1,
+      "targetPoints": 40,
+      "startDate": "2026-10-15",
+      "endDate": "2026-10-30"
+    }
+  }
+}
+

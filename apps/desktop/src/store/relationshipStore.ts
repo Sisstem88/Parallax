@@ -39,9 +39,10 @@ export interface RelationshipState {
   syncToRustCompiler: () => Promise<void>;
   autoLayoutStarSchema: (tableList: { name: string; type: 'fact' | 'dimension' }[]) => void;
   autoDetectRelationships: (tables: TableSummary[]) => number;
+  pruneOrphanedRelationships: (tables: TableSummary[]) => number;
   validateSchema: (tableList: { name: string; type: 'fact' | 'dimension' }[]) => SchemaValidationResult;
   ensureNodesExist: (tables: { name: string; type: 'fact' | 'dimension' }[]) => void;
-  resetToDefaultStarSchema: () => void;
+  resetToDefaultStarSchema: (tables?: TableSummary[]) => void;
 }
 
 const INITIAL_NODES: Record<string, TableNodePosition> = {
@@ -109,22 +110,39 @@ export const useRelationshipStore = create<RelationshipState>()(
       },
 
       addRelationship: (rel) => {
-        // Prevent duplicate relationship between same columns
+        // Prevent duplicate relationship between same columns or between same table pair
         const existing = get().relationships.find(
           (r) =>
-            (r.fromTable === rel.fromTable &&
-              r.fromColumn === rel.fromColumn &&
-              r.toTable === rel.toTable &&
-              r.toColumn === rel.toColumn) ||
-            (r.fromTable === rel.toTable &&
-              r.fromColumn === rel.toColumn &&
-              r.toTable === rel.fromTable &&
-              r.toColumn === rel.fromColumn)
+            (r.fromTable === rel.fromTable && r.toTable === rel.toTable) ||
+            (r.fromTable === rel.toTable && r.toTable === rel.fromTable)
         );
 
         if (existing) {
-          set({ selectedEdgeId: existing.id });
-          return existing;
+          // Re-link to the new columns rather than rendering two conflicting/overlapping lines
+          const updated = get().relationships.map((r) =>
+            r.id === existing.id
+              ? {
+                  ...r,
+                  fromTable: rel.fromTable,
+                  fromColumn: rel.fromColumn,
+                  toTable: rel.toTable,
+                  toColumn: rel.toColumn,
+                  cardinality: rel.cardinality,
+                  joinType: rel.joinType,
+                }
+              : r
+          );
+          set({ relationships: updated, selectedEdgeId: existing.id });
+          get().syncToRustCompiler().catch(console.error);
+          return {
+            ...existing,
+            fromTable: rel.fromTable,
+            fromColumn: rel.fromColumn,
+            toTable: rel.toTable,
+            toColumn: rel.toColumn,
+            cardinality: rel.cardinality,
+            joinType: rel.joinType,
+          };
         }
 
         const newRel: SchemaRelationship = {
@@ -161,6 +179,21 @@ export const useRelationshipStore = create<RelationshipState>()(
       ensureNodesExist: (tables) => {
         const currentNodes = { ...get().nodes };
         let hasChanges = false;
+        const tableNames = new Set(tables.map((t) => t.name));
+
+        const isCustomCatalog = tables.some(
+          (t) => !['fact_tasks', 'dim_projects', 'dim_dates'].includes(t.name)
+        );
+
+        // Remove ghost/phantom nodes for tables that don't exist in the current catalog
+        if (isCustomCatalog) {
+          for (const key of Object.keys(currentNodes)) {
+            if (!tableNames.has(key)) {
+              delete currentNodes[key];
+              hasChanges = true;
+            }
+          }
+        }
 
         tables.forEach((tbl, idx) => {
           if (!currentNodes[tbl.name]) {
@@ -223,20 +256,20 @@ export const useRelationshipStore = create<RelationshipState>()(
         } else if (dims.length === 3) {
           newNodes[dims[0].name] = {
             tableName: dims[0].name,
-            x: centerX - 420,
-            y: centerY - 120,
+            x: centerX - 440,
+            y: centerY - 80,
             isFactTable: false,
           };
           newNodes[dims[1].name] = {
             tableName: dims[1].name,
-            x: centerX + 420,
-            y: centerY - 120,
+            x: centerX + 440,
+            y: centerY - 80,
             isFactTable: false,
           };
           newNodes[dims[2].name] = {
             tableName: dims[2].name,
             x: centerX,
-            y: centerY + 320,
+            y: centerY + 420,
             isFactTable: false,
           };
         } else {
@@ -265,59 +298,139 @@ export const useRelationshipStore = create<RelationshipState>()(
         let addedCount = 0;
 
         facts.forEach((fact) => {
-          fact.columns.forEach((factCol) => {
-            dims.forEach((dim) => {
-              dim.columns.forEach((dimCol) => {
-                // Rule 1: Explicit FK target reference
-                const isExplicitMatch =
-                  factCol.fkTarget === `${dim.name}.${dimCol.name}` ||
-                  factCol.fkTarget === dimCol.name;
+          dims.forEach((dim) => {
+            // Find the single best join key between fact and dim to avoid duplicate/overlapping wires
+            let bestMatch: { factCol: string; dimCol: string } | null = null;
 
-                // Rule 2: Matching column name on primary keys or key suffixes (e.g. project_id == project_id)
-                const isExactNameMatch =
+            for (const factCol of fact.columns) {
+              for (const dimCol of dim.columns) {
+                // Rule 1: Explicit FK target reference (e.g. fact.customer_id references dim_customers.customer_id)
+                if (
+                  factCol.fkTarget === `${dim.name}.${dimCol.name}` ||
+                  factCol.fkTarget === dimCol.name
+                ) {
+                  bestMatch = { factCol: factCol.name, dimCol: dimCol.name };
+                  break;
+                }
+
+                // Rule 2: Dimension primary key matches fact column name (e.g. customer_id == customer_id where dimCol is PK)
+                if (
+                  dimCol.isPrimaryKey &&
+                  factCol.name.toLowerCase() === dimCol.name.toLowerCase()
+                ) {
+                  bestMatch = { factCol: factCol.name, dimCol: dimCol.name };
+                  break;
+                }
+
+                // Rule 3: Dimension table base name + _id matches fact column (e.g. dim_products -> product_id)
+                const dimBase = dim.name.replace(/^dim_/, '').replace(/s$/, '').toLowerCase();
+                if (
+                  dimCol.isPrimaryKey &&
+                  factCol.name.toLowerCase() === `${dimBase}_id`
+                ) {
+                  bestMatch = { factCol: factCol.name, dimCol: dimCol.name };
+                  break;
+                }
+
+                // Rule 4: Matching column name ending with _id or _key or matching date
+                if (
+                  !bestMatch &&
                   factCol.name.toLowerCase() === dimCol.name.toLowerCase() &&
                   (factCol.name.endsWith('_id') ||
                     factCol.name.endsWith('_key') ||
                     factCol.name === 'id' ||
-                    dimCol.isPrimaryKey);
-
-                // Rule 3: Dimension table base name + _id matches fact column (e.g. dim_projects -> project_id)
-                const dimBase = dim.name.replace(/^dim_/, '').replace(/s$/, '').toLowerCase();
-                const isDerivedNameMatch =
-                  dimCol.isPrimaryKey &&
-                  factCol.name.toLowerCase() === `${dimBase}_id`;
-
-                if (isExplicitMatch || isExactNameMatch || isDerivedNameMatch) {
-                  const existing = get().relationships.find(
-                    (r) =>
-                      (r.fromTable === fact.name &&
-                        r.fromColumn === factCol.name &&
-                        r.toTable === dim.name &&
-                        r.toColumn === dimCol.name) ||
-                      (r.fromTable === dim.name &&
-                        r.fromColumn === dimCol.name &&
-                        r.toTable === fact.name &&
-                        r.toColumn === factCol.name)
-                  );
-
-                  if (!existing) {
-                    get().addRelationship({
-                      fromTable: fact.name,
-                      fromColumn: factCol.name,
-                      toTable: dim.name,
-                      toColumn: dimCol.name,
-                      cardinality: 'N:1',
-                      joinType: 'LEFT',
-                    });
-                    addedCount++;
-                  }
+                    factCol.name === 'order_date')
+                ) {
+                  bestMatch = { factCol: factCol.name, dimCol: dimCol.name };
                 }
-              });
-            });
+              }
+
+              if (
+                bestMatch &&
+                (factCol.fkTarget ||
+                  dim.columns.find((c) => c.name === bestMatch?.dimCol)?.isPrimaryKey)
+              ) {
+                break;
+              }
+            }
+
+            if (bestMatch) {
+              const existing = get().relationships.find(
+                (r) =>
+                  (r.fromTable === fact.name && r.toTable === dim.name) ||
+                  (r.fromTable === dim.name && r.toTable === fact.name)
+              );
+
+              if (!existing) {
+                get().addRelationship({
+                  fromTable: fact.name,
+                  fromColumn: bestMatch.factCol,
+                  toTable: dim.name,
+                  toColumn: bestMatch.dimCol,
+                  cardinality: 'N:1',
+                  joinType: 'LEFT',
+                });
+                addedCount++;
+              }
+            }
           });
         });
 
         return addedCount;
+      },
+
+      pruneOrphanedRelationships: (tables: TableSummary[]) => {
+        if (!tables || tables.length === 0) return 0;
+        const tableNames = new Set(tables.map((t) => t.name));
+        const tableColMap = new Map<string, Set<string>>();
+        tables.forEach((t) => {
+          tableColMap.set(t.name, new Set(t.columns.map((c) => c.name)));
+        });
+
+        const state = get();
+        // Remove relationships referencing non-existent tables or non-existent columns
+        const validRelationships = state.relationships.filter((r) => {
+          if (!tableNames.has(r.fromTable) || !tableNames.has(r.toTable)) {
+            return false;
+          }
+          const fromCols = tableColMap.get(r.fromTable);
+          const toCols = tableColMap.get(r.toTable);
+          if (!fromCols?.has(r.fromColumn) || !toCols?.has(r.toColumn)) {
+            return false;
+          }
+          return true;
+        });
+
+        // Remove positions for tables that are no longer loaded (if user tables are present)
+        const isCustomCatalog = tables.some(
+          (t) => !['fact_tasks', 'dim_projects', 'dim_dates'].includes(t.name)
+        );
+
+        let validNodes = { ...state.nodes };
+        if (isCustomCatalog) {
+          validNodes = {};
+          tableNames.forEach((name) => {
+            if (state.nodes[name]) {
+              validNodes[name] = state.nodes[name];
+            }
+          });
+        }
+
+        const removedCount = state.relationships.length - validRelationships.length;
+        const nodesChanged = Object.keys(validNodes).length !== Object.keys(state.nodes).length;
+
+        if (removedCount > 0 || nodesChanged) {
+          set({
+            relationships: validRelationships,
+            nodes: validNodes,
+            selectedEdgeId:
+              state.selectedEdgeId && validRelationships.some((r) => r.id === state.selectedEdgeId)
+                ? state.selectedEdgeId
+                : null,
+          });
+        }
+
+        return removedCount;
       },
 
       validateSchema: (tableList) => {
@@ -379,30 +492,30 @@ export const useRelationshipStore = create<RelationshipState>()(
         };
       },
 
-      resetToDefaultStarSchema: () => {
-        set({
-          nodes: INITIAL_NODES,
-          relationships: INITIAL_RELATIONSHIPS,
-          selectedEdgeId: null,
-        });
+      resetToDefaultStarSchema: (tables?: TableSummary[]) => {
+        const currentTables = tables || [];
+        const userTables = currentTables.filter(
+          (t) => !['fact_tasks', 'dim_projects', 'dim_dates'].includes(t.name)
+        );
+
+        if (userTables.length > 0) {
+          // Data-aware reset: clean layout and wire only the user's current tables!
+          get().autoLayoutStarSchema(currentTables.map((t) => ({ name: t.name, type: t.type })));
+          set({ relationships: [], selectedEdgeId: null });
+          get().autoDetectRelationships(currentTables);
+        } else {
+          // Factory demo schema
+          set({
+            nodes: INITIAL_NODES,
+            relationships: INITIAL_RELATIONSHIPS,
+            selectedEdgeId: null,
+          });
+        }
       },
 
       syncToRustCompiler: async () => {
         const rels = get().relationships;
-        const isTauri = typeof window !== 'undefined' && ('__TAURI_INTERNALS__' in window || '__TAURI__' in window);
-
-        if (isTauri) {
-          try {
-            const tauri = (window as any).__TAURI__ || (window as any).__TAURI_INTERNALS__;
-            if (tauri && typeof tauri.invoke === 'function') {
-              await tauri.invoke('update_relationship_graph', { relationships: rels });
-            }
-          } catch (err) {
-            console.warn('Native update_relationship_graph invoke failed:', err);
-          }
-        } else {
-          console.log('[Constellation] Synchronized relationship graph to memory compiler:', rels);
-        }
+        console.log('[Constellation] Synchronized relationship graph to in-memory DuckDB query compiler:', rels);
       },
     }),
     {
@@ -414,3 +527,7 @@ export const useRelationshipStore = create<RelationshipState>()(
     }
   )
 );
+
+if (typeof window !== 'undefined') {
+  (window as any).__relationshipStore = useRelationshipStore;
+}

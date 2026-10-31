@@ -10,18 +10,48 @@ export const getTypeColor = (type: ColumnDataType): { text: string; bg: string; 
   switch (type) {
     case 'INT':
     case 'BIGINT':
-      return { text: 'text-[#38bdf8]', bg: 'bg-[#38bdf8]/10', border: 'border-[#38bdf8]/30', hex: '#38bdf8' };
+      return {
+        text: 'text-[var(--prism-primary)]',
+        bg: 'bg-[var(--prism-primary)]/10',
+        border: 'border-[var(--prism-primary)]/30',
+        hex: 'var(--prism-primary)',
+      };
     case 'VARCHAR':
-      return { text: 'text-[#a855f7]', bg: 'bg-[#a855f7]/10', border: 'border-[#a855f7]/30', hex: '#a855f7' };
+      return {
+        text: 'text-[var(--prism-secondary)]',
+        bg: 'bg-[var(--prism-secondary)]/10',
+        border: 'border-[var(--prism-secondary)]/30',
+        hex: 'var(--prism-secondary)',
+      };
     case 'FLOAT':
     case 'DOUBLE':
-      return { text: 'text-[#34d399]', bg: 'bg-[#34d399]/10', border: 'border-[#34d399]/30', hex: '#34d399' };
+      return {
+        text: 'text-[var(--prism-success)]',
+        bg: 'bg-[var(--prism-success)]/10',
+        border: 'border-[var(--prism-success)]/30',
+        hex: 'var(--prism-success)',
+      };
     case 'TIMESTAMP':
-      return { text: 'text-[#fbbf24]', bg: 'bg-[#fbbf24]/10', border: 'border-[#fbbf24]/30', hex: '#fbbf24' };
+      return {
+        text: 'text-[var(--prism-warning)]',
+        bg: 'bg-[var(--prism-warning)]/10',
+        border: 'border-[var(--prism-warning)]/30',
+        hex: 'var(--prism-warning)',
+      };
     case 'BOOLEAN':
-      return { text: 'text-[#f472b6]', bg: 'bg-[#f472b6]/10', border: 'border-[#f472b6]/30', hex: '#f472b6' };
+      return {
+        text: 'text-[var(--prism-danger)]',
+        bg: 'bg-[var(--prism-danger)]/10',
+        border: 'border-[var(--prism-danger)]/30',
+        hex: 'var(--prism-danger)',
+      };
     default:
-      return { text: 'text-[var(--plx-text-muted)]', bg: 'bg-[var(--plx-surface)]', border: 'border-[var(--plx-border)]', hex: '#94a3b8' };
+      return {
+        text: 'text-[var(--plx-text-muted)]',
+        bg: 'bg-[var(--plx-surface)]',
+        border: 'border-[var(--plx-border)]',
+        hex: 'var(--plx-text-muted)',
+      };
   }
 };
 
@@ -37,7 +67,7 @@ export const MicroHistogram: React.FC<{ bins?: number[]; colorHex: string }> = (
   const maxVal = Math.max(...bins, 1);
 
   return (
-    <div className="h-4 w-full flex items-end gap-[2px] px-1 py-0.5 rounded bg-[var(--plx-bg)]/40 border border-[var(--plx-border)]/40">
+    <div className="h-3.5 w-full flex items-end gap-[2px] px-1 py-0.5 rounded bg-[var(--plx-bg)]/60 border border-[var(--plx-border)]/40">
       {bins.map((val, idx) => {
         const heightPct = Math.max(15, Math.round((val / maxVal) * 100));
         return (
@@ -69,9 +99,9 @@ export const DataPreviewGrid: React.FC<DataPreviewGridProps> = ({ table }) => {
   }, [table.previewRows, searchFilter]);
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[var(--plx-bg)] overflow-hidden">
+    <div className="flex-1 flex flex-col h-full bg-[var(--plx-surface)] overflow-hidden">
       {/* Search & Filter Bar */}
-      <div className="px-4 py-2 border-b border-[var(--plx-border)] bg-[var(--plx-surface)]/40 flex items-center justify-between gap-4">
+      <div className="px-4 py-2 border-b border-[var(--plx-border)] bg-[var(--plx-surface)] flex items-center justify-between gap-4 shrink-0">
         <div className="relative flex-1 max-w-sm">
           <Search className="w-3.5 h-3.5 text-[var(--plx-text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" />
           <input
@@ -79,27 +109,27 @@ export const DataPreviewGrid: React.FC<DataPreviewGridProps> = ({ table }) => {
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
             placeholder={`Filter ${table.previewRows.length} sample rows...`}
-            className="w-full pl-8 pr-3 py-1 bg-[var(--plx-surface)] font-mono text-xs text-[var(--plx-text)] rounded border border-[var(--plx-border)] focus:border-[var(--plx-border-focus)] outline-none"
+            className="w-full pl-8 pr-3 py-1 bg-[var(--plx-card)] font-mono text-xs text-[var(--plx-text)] rounded border border-[var(--plx-border)] focus:border-[var(--prism-primary)] outline-none transition-colors"
           />
         </div>
 
         <div className="flex items-center gap-3 text-[11px] font-mono text-[var(--plx-text-muted)]">
           <span>DuckDB Engine Query:</span>
-          <code className="px-2 py-0.5 rounded bg-[var(--plx-surface)] border border-[var(--plx-border)] text-[var(--prism-primary)]">
+          <code className="px-2 py-0.5 rounded bg-[var(--plx-card)] border border-[var(--plx-border)] text-[var(--prism-primary)]">
             SELECT * FROM {table.name} LIMIT 100;
           </code>
         </div>
       </div>
 
       {/* Main Table Scroll Container */}
-      <div className="flex-1 overflow-auto relative">
-        <table className="w-full text-left font-mono text-xs border-collapse border-spacing-0">
-          {/* Sticky Header with Profiling Ribbons */}
-          <thead className="sticky top-0 z-10 bg-[var(--plx-surface)]/95 backdrop-blur-md shadow-sm border-b border-[var(--plx-border)]">
+      <div className="flex-1 overflow-auto relative bg-[var(--plx-surface)]">
+        <table className="w-full text-left font-mono text-xs border-separate border-spacing-0">
+          {/* Sticky Header with Horizon Shelf */}
+          <thead className="sticky top-0 z-20">
             <tr>
-              {/* Row Number Column Header */}
-              <th className="py-2.5 px-3 w-12 text-center text-[10px] font-mono text-[var(--plx-text-muted)] border-b border-r border-[var(--plx-border)] bg-[var(--plx-card-header)]">
-                #
+              {/* Row Number Header */}
+              <th className="sticky top-0 z-20 py-2.5 px-3 w-12 text-center text-[10px] font-mono text-[var(--plx-text-muted)] border-r border-b-2 border-r-[var(--plx-border)]/50 border-b-[var(--prism-primary)]/50 bg-[var(--plx-surface)] select-none shadow-md align-top">
+                <span className="inline-block pt-1">#</span>
               </th>
 
               {table.columns.map((col) => {
@@ -111,24 +141,24 @@ export const DataPreviewGrid: React.FC<DataPreviewGridProps> = ({ table }) => {
                     key={col.name}
                     onMouseEnter={() => setHoveredCol(col.name)}
                     onMouseLeave={() => setHoveredCol(null)}
-                    className={`py-2 px-3 border-b border-r border-[var(--plx-border)] min-w-[170px] max-w-[260px] transition-colors select-none ${
-                      isHovered ? 'bg-[var(--plx-card)]' : 'bg-[var(--plx-card-header)]/60'
+                    className={`sticky top-0 z-20 py-2.5 px-3 border-r border-b-2 border-r-[var(--plx-border)]/50 border-b-[var(--prism-primary)]/50 min-w-[175px] max-w-[260px] select-none shadow-md transition-colors bg-[var(--plx-surface)] ${
+                      isHovered ? 'ring-1 ring-inset ring-[var(--prism-primary)]/40 brightness-110' : ''
                     }`}
                   >
-                    {/* Top row: Column Name & Type Badge */}
+                    {/* Top Tier: Column Identity */}
                     <div className="flex items-center justify-between gap-1.5 mb-1.5">
                       <div className="flex items-center gap-1.5 min-w-0">
                         {col.isPrimaryKey && (
-                          <span title="Primary Key" className="shrink-0 text-[#fbbf24]">
+                          <span title="Primary Key" className="shrink-0 text-[var(--prism-warning)]">
                             <Key className="w-3 h-3" />
                           </span>
                         )}
                         {col.isForeignKey && (
-                          <span title={`Foreign Key references ${col.fkTarget || ''}`} className="shrink-0 text-[#818cf8]">
+                          <span title={`Foreign Key references ${col.fkTarget || ''}`} className="shrink-0 text-[var(--prism-secondary)]">
                             <Link className="w-3 h-3" />
                           </span>
                         )}
-                        <span className="font-mono text-xs font-semibold text-[var(--plx-text)] truncate" title={col.name}>
+                        <span className="font-mono text-xs font-bold text-[var(--plx-text)] truncate" title={col.name}>
                           {col.name}
                         </span>
                       </div>
@@ -141,17 +171,16 @@ export const DataPreviewGrid: React.FC<DataPreviewGridProps> = ({ table }) => {
                       </span>
                     </div>
 
-                    {/* Column Profiling Ribbon */}
+                    {/* Bottom Tier: Statistical Profiling */}
                     <div className="flex items-center justify-between text-[10px] font-mono text-[var(--plx-text-muted)] mb-1">
-                      <span className={col.nullPercentage > 0 ? 'text-[var(--prism-warning)]' : 'text-[var(--plx-text-muted)]'}>
+                      <span className={col.nullPercentage > 0 ? 'text-[var(--prism-warning)] font-semibold' : 'text-[var(--plx-text-muted)]'}>
                         {col.nullPercentage}% null
                       </span>
-                      <span className="text-[var(--plx-text-muted)] font-normal">
+                      <span className="text-[var(--plx-text-muted)]/80">
                         {col.distinctCount.toLocaleString()} distinct
                       </span>
                     </div>
 
-                    {/* Micro-histogram distribution */}
                     <MicroHistogram bins={col.histogram} colorHex={colorInfo.hex} />
                   </th>
                 );
@@ -159,8 +188,8 @@ export const DataPreviewGrid: React.FC<DataPreviewGridProps> = ({ table }) => {
             </tr>
           </thead>
 
-          {/* Table Body */}
-          <tbody className="divide-y divide-[var(--plx-border)]/40">
+          {/* Table Body (Zebra-Striped) */}
+          <tbody>
             {filteredRows.length === 0 ? (
               <tr>
                 <td colSpan={table.columns.length + 1} className="py-12 text-center text-[var(--plx-text-muted)] font-mono text-xs">
@@ -171,10 +200,12 @@ export const DataPreviewGrid: React.FC<DataPreviewGridProps> = ({ table }) => {
               filteredRows.map((row, rowIdx) => (
                 <tr
                   key={rowIdx}
-                  className="hover:bg-[var(--plx-surface)]/50 transition-colors group"
+                  className={`transition-colors group ${
+                    rowIdx % 2 === 1 ? 'bg-[var(--plx-surface)]/25' : 'bg-transparent'
+                  } hover:bg-[var(--plx-card)]/60`}
                 >
                   {/* Row index */}
-                  <td className="py-2 px-3 text-center text-[10px] font-mono text-[var(--plx-text-muted)]/70 border-r border-[var(--plx-border)]/40 bg-[var(--plx-card)]/20 group-hover:bg-[var(--plx-card)]/50">
+                  <td className="py-2 px-3 text-center text-[10px] font-mono text-[var(--plx-text-muted)]/70 border-r border-b border-[var(--plx-border)]/30 bg-[var(--plx-surface)]/40 group-hover:bg-[var(--plx-card)]/50">
                     {rowIdx + 1}
                   </td>
 
@@ -186,8 +217,8 @@ export const DataPreviewGrid: React.FC<DataPreviewGridProps> = ({ table }) => {
                     return (
                       <td
                         key={col.name}
-                        className={`py-2 px-3 border-r border-[var(--plx-border)]/30 font-mono text-xs truncate max-w-[260px] ${
-                          hoveredCol === col.name ? 'bg-[var(--plx-card)]/30' : ''
+                        className={`py-2 px-3 border-r border-b border-[var(--plx-border)]/30 font-mono text-xs truncate max-w-[260px] ${
+                          hoveredCol === col.name ? 'bg-[var(--plx-card)]/40' : ''
                         }`}
                         title={String(val)}
                       >
@@ -221,7 +252,7 @@ export const DataPreviewGrid: React.FC<DataPreviewGridProps> = ({ table }) => {
       </div>
 
       {/* Telemetry Footer */}
-      <div className="h-8 border-t border-[var(--plx-border)] bg-[var(--plx-surface)] px-4 flex items-center justify-between text-[11px] font-mono text-[var(--plx-text-muted)]">
+      <div className="h-8 border-t border-[var(--plx-border)] bg-[var(--plx-surface)] px-4 flex items-center justify-between text-[11px] font-mono text-[var(--plx-text-muted)] shrink-0">
         <div className="flex items-center gap-3">
           <span>
             Displaying <strong className="text-[var(--plx-text)]">{filteredRows.length}</strong> of{' '}

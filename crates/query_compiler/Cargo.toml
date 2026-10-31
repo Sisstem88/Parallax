@@ -1,9 +1,0 @@
-[package]
-name = "parallax-query-compiler"
-version = "0.1.0"
-edition = "2021"
-description = "Star-Path analytical SQL query compiler for Parallax"
-
-[dependencies]
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"

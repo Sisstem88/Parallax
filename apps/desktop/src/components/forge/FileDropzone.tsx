@@ -28,7 +28,7 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({ isModal = false, onC
 
   const processFile = async (file: File) => {
     const ext = file.name.split('.').pop()?.toLowerCase();
-    const validExtensions = ['parquet', 'csv', 'arrow', 'json', 'apogee', 'db', 'sqlite'];
+    const validExtensions = ['xlsx', 'xls', 'parquet', 'csv', 'arrow', 'json', 'apogee', 'db', 'sqlite'];
     if (!ext || !validExtensions.includes(ext)) {
       setToast(`Unsupported file extension: .${ext || 'unknown'}. Allowed: ${validExtensions.join(', ')}`);
       return;
@@ -77,7 +77,7 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({ isModal = false, onC
       <input
         ref={fileInputRef}
         type="file"
-        accept=".parquet,.csv,.arrow,.json,.apogee,.db,.sqlite"
+        accept=".xlsx,.xls,.parquet,.csv,.arrow,.json,.apogee,.db,.sqlite"
         onChange={handleFileInputChange}
         className="hidden"
       />
@@ -90,7 +90,7 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({ isModal = false, onC
         onClick={handleTriggerBrowse}
         className={`w-full max-w-2xl rounded-2xl border-2 border-dashed transition-all cursor-pointer flex flex-col items-center text-center p-8 sm:p-10 relative overflow-hidden group ${
           isDragOver
-            ? 'border-[var(--prism-primary)] bg-[var(--prism-primary)]/10 shadow-[0_0_30px_rgba(56,189,248,0.25)] scale-[1.01]'
+            ? 'border-[var(--prism-primary)] bg-[var(--prism-primary)]/10 shadow-[0_0_30px_var(--prism-primary)] scale-[1.01]'
             : 'border-[var(--plx-border)] bg-[var(--plx-card)]/40 hover:border-[var(--plx-border-hover)] hover:bg-[var(--plx-card)]/70'
         }`}
       >
@@ -148,15 +148,15 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({ isModal = false, onC
       {/* Supported Engine Connectors Grid */}
       <div className="w-full max-w-2xl mt-6 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <div className="p-2.5 rounded-lg border border-[var(--plx-border)] bg-[var(--plx-surface)]/40 flex items-center gap-2.5">
-          <FileSpreadsheet className="w-4 h-4 text-[#38bdf8] shrink-0" />
+          <FileSpreadsheet className="w-4 h-4 text-[var(--prism-success)] shrink-0" />
           <div className="min-w-0">
-            <div className="font-mono text-[11px] font-semibold text-[var(--plx-text)] truncate">.parquet</div>
-            <div className="font-mono text-[9px] text-[var(--plx-text-muted)] truncate">Zero-copy Snappy</div>
+            <div className="font-mono text-[11px] font-semibold text-[var(--plx-text)] truncate">.xlsx / .xls</div>
+            <div className="font-mono text-[9px] text-[var(--plx-text-muted)] truncate">Excel Workbooks</div>
           </div>
         </div>
 
         <div className="p-2.5 rounded-lg border border-[var(--plx-border)] bg-[var(--plx-surface)]/40 flex items-center gap-2.5">
-          <Database className="w-4 h-4 text-[#a855f7] shrink-0" />
+          <Database className="w-4 h-4 text-[var(--prism-secondary)] shrink-0" />
           <div className="min-w-0">
             <div className="font-mono text-[11px] font-semibold text-[var(--plx-text)] truncate">.csv</div>
             <div className="font-mono text-[9px] text-[var(--plx-text-muted)] truncate">read_csv_auto</div>
@@ -164,18 +164,18 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({ isModal = false, onC
         </div>
 
         <div className="p-2.5 rounded-lg border border-[var(--plx-border)] bg-[var(--plx-surface)]/40 flex items-center gap-2.5">
-          <Cpu className="w-4 h-4 text-[#34d399] shrink-0" />
+          <Cpu className="w-4 h-4 text-[var(--prism-primary)] shrink-0" />
           <div className="min-w-0">
-            <div className="font-mono text-[11px] font-semibold text-[var(--plx-text)] truncate">.apogee / .db</div>
-            <div className="font-mono text-[9px] text-[var(--plx-text-muted)] truncate">sqlite_scanner</div>
+            <div className="font-mono text-[11px] font-semibold text-[var(--plx-text)] truncate">.apogee</div>
+            <div className="font-mono text-[9px] text-[var(--plx-text-muted)] truncate">Workspace JSON</div>
           </div>
         </div>
 
         <div className="p-2.5 rounded-lg border border-[var(--plx-border)] bg-[var(--plx-surface)]/40 flex items-center gap-2.5">
-          <Sparkles className="w-4 h-4 text-[#fbbf24] shrink-0" />
+          <Sparkles className="w-4 h-4 text-[var(--prism-warning)] shrink-0" />
           <div className="min-w-0">
-            <div className="font-mono text-[11px] font-semibold text-[var(--plx-text)] truncate">.arrow / .json</div>
-            <div className="font-mono text-[9px] text-[var(--plx-text-muted)] truncate">IPC Schema Sync</div>
+            <div className="font-mono text-[11px] font-semibold text-[var(--plx-text)] truncate">.parquet / .arrow</div>
+            <div className="font-mono text-[9px] text-[var(--plx-text-muted)] truncate">Columnar OLAP</div>
           </div>
         </div>
       </div>

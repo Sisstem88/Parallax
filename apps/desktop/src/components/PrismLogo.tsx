@@ -1,58 +1,63 @@
 import React from 'react';
 
-export const PrismLogo: React.FC<{ className?: string; size?: number }> = ({ className = '', size = 22 }) => {
+/**
+ * Concept 4: Kinetic Aperture / Rotational Triad
+ * Dynamically styled with active theme CSS variables (--prism-primary, --prism-secondary)
+ * Echoes Apogee's orbital core architecture with nested rotational triangles.
+ */
+export const PrismLogo: React.FC<{ className?: string; size?: number }> = ({
+  className = '',
+  size = 22,
+}) => {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox="0 0 64 64"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={className}
+      className={`block overflow-visible ${className}`}
     >
-      {/* Outer Prism Triangle */}
+      <defs>
+        <filter id="prism-core-glow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="2" result="blur" />
+          <feComposite in="SourceGraphic" in2="blur" operator="over" />
+        </filter>
+      </defs>
+
+      {/* Outer Orbit Triangle (0° Orientation - Base telemetry orbit) */}
       <polygon
-        points="12,2 2,21 22,21"
-        stroke="var(--plx-accent)"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-        fill="rgba(56, 189, 248, 0.08)"
-      />
-      {/* Incident White / Slate Beam */}
-      <line
-        x1="1"
-        y1="12"
-        x2="10"
-        y2="14"
-        stroke="var(--plx-text-muted)"
-        strokeWidth="1.5"
-        strokeDasharray="2 1.5"
-      />
-      {/* Refracted Dispersion Rays */}
-      <line
-        x1="10"
-        y1="14"
-        x2="23"
-        y2="10"
+        points="32,7 57,50.4 7,50.4"
         stroke="var(--prism-primary)"
-        strokeWidth="1.6"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+        opacity="0.45"
       />
-      <line
-        x1="10"
-        y1="14"
-        x2="23"
-        y2="15"
+
+      {/* Middle Orbit Triangle (Scaled 0.68, Rotated 14° around centroid 32, 35) */}
+      <polygon
+        points="32,16.5 49,45.8 15,45.8"
         stroke="var(--prism-secondary)"
-        strokeWidth="1.6"
+        strokeWidth="3.6"
+        strokeLinejoin="round"
+        opacity="0.85"
+        transform="rotate(14 32 35)"
       />
-      <line
-        x1="10"
-        y1="14"
-        x2="23"
-        y2="20"
-        stroke="var(--prism-tertiary)"
-        strokeWidth="1.6"
+
+      {/* Inner Core Triangle (Scaled 0.40, Rotated 28° around centroid 32, 35) */}
+      <polygon
+        points="32,24.5 42,41.8 22,41.8"
+        stroke="var(--prism-primary)"
+        strokeWidth="4.2"
+        strokeLinejoin="round"
+        fill="var(--prism-primary)"
+        fillOpacity="0.22"
+        transform="rotate(28 32 35)"
+        filter="url(#prism-core-glow)"
       />
+
+      {/* Central Analytical Core Node */}
+      <circle cx="32" cy="35" r="3.2" fill="var(--prism-primary)" />
     </svg>
   );
 };

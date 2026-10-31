@@ -1,5 +1,7 @@
 import { create } from 'zustand';
-import { WidgetBounds } from '../components/canvas/canvasTypes';
+import { WidgetBounds, WidgetConfig, CanvasPage } from '../components/canvas/canvasTypes';
+import { useMeasureStore } from './measureStore';
+import { useCatalogStore } from './catalogStore';
 
 export const DEFAULT_WIDGETS: WidgetBounds[] = [
   {
@@ -11,6 +13,13 @@ export const DEFAULT_WIDGETS: WidgetBounds[] = [
     height: 230,
     badge: 'LIVE ARROW',
     badgeColor: 'var(--prism-primary)',
+    config: {
+      chartType: 'kpi',
+      table: 'fact_tasks',
+      metricField: 'burn_rate',
+      aggregation: 'SUM',
+      format: 'number',
+    },
   },
   {
     id: 'burndown',
@@ -21,6 +30,15 @@ export const DEFAULT_WIDGETS: WidgetBounds[] = [
     height: 290,
     badge: 'CROSS-FILTERABLE',
     badgeColor: 'var(--prism-secondary)',
+    config: {
+      chartType: 'bar',
+      table: 'fact_tasks',
+      dimensionField: 'dim_projects.project_name',
+      metricField: 'task_id',
+      aggregation: 'COUNT',
+      sortBy: 'metric',
+      sortDirection: 'DESC',
+    },
   },
   {
     id: 'radar',
@@ -31,6 +49,13 @@ export const DEFAULT_WIDGETS: WidgetBounds[] = [
     height: 380,
     badge: 'ORBITAL RETICLE',
     badgeColor: 'var(--prism-warning)',
+    config: {
+      chartType: 'radar',
+      table: 'fact_tasks',
+      dimensionField: 'orbit_level',
+      metricField: 'task_id',
+      aggregation: 'COUNT',
+    },
   },
   {
     id: 'grid',
@@ -41,68 +66,134 @@ export const DEFAULT_WIDGETS: WidgetBounds[] = [
     height: 320,
     badge: 'DUCKDB TABLE',
     badgeColor: 'var(--prism-success)',
+    config: {
+      chartType: 'table',
+      table: 'fact_tasks',
+      limit: 50,
+    },
   },
 ];
 
-const LOCAL_STORAGE_KEY_WIDGETS = 'parallax_canvas_widgets_v2';
-const LOCAL_STORAGE_KEY_VIEWPORT = 'parallax_canvas_viewport_v2';
+const LOCAL_STORAGE_KEY_PAGES = 'parallax_canvas_pages_v1';
+const LOCAL_STORAGE_KEY_ACTIVE_PAGE = 'parallax_canvas_active_page_v1';
+const LOCAL_STORAGE_KEY_WIDGETS = 'parallax_canvas_widgets_v3';
+const LOCAL_STORAGE_KEY_VIEWPORT = 'parallax_canvas_viewport_v3';
 
 interface CanvasState {
+  pages: CanvasPage[];
+  activePageId: string;
   widgets: WidgetBounds[];
   selectedId: string | null;
+  configModalWidgetId: string | null;
   pan: { x: number; y: number };
   zoom: number;
 
   setWidgets: (updater: WidgetBounds[] | ((prev: WidgetBounds[]) => WidgetBounds[])) => void;
   updateWidgetPosition: (id: string, x: number, y: number) => void;
   updateWidgetBounds: (id: string, width: number, height: number, x: number, y: number) => void;
+  updateWidgetConfig: (id: string, config: Partial<WidgetConfig>) => void;
+  updateWidgetTitle: (id: string, title: string) => void;
   setSelectedId: (id: string | null) => void;
+  setConfigModalWidgetId: (id: string | null) => void;
+  addWidget: (preset?: Partial<WidgetBounds>) => string;
   setPan: (updater: { x: number; y: number } | ((prev: { x: number; y: number }) => { x: number; y: number })) => void;
   setZoom: (updater: number | ((prev: number) => number)) => void;
   toggleLock: (id: string) => void;
   duplicateWidget: (id: string) => string | null;
   removeWidget: (id: string) => void;
-  resetCanvas: () => void;
+  resetCanvas: () => { tableName?: string };
+  clearWidgets: () => void;
+  generateDashboardForTable: (table: { name: string; columns: Array<{ name: string; type: string }> }) => void;
+  applyPresetTemplate: (templateId: 'sales' | 'apogee' | 'expenses', targetTable?: string) => void;
   zoomToFit: (containerW: number, containerH: number) => void;
   assignMeasureToWidget: (id: string, measureId?: string) => void;
+
+  // Multi-Page Workspaces
+  addPage: (title?: string) => string;
+  setActivePage: (id: string) => void;
+  renamePage: (id: string, title: string) => void;
+  duplicatePage: (id: string) => string | null;
+  removePage: (id: string) => void;
+  reorderPages: (fromIndex: number, toIndex: number) => void;
 }
 
 export const useCanvasStore = create<CanvasState>((set, get) => {
-  // 1. Initial State from localStorage if available
-  let savedWidgets = DEFAULT_WIDGETS;
-  let savedPan = { x: 0, y: 0 };
-  let savedZoom = 1.0;
+  // 1. Initial State from localStorage with Multi-Page Migration
+  let initialPages: CanvasPage[] = [];
+  let initialActivePageId = 'page-1';
 
   if (typeof window !== 'undefined') {
     try {
-      const storedWidgets = localStorage.getItem(LOCAL_STORAGE_KEY_WIDGETS);
-      if (storedWidgets) {
-        savedWidgets = JSON.parse(storedWidgets);
-      }
-      const storedViewport = localStorage.getItem(LOCAL_STORAGE_KEY_VIEWPORT);
-      if (storedViewport) {
-        const parsed = JSON.parse(storedViewport);
-        if (parsed.pan) savedPan = parsed.pan;
-        if (parsed.zoom) savedZoom = parsed.zoom;
+      const storedPages = localStorage.getItem(LOCAL_STORAGE_KEY_PAGES);
+      if (storedPages) {
+        const parsed = JSON.parse(storedPages);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          initialPages = parsed;
+        }
       }
     } catch (e) {
-      console.warn('Failed to load canvas state from localStorage', e);
+      console.warn('Failed to parse stored pages', e);
     }
   }
 
-  const persistWidgets = (newWidgets: WidgetBounds[]) => {
+  if (initialPages.length === 0) {
+    let savedWidgets = DEFAULT_WIDGETS;
+    let savedPan = { x: 0, y: 0 };
+    let savedZoom = 1.0;
+
     if (typeof window !== 'undefined') {
       try {
-        localStorage.setItem(LOCAL_STORAGE_KEY_WIDGETS, JSON.stringify(newWidgets));
+        const storedWidgets = localStorage.getItem(LOCAL_STORAGE_KEY_WIDGETS);
+        if (storedWidgets) {
+          savedWidgets = JSON.parse(storedWidgets);
+        }
+        const storedViewport = localStorage.getItem(LOCAL_STORAGE_KEY_VIEWPORT);
+        if (storedViewport) {
+          const parsed = JSON.parse(storedViewport);
+          if (parsed.pan) savedPan = parsed.pan;
+          if (parsed.zoom) savedZoom = parsed.zoom;
+        }
       } catch (e) {
-        console.error(e);
+        console.warn('Failed to load canvas state from localStorage', e);
       }
     }
-  };
 
-  const persistViewport = (pan: { x: number; y: number }, zoom: number) => {
+    initialPages = [
+      {
+        id: 'page-1',
+        title: 'Executive Overview',
+        widgets: savedWidgets,
+        pan: savedPan,
+        zoom: savedZoom,
+      },
+    ];
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      const storedActiveId = localStorage.getItem(LOCAL_STORAGE_KEY_ACTIVE_PAGE);
+      if (storedActiveId && initialPages.some((p) => p.id === storedActiveId)) {
+        initialActivePageId = storedActiveId;
+      } else {
+        initialActivePageId = initialPages[0].id;
+      }
+    } catch (e) {}
+  }
+
+  const activePage = initialPages.find((p) => p.id === initialActivePageId) || initialPages[0];
+
+  const persistState = (
+    pages: CanvasPage[],
+    activeId: string,
+    currentWidgets: WidgetBounds[],
+    pan: { x: number; y: number },
+    zoom: number
+  ) => {
     if (typeof window !== 'undefined') {
       try {
+        localStorage.setItem(LOCAL_STORAGE_KEY_PAGES, JSON.stringify(pages));
+        localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVE_PAGE, activeId);
+        localStorage.setItem(LOCAL_STORAGE_KEY_WIDGETS, JSON.stringify(currentWidgets));
         localStorage.setItem(LOCAL_STORAGE_KEY_VIEWPORT, JSON.stringify({ pan, zoom }));
       } catch (e) {
         console.error(e);
@@ -111,132 +202,893 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
   };
 
   return {
-    widgets: savedWidgets,
-    selectedId: 'kpi',
-    pan: savedPan,
-    zoom: savedZoom,
+    pages: initialPages,
+    activePageId: initialActivePageId,
+    widgets: activePage.widgets,
+    selectedId: null,
+    configModalWidgetId: null,
+    pan: activePage.pan || { x: 0, y: 0 },
+    zoom: activePage.zoom || 1.0,
+
+    setConfigModalWidgetId: (id) => set({ configModalWidgetId: id }),
+
+    // --- Multi-Page Actions ---
+    addPage: (title) => {
+      const state = get();
+      const newId = `page-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const pageTitle = title || `Page ${state.pages.length + 1}`;
+      const newPage: CanvasPage = {
+        id: newId,
+        title: pageTitle,
+        widgets: [],
+        pan: { x: 0, y: 0 },
+        zoom: 1.0,
+      };
+      const updatedPages = [...state.pages, newPage];
+      set({
+        pages: updatedPages,
+        activePageId: newId,
+        widgets: [],
+        pan: { x: 0, y: 0 },
+        zoom: 1.0,
+        selectedId: null,
+      });
+      persistState(updatedPages, newId, [], { x: 0, y: 0 }, 1.0);
+      return newId;
+    },
+
+    setActivePage: (id) => {
+      const state = get();
+      if (state.activePageId === id) return;
+      const targetPage = state.pages.find((p) => p.id === id);
+      if (!targetPage) return;
+
+      const targetPan = targetPage.pan || { x: 0, y: 0 };
+      const targetZoom = targetPage.zoom || 1.0;
+      set({
+        activePageId: id,
+        widgets: targetPage.widgets,
+        pan: targetPan,
+        zoom: targetZoom,
+        selectedId: null,
+      });
+      persistState(state.pages, id, targetPage.widgets, targetPan, targetZoom);
+    },
+
+    renamePage: (id, title) => {
+      set((state) => {
+        const cleanTitle = title.trim() || 'Untitled Page';
+        const updatedPages = state.pages.map((p) => (p.id === id ? { ...p, title: cleanTitle } : p));
+        persistState(updatedPages, state.activePageId, state.widgets, state.pan, state.zoom);
+        return { pages: updatedPages };
+      });
+    },
+
+    duplicatePage: (id) => {
+      const state = get();
+      const sourcePage = state.pages.find((p) => p.id === id);
+      if (!sourcePage) return null;
+
+      const newId = `page-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const clonedWidgets = sourcePage.widgets.map((w) => ({
+        ...w,
+        id: `widget-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      }));
+
+      const newPage: CanvasPage = {
+        id: newId,
+        title: `${sourcePage.title} (Copy)`,
+        widgets: clonedWidgets,
+        pan: { ...(sourcePage.pan || { x: 0, y: 0 }) },
+        zoom: sourcePage.zoom || 1.0,
+      };
+
+      const targetIndex = state.pages.findIndex((p) => p.id === id);
+      const updatedPages = [...state.pages];
+      updatedPages.splice(targetIndex + 1, 0, newPage);
+
+      set({
+        pages: updatedPages,
+        activePageId: newId,
+        widgets: clonedWidgets,
+        pan: newPage.pan,
+        zoom: newPage.zoom,
+        selectedId: null,
+      });
+      persistState(updatedPages, newId, clonedWidgets, newPage.pan, newPage.zoom);
+      return newId;
+    },
+
+    removePage: (id) => {
+      const state = get();
+      if (state.pages.length <= 1) {
+        get().clearWidgets();
+        return;
+      }
+
+      const deleteIndex = state.pages.findIndex((p) => p.id === id);
+      if (deleteIndex === -1) return;
+
+      const updatedPages = state.pages.filter((p) => p.id !== id);
+      let nextActiveId = state.activePageId;
+      let nextActivePage = updatedPages.find((p) => p.id === nextActiveId);
+
+      if (state.activePageId === id) {
+        const newIdx = Math.min(deleteIndex, updatedPages.length - 1);
+        nextActivePage = updatedPages[newIdx];
+        nextActiveId = nextActivePage.id;
+      }
+
+      const activeWidgets = nextActivePage ? nextActivePage.widgets : [];
+      const activePan = nextActivePage ? nextActivePage.pan : { x: 0, y: 0 };
+      const activeZoom = nextActivePage ? nextActivePage.zoom : 1.0;
+
+      set({
+        pages: updatedPages,
+        activePageId: nextActiveId,
+        widgets: activeWidgets,
+        pan: activePan,
+        zoom: activeZoom,
+        selectedId: null,
+      });
+      persistState(updatedPages, nextActiveId, activeWidgets, activePan, activeZoom);
+    },
+
+    reorderPages: (fromIndex, toIndex) => {
+      set((state) => {
+        if (fromIndex < 0 || fromIndex >= state.pages.length || toIndex < 0 || toIndex >= state.pages.length) {
+          return state;
+        }
+        const updated = [...state.pages];
+        const [moved] = updated.splice(fromIndex, 1);
+        updated.splice(toIndex, 0, moved);
+        persistState(updated, state.activePageId, state.widgets, state.pan, state.zoom);
+        return { pages: updated };
+      });
+    },
+
+    addWidget: (preset) => {
+      const state = get();
+      const newId = preset?.id || `widget-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const index = state.widgets.length;
+      const newWidget: WidgetBounds = {
+        id: newId,
+        title: preset?.title || `Visual Chart #${index + 1}`,
+        x: preset?.x ?? (100 + (index % 5) * 40),
+        y: preset?.y ?? (100 + (index % 5) * 40),
+        width: preset?.width ?? 440,
+        height: preset?.height ?? 240,
+        badge: preset?.badge ?? 'DYNAMIC',
+        badgeColor: preset?.badgeColor ?? 'var(--prism-secondary)',
+        config: preset?.config || {
+          chartType: 'bar',
+          table: 'fact_tasks',
+          dimensionField: 'category',
+          metricField: 'id',
+          aggregation: 'COUNT',
+        },
+      };
+
+      const updated = [...state.widgets, newWidget];
+      const updatedPages = state.pages.map((p) =>
+        p.id === state.activePageId ? { ...p, widgets: updated } : p
+      );
+      const shouldOpenModal = preset?.config?.chartType ? false : true;
+      set({
+        widgets: updated,
+        pages: updatedPages,
+        selectedId: newId,
+        configModalWidgetId: shouldOpenModal ? newId : null,
+      });
+      persistState(updatedPages, state.activePageId, updated, state.pan, state.zoom);
+      return newId;
+    },
 
     setWidgets: (updater) => {
-      const current = get().widgets;
-      const next = typeof updater === 'function' ? updater(current) : updater;
-      persistWidgets(next);
-      set({ widgets: next });
+      set((state) => {
+        const newWidgets = typeof updater === 'function' ? updater(state.widgets) : updater;
+        const updatedPages = state.pages.map((p) =>
+          p.id === state.activePageId ? { ...p, widgets: newWidgets } : p
+        );
+        persistState(updatedPages, state.activePageId, newWidgets, state.pan, state.zoom);
+        return { widgets: newWidgets, pages: updatedPages };
+      });
     },
 
     updateWidgetPosition: (id, x, y) => {
-      const next = get().widgets.map((w) => (w.id === id ? { ...w, x, y } : w));
-      persistWidgets(next);
-      set({ widgets: next });
+      set((state) => {
+        const newWidgets = state.widgets.map((w) => (w.id === id ? { ...w, x, y } : w));
+        const updatedPages = state.pages.map((p) =>
+          p.id === state.activePageId ? { ...p, widgets: newWidgets } : p
+        );
+        persistState(updatedPages, state.activePageId, newWidgets, state.pan, state.zoom);
+        return { widgets: newWidgets, pages: updatedPages };
+      });
     },
 
     updateWidgetBounds: (id, width, height, x, y) => {
-      const next = get().widgets.map((w) =>
-        w.id === id ? { ...w, width, height, x, y } : w
-      );
-      persistWidgets(next);
-      set({ widgets: next });
+      set((state) => {
+        const newWidgets = state.widgets.map((w) => (w.id === id ? { ...w, width, height, x, y } : w));
+        const updatedPages = state.pages.map((p) =>
+          p.id === state.activePageId ? { ...p, widgets: newWidgets } : p
+        );
+        persistState(updatedPages, state.activePageId, newWidgets, state.pan, state.zoom);
+        return { widgets: newWidgets, pages: updatedPages };
+      });
+    },
+
+    updateWidgetConfig: (id, configUpdate) => {
+      set((state) => {
+        const newWidgets = state.widgets.map((w) => {
+          if (w.id !== id) return w;
+          const currentConfig: WidgetConfig = w.config || {
+            chartType: 'bar',
+            table: 'fact_tasks',
+          };
+          return {
+            ...w,
+            config: {
+              ...currentConfig,
+              ...configUpdate,
+            },
+          };
+        });
+        const updatedPages = state.pages.map((p) =>
+          p.id === state.activePageId ? { ...p, widgets: newWidgets } : p
+        );
+        persistState(updatedPages, state.activePageId, newWidgets, state.pan, state.zoom);
+        return { widgets: newWidgets, pages: updatedPages };
+      });
+    },
+
+    updateWidgetTitle: (id, title) => {
+      set((state) => {
+        const newWidgets = state.widgets.map((w) => (w.id === id ? { ...w, title } : w));
+        const updatedPages = state.pages.map((p) =>
+          p.id === state.activePageId ? { ...p, widgets: newWidgets } : p
+        );
+        persistState(updatedPages, state.activePageId, newWidgets, state.pan, state.zoom);
+        return { widgets: newWidgets, pages: updatedPages };
+      });
     },
 
     setSelectedId: (id) => set({ selectedId: id }),
 
     setPan: (updater) => {
-      const current = get().pan;
-      const next = typeof updater === 'function' ? updater(current) : updater;
-      persistViewport(next, get().zoom);
-      set({ pan: next });
+      set((state) => {
+        const newPan = typeof updater === 'function' ? updater(state.pan) : updater;
+        const updatedPages = state.pages.map((p) =>
+          p.id === state.activePageId ? { ...p, pan: newPan } : p
+        );
+        persistState(updatedPages, state.activePageId, state.widgets, newPan, state.zoom);
+        return { pan: newPan, pages: updatedPages };
+      });
     },
 
     setZoom: (updater) => {
-      const current = get().zoom;
-      const next = typeof updater === 'function' ? updater(current) : updater;
-      persistViewport(get().pan, next);
-      set({ zoom: next });
+      set((state) => {
+        const newZoom = typeof updater === 'function' ? updater(state.zoom) : updater;
+        const updatedPages = state.pages.map((p) =>
+          p.id === state.activePageId ? { ...p, zoom: newZoom } : p
+        );
+        persistState(updatedPages, state.activePageId, state.widgets, state.pan, newZoom);
+        return { zoom: newZoom, pages: updatedPages };
+      });
     },
 
     toggleLock: (id) => {
-      const next = get().widgets.map((w) =>
-        w.id === id ? { ...w, locked: !w.locked } : w
-      );
-      persistWidgets(next);
-      set({ widgets: next });
+      set((state) => {
+        const newWidgets = state.widgets.map((w) => (w.id === id ? { ...w, locked: !w.locked } : w));
+        const updatedPages = state.pages.map((p) =>
+          p.id === state.activePageId ? { ...p, widgets: newWidgets } : p
+        );
+        persistState(updatedPages, state.activePageId, newWidgets, state.pan, state.zoom);
+        return { widgets: newWidgets, pages: updatedPages };
+      });
     },
 
     duplicateWidget: (id) => {
-      const target = get().widgets.find((w) => w.id === id);
-      if (!target) return null;
-      const newId = `${target.id}-copy-${Date.now().toString().slice(-4)}`;
+      const widget = get().widgets.find((w) => w.id === id);
+      if (!widget) return null;
+
+      const newId = `widget-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const duplicated: WidgetBounds = {
-        ...target,
+        ...widget,
         id: newId,
-        title: `${target.title} (Copy)`,
-        x: target.x + 32,
-        y: target.y + 32,
+        title: `${widget.title} (Copy)`,
+        x: widget.x + 30,
+        y: widget.y + 30,
+        locked: false,
       };
-      const next = [...get().widgets, duplicated];
-      persistWidgets(next);
-      set({ widgets: next, selectedId: newId });
+
+      set((state) => {
+        const newWidgets = [...state.widgets, duplicated];
+        const updatedPages = state.pages.map((p) =>
+          p.id === state.activePageId ? { ...p, widgets: newWidgets } : p
+        );
+        persistState(updatedPages, state.activePageId, newWidgets, state.pan, state.zoom);
+        return { widgets: newWidgets, pages: updatedPages, selectedId: newId };
+      });
+
       return newId;
     },
 
     removeWidget: (id) => {
-      const next = get().widgets.filter((w) => w.id !== id);
-      persistWidgets(next);
-      set({
-        widgets: next,
-        selectedId: get().selectedId === id ? null : get().selectedId,
+      set((state) => {
+        const newWidgets = state.widgets.filter((w) => w.id !== id);
+        const updatedPages = state.pages.map((p) =>
+          p.id === state.activePageId ? { ...p, widgets: newWidgets } : p
+        );
+        persistState(updatedPages, state.activePageId, newWidgets, state.pan, state.zoom);
+        return {
+          widgets: newWidgets,
+          pages: updatedPages,
+          selectedId: state.selectedId === id ? null : state.selectedId,
+        };
       });
     },
 
     resetCanvas: () => {
-      persistWidgets(DEFAULT_WIDGETS);
-      persistViewport({ x: 0, y: 0 }, 1.0);
-      set({
-        widgets: DEFAULT_WIDGETS,
-        pan: { x: 0, y: 0 },
-        zoom: 1.0,
+      // Data-aware reset: inspect loaded tables in the catalog
+      const catalog = useCatalogStore.getState();
+      const tables = catalog.tables || [];
+      const selectedName = catalog.selectedTableName;
+
+      // Filter out demo system tables (Apogee default demo)
+      const userTables = tables.filter(
+        (t) => !['fact_tasks', 'dim_projects', 'dim_dates'].includes(t.name)
+      );
+
+      // Prioritize active user table -> user fact table -> any user table -> selected table -> tables[0]
+      let targetTable = userTables.find((t) => t.name === selectedName);
+      if (!targetTable) {
+        targetTable = userTables.find((t) => t.type === 'fact') || userTables[0];
+      }
+      if (!targetTable && tables.length > 0) {
+        targetTable = tables.find((t) => t.name === selectedName) || tables[0];
+      }
+
+      if (targetTable && targetTable.columns && targetTable.columns.length > 0 && targetTable.name !== 'fact_tasks') {
+        get().generateDashboardForTable(targetTable);
+        return { tableName: targetTable.name };
+      } else {
+        // Fallback to factory demo widgets if no user data is loaded
+        set((state) => {
+          const updatedPages = state.pages.map((p) =>
+            p.id === state.activePageId
+              ? { ...p, widgets: DEFAULT_WIDGETS, pan: { x: 0, y: 0 }, zoom: 1.0 }
+              : p
+          );
+          persistState(updatedPages, state.activePageId, DEFAULT_WIDGETS, { x: 0, y: 0 }, 1.0);
+          return {
+            widgets: DEFAULT_WIDGETS,
+            pages: updatedPages,
+            pan: { x: 0, y: 0 },
+            zoom: 1.0,
+            selectedId: null,
+          };
+        });
+        return { tableName: 'fact_tasks' };
+      }
+    },
+
+    clearWidgets: () => {
+      set((state) => {
+        const updatedPages = state.pages.map((p) =>
+          p.id === state.activePageId
+            ? { ...p, widgets: [], pan: { x: 0, y: 0 }, zoom: 1.0 }
+            : p
+        );
+        persistState(updatedPages, state.activePageId, [], { x: 0, y: 0 }, 1.0);
+        return {
+          widgets: [],
+          pages: updatedPages,
+          selectedId: null,
+          pan: { x: 0, y: 0 },
+          zoom: 1.0,
+        };
       });
     },
 
-    zoomToFit: (containerW, containerH) => {
-      const widgets = get().widgets;
-      if (widgets.length === 0) return;
+    generateDashboardForTable: (table) => {
+      const cols = table.columns;
+      if (!cols || cols.length === 0) return;
 
-      let minX = Infinity;
-      let minY = Infinity;
-      let maxX = -Infinity;
-      let maxY = -Infinity;
+      const formatColName = (name: string) =>
+        name.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
-      for (const w of widgets) {
-        if (w.x < minX) minX = w.x;
-        if (w.y < minY) minY = w.y;
-        if (w.x + w.width > maxX) maxX = w.x + w.width;
-        if (w.y + w.height > maxY) maxY = w.y + w.height;
+      const isNumericType = (type: string) =>
+        ['INT', 'BIGINT', 'FLOAT', 'DOUBLE'].includes(type.toUpperCase());
+      const isIdCol = (name: string) => /id$|_id$/i.test(name);
+
+      // 1. Identify primary metric column (prioritize business revenue, amount, total over IDs and unit price)
+      const topRevenueMetric = cols.find(
+        (c) =>
+          isNumericType(c.type) &&
+          !isIdCol(c.name) &&
+          /total.*amount|revenue|total_revenue|net_amount|grand_total/i.test(c.name)
+      );
+
+      const highValueMetric = cols.find(
+        (c) =>
+          isNumericType(c.type) &&
+          !isIdCol(c.name) &&
+          /amount|revenue|total|sales|spend|cost|margin|profit|burn/i.test(c.name)
+      );
+
+      const secondaryMetric = cols.find(
+        (c) =>
+          isNumericType(c.type) &&
+          !isIdCol(c.name) &&
+          /qty|quantity|price|val|value|rate|hours|score|count/i.test(c.name)
+      );
+
+      const anyNonIdNumeric = cols.find(
+        (c) => isNumericType(c.type) && !isIdCol(c.name)
+      );
+
+      const numCol =
+        (topRevenueMetric || highValueMetric || secondaryMetric || anyNonIdNumeric)?.name ||
+        cols.find((c) => isNumericType(c.type))?.name ||
+        cols[0]?.name;
+
+      const isCurrency = /amount|revenue|price|cost|spend|total|sales/i.test(numCol);
+
+      // 2. Identify temporal date column
+      const dateCol = cols.find(
+        (c) =>
+          (c.type === 'TIMESTAMP' || /date|time|created|day|month|year/i.test(c.name)) &&
+          !isIdCol(c.name)
+      )?.name;
+
+      // 3. Identify primary categorical grouping (prioritize product_category, category, dept, department)
+      const topCategory = cols.find(
+        (c) =>
+          (c.type === 'VARCHAR' || c.type === 'BOOLEAN') &&
+          c.name !== dateCol &&
+          !isIdCol(c.name) &&
+          /product.*category|category|dept|department/i.test(c.name)
+      );
+
+      const highValueCat = cols.find(
+        (c) =>
+          (c.type === 'VARCHAR' || c.type === 'BOOLEAN') &&
+          c.name !== dateCol &&
+          !isIdCol(c.name) &&
+          /segment|type|status|region|country|state|priority/i.test(c.name)
+      );
+
+      const anyNonIdCat = cols.find(
+        (c) =>
+          (c.type === 'VARCHAR' || c.type === 'BOOLEAN') &&
+          c.name !== dateCol &&
+          !isIdCol(c.name)
+      );
+
+      const catCol =
+        (topCategory || highValueCat || anyNonIdCat)?.name ||
+        cols.find((c) => c.name !== numCol && c.name !== dateCol)?.name ||
+        cols[0]?.name;
+
+      // 4. Identify secondary categorical grouping for Donut / Distribution
+      const secCatCol = cols.find(
+        (c) =>
+          (c.type === 'VARCHAR' || c.type === 'BOOLEAN') &&
+          c.name !== catCol &&
+          c.name !== dateCol &&
+          c.name !== numCol &&
+          !isIdCol(c.name)
+      )?.name;
+
+      const now = Date.now();
+      const newWidgets: WidgetBounds[] = [
+        // Widget 1: Executive KPI
+        {
+          id: `kpi_${now}`,
+          title: numCol.toLowerCase().startsWith('total') ? formatColName(numCol) : `Total ${formatColName(numCol)}`,
+          x: 60,
+          y: 60,
+          width: 380,
+          height: 240,
+          badge: 'EXECUTIVE KPI',
+          badgeColor: 'var(--prism-primary)',
+          config: {
+            chartType: 'kpi',
+            table: table.name,
+            metricField: numCol,
+            aggregation: 'SUM',
+            format: isCurrency ? 'currency' : 'number',
+          },
+        },
+        // Widget 2: Categorical Breakdown (Bar Chart)
+        {
+          id: `bar_${now + 1}`,
+          title: `${formatColName(catCol)} Breakdown`,
+          x: 480,
+          y: 60,
+          width: 580,
+          height: 280,
+          badge: 'CROSS-FILTERABLE',
+          badgeColor: 'var(--prism-secondary)',
+          config: {
+            chartType: 'bar',
+            table: table.name,
+            dimensionField: catCol,
+            metricField: numCol,
+            aggregation: 'SUM',
+            sortBy: 'metric',
+            sortDirection: 'DESC',
+          },
+        },
+      ];
+
+      // Widget 3: Time Series Trend (if date column exists)
+      if (dateCol) {
+        newWidgets.push({
+          id: `trend_${now + 2}`,
+          title: `${formatColName(numCol)} Trend over Time`,
+          x: 60,
+          y: 330,
+          width: 480,
+          height: 340,
+          badge: 'MONTHLY OLAP',
+          badgeColor: 'var(--prism-warning)',
+          config: {
+            chartType: 'area',
+            table: table.name,
+            dimensionField: dateCol,
+            dateTrunc: 'MONTH',
+            metricField: numCol,
+            aggregation: 'SUM',
+            sortBy: 'dimension',
+            sortDirection: 'ASC',
+          },
+        });
       }
 
-      const padding = 100;
-      const boundingW = maxX - minX + padding * 2;
-      const boundingH = maxY - minY + padding * 2;
+      // Widget 4: Donut / Distribution Breakdown
+      const donutDim = secCatCol || (!dateCol ? catCol : undefined);
+      if (donutDim) {
+        newWidgets.push({
+          id: `donut_${now + 3}`,
+          title: `${formatColName(donutDim)} Distribution`,
+          x: dateCol ? 570 : 60,
+          y: dateCol ? 370 : 330,
+          width: dateCol ? 490 : 380,
+          height: 340,
+          badge: 'DISTRIBUTION',
+          badgeColor: 'var(--prism-warning)',
+          config: {
+            chartType: 'donut',
+            table: table.name,
+            dimensionField: donutDim,
+            metricField: numCol,
+            aggregation: 'COUNT',
+            sortBy: 'metric',
+            sortDirection: 'DESC',
+          },
+        });
+      }
 
-      const scaleX = containerW / boundingW;
-      const scaleY = containerH / boundingH;
-      const nextZoom = Math.min(1.4, Math.max(0.5, Math.min(scaleX, scaleY)));
+      // Widget 5: Data Stream Table
+      const tableY = dateCol && donutDim ? 740 : 370;
+      const tableX = dateCol && donutDim ? 60 : (donutDim ? 480 : 60);
+      const tableW = dateCol && donutDim ? 1000 : 580;
 
-      const nextPanX = (containerW - (maxX - minX) * nextZoom) / 2 - minX * nextZoom;
-      const nextPanY = (containerH - (maxY - minY) * nextZoom) / 2 - minY * nextZoom;
+      newWidgets.push({
+        id: `grid_${now + 4}`,
+        title: `${table.name} Data Stream`,
+        x: tableX,
+        y: tableY,
+        width: tableW,
+        height: 320,
+        badge: 'DUCKDB TABLE',
+        badgeColor: 'var(--prism-success)',
+        config: {
+          chartType: 'table',
+          table: table.name,
+          limit: 50,
+        },
+      });
 
-      const roundedZoom = Math.round(nextZoom * 100) / 100;
-      const roundedPan = { x: Math.round(nextPanX), y: Math.round(nextPanY) };
-
-      persistViewport(roundedPan, roundedZoom);
-      set({ zoom: roundedZoom, pan: roundedPan });
+      set((state) => {
+        const updatedPages = state.pages.map((p) =>
+          p.id === state.activePageId
+            ? { ...p, widgets: newWidgets, pan: { x: 0, y: 0 }, zoom: 1.0 }
+            : p
+        );
+        persistState(updatedPages, state.activePageId, newWidgets, { x: 0, y: 0 }, 1.0);
+        return {
+          widgets: newWidgets,
+          pages: updatedPages,
+          selectedId: null,
+          pan: { x: 0, y: 0 },
+          zoom: 1.0,
+        };
+      });
     },
 
-    assignMeasureToWidget: (id, measureId) => {
-      const next = get().widgets.map((w) =>
-        w.id === id ? { ...w, measureId } : w
-      );
-      persistWidgets(next);
-      set({ widgets: next });
+    applyPresetTemplate: (templateId, targetTable) => {
+      const now = Date.now();
+      const defaultTable = targetTable || 'fact_tasks';
+
+      if (templateId === 'sales') {
+        const salesWidgets: WidgetBounds[] = [
+          {
+            id: `kpi_rev_${now}`,
+            title: 'Total Gross Revenue',
+            x: 60,
+            y: 60,
+            width: 380,
+            height: 230,
+            badge: 'REVENUE KPI',
+            badgeColor: 'var(--prism-primary)',
+            config: {
+              chartType: 'kpi',
+              table: defaultTable,
+              metricField: 'amount',
+              aggregation: 'SUM',
+              format: 'currency',
+            },
+          },
+          {
+            id: `bar_cat_${now + 1}`,
+            title: 'Revenue by Category',
+            x: 480,
+            y: 60,
+            width: 580,
+            height: 290,
+            badge: 'CROSS-FILTERABLE',
+            badgeColor: 'var(--prism-secondary)',
+            config: {
+              chartType: 'bar',
+              table: defaultTable,
+              dimensionField: 'category',
+              metricField: 'amount',
+              aggregation: 'SUM',
+              sortBy: 'metric',
+              sortDirection: 'DESC',
+            },
+          },
+          {
+            id: `trend_time_${now + 2}`,
+            title: 'Monthly Revenue Velocity',
+            x: 60,
+            y: 320,
+            width: 380,
+            height: 330,
+            badge: 'DATE HIERARCHY',
+            badgeColor: 'var(--prism-warning)',
+            config: {
+              chartType: 'line',
+              table: defaultTable,
+              dimensionField: 'order_date',
+              dateTrunc: 'MONTH',
+              metricField: 'amount',
+              aggregation: 'SUM',
+              sortBy: 'dimension',
+              sortDirection: 'ASC',
+            },
+          },
+          {
+            id: `table_sales_${now + 3}`,
+            title: 'Recent Transactions',
+            x: 480,
+            y: 380,
+            width: 580,
+            height: 320,
+            badge: 'LIVE LEDGER',
+            badgeColor: 'var(--prism-success)',
+            config: {
+              chartType: 'table',
+              table: defaultTable,
+              limit: 50,
+            },
+          },
+        ];
+        set((state) => {
+          const updatedPages = state.pages.map((p) =>
+            p.id === state.activePageId
+              ? { ...p, widgets: salesWidgets, pan: { x: 0, y: 0 }, zoom: 1.0 }
+              : p
+          );
+          persistState(updatedPages, state.activePageId, salesWidgets, { x: 0, y: 0 }, 1.0);
+          return {
+            widgets: salesWidgets,
+            pages: updatedPages,
+            selectedId: null,
+            pan: { x: 0, y: 0 },
+            zoom: 1.0,
+          };
+        });
+      } else if (templateId === 'expenses') {
+        const expenseWidgets: WidgetBounds[] = [
+          {
+            id: `kpi_exp_${now}`,
+            title: 'Total Operating Expenses',
+            x: 60,
+            y: 60,
+            width: 380,
+            height: 230,
+            badge: 'OPEX KPI',
+            badgeColor: 'var(--prism-warning)',
+            config: {
+              chartType: 'kpi',
+              table: defaultTable,
+              metricField: 'cost',
+              aggregation: 'SUM',
+              format: 'currency',
+            },
+          },
+          {
+            id: `donut_exp_${now + 1}`,
+            title: 'Expenses by Department',
+            x: 480,
+            y: 60,
+            width: 580,
+            height: 290,
+            badge: 'DISTRIBUTION',
+            badgeColor: 'var(--prism-primary)',
+            config: {
+              chartType: 'donut',
+              table: defaultTable,
+              dimensionField: 'department',
+              metricField: 'cost',
+              aggregation: 'SUM',
+              sortBy: 'metric',
+              sortDirection: 'DESC',
+            },
+          },
+          {
+            id: `area_exp_${now + 2}`,
+            title: 'Monthly Spend Velocity',
+            x: 60,
+            y: 320,
+            width: 380,
+            height: 330,
+            badge: 'BURN RATE',
+            badgeColor: 'var(--prism-secondary)',
+            config: {
+              chartType: 'area',
+              table: defaultTable,
+              dimensionField: 'recorded_at',
+              dateTrunc: 'MONTH',
+              metricField: 'cost',
+              aggregation: 'SUM',
+              sortBy: 'dimension',
+              sortDirection: 'ASC',
+            },
+          },
+          {
+            id: `table_exp_${now + 3}`,
+            title: 'Expense Itemization',
+            x: 480,
+            y: 380,
+            width: 580,
+            height: 320,
+            badge: 'DUCKDB TABLE',
+            badgeColor: 'var(--prism-success)',
+            config: {
+              chartType: 'table',
+              table: defaultTable,
+              limit: 50,
+            },
+          },
+        ];
+        set((state) => {
+          const updatedPages = state.pages.map((p) =>
+            p.id === state.activePageId
+              ? { ...p, widgets: expenseWidgets, pan: { x: 0, y: 0 }, zoom: 1.0 }
+              : p
+          );
+          persistState(updatedPages, state.activePageId, expenseWidgets, { x: 0, y: 0 }, 1.0);
+          return {
+            widgets: expenseWidgets,
+            pages: updatedPages,
+            selectedId: null,
+            pan: { x: 0, y: 0 },
+            zoom: 1.0,
+          };
+        });
+      } else {
+        // Apogee Project Health
+        set((state) => {
+          const updatedPages = state.pages.map((p) =>
+            p.id === state.activePageId
+              ? { ...p, widgets: DEFAULT_WIDGETS, pan: { x: 0, y: 0 }, zoom: 1.0 }
+              : p
+          );
+          persistState(updatedPages, state.activePageId, DEFAULT_WIDGETS, { x: 0, y: 0 }, 1.0);
+          return {
+            widgets: DEFAULT_WIDGETS,
+            pages: updatedPages,
+            selectedId: null,
+            pan: { x: 0, y: 0 },
+            zoom: 1.0,
+          };
+        });
+      }
+    },
+
+    zoomToFit: (containerW, containerH) => {
+      const { widgets } = get();
+      if (widgets.length === 0) return;
+
+      const minX = Math.min(...widgets.map((w) => w.x));
+      const minY = Math.min(...widgets.map((w) => w.y));
+      const maxX = Math.max(...widgets.map((w) => w.x + w.width));
+      const maxY = Math.max(...widgets.map((w) => w.y + w.height));
+
+      const boundingW = maxX - minX;
+      const boundingH = maxY - minY;
+
+      const padding = 60;
+      const scaleX = (containerW - padding * 2) / Math.max(boundingW, 100);
+      const scaleY = (containerH - padding * 2) / Math.max(boundingH, 100);
+      const targetZoom = Math.min(Math.max(0.4, Math.min(scaleX, scaleY)), 1.5);
+
+      const targetPanX = Math.round((containerW - boundingW * targetZoom) / 2 - minX * targetZoom);
+      const targetPanY = Math.round((containerH - boundingH * targetZoom) / 2 - minY * targetZoom);
+
+      set((state) => {
+        const newPan = { x: targetPanX, y: targetPanY };
+        const newZoom = parseFloat(targetZoom.toFixed(2));
+        const updatedPages = state.pages.map((p) =>
+          p.id === state.activePageId ? { ...p, pan: newPan, zoom: newZoom } : p
+        );
+        persistState(updatedPages, state.activePageId, state.widgets, newPan, newZoom);
+        return {
+          zoom: newZoom,
+          pan: newPan,
+          pages: updatedPages,
+        };
+      });
+    },
+
+    assignMeasureToWidget: (widgetId, measureId) => {
+      set((state) => {
+        const m = measureId ? useMeasureStore.getState().measures[measureId] : undefined;
+        const newWidgets = state.widgets.map((w) => {
+          if (w.id !== widgetId) return w;
+          if (!measureId || !m) {
+            return { ...w, measureId: undefined };
+          }
+          const isSql = m.type === 'sql';
+          const updatedConfig: WidgetConfig = w.config
+            ? {
+                ...w.config,
+                table: m.baseTable || w.config.table || 'fact_tasks',
+                metricField: m.column || (isSql ? 'task_id' : w.config.metricField || 'burn_rate'),
+                aggregation: (m.aggregation as any) || (isSql ? 'SUM' : w.config.aggregation || 'SUM'),
+                format: m.format?.type || w.config.format || 'number',
+              }
+            : {
+                chartType: 'kpi',
+                table: m.baseTable || 'fact_tasks',
+                metricField: m.column || 'burn_rate',
+                aggregation: (m.aggregation as any) || 'SUM',
+                format: m.format?.type || 'number',
+              };
+
+          return {
+            ...w,
+            title: m.name,
+            badge: isSql ? 'SQL MEASURE' : 'VISUAL MEASURE',
+            badgeColor: 'var(--prism-primary)',
+            measureId,
+            config: updatedConfig,
+          };
+        });
+        const updatedPages = state.pages.map((p) =>
+          p.id === state.activePageId ? { ...p, widgets: newWidgets } : p
+        );
+        persistState(updatedPages, state.activePageId, newWidgets, state.pan, state.zoom);
+        return { widgets: newWidgets, pages: updatedPages };
+      });
     },
   };
 });
+
+if (typeof window !== 'undefined') {
+  (window as any).__canvasStore = useCanvasStore;
+}

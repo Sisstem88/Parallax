@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { WindowHeader } from './components/WindowHeader';
 import { LensWorkspace } from './components/workspaces/LensWorkspace';
 import { ForgeWorkspace } from './components/workspaces/ForgeWorkspace';
@@ -8,11 +8,18 @@ import { MeasureCatalogDrawer } from './components/vault/MeasureCatalogDrawer';
 import { MeasureEditorModal } from './components/vault/MeasureEditorModal';
 import { useWorkspaceStore } from './store/workspaceStore';
 import { useThemeStore } from './store/themeStore';
+import { initCatalogPersistence } from './store/catalogStore';
 import { Sparkles } from 'lucide-react';
 
 export const App: React.FC = () => {
   const { activeWorkspace } = useWorkspaceStore();
   const { toastMessage } = useThemeStore();
+
+  useEffect(() => {
+    initCatalogPersistence().catch((err) => {
+      console.warn('Catalog initialization failed:', err);
+    });
+  }, []);
 
   return (
     <div className="w-screen h-screen flex flex-col overflow-hidden bg-[var(--plx-bg)] text-[var(--plx-text)] font-display transition-colors duration-200">
