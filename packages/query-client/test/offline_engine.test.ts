@@ -15,3 +15,4 @@ describe('ParallaxEngine Offline & Local Execution', () => {
     assert.strictEqual(res.rows[0].answer, 42);
   });
 });
+

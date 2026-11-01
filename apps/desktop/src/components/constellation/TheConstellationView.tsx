@@ -19,6 +19,7 @@ import { useMeasureStore } from '../../store/measureStore';
 import { useThemeStore } from '../../store/themeStore';
 import { ModelTableNode } from './ModelTableNode';
 import { RelationshipEdge } from './RelationshipEdge';
+import { RelationshipSettingsModal } from './RelationshipSettingsModal';
 
 interface Point {
   x: number;
@@ -354,6 +355,10 @@ export const TheConstellationView: React.FC = () => {
   // Canvas background panning
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
+    const target = e.target as HTMLElement | SVGElement | null;
+    if (target?.closest?.('[data-edge-element], [data-no-pan], foreignObject, button, input')) {
+      return;
+    }
     if (connectingSource) {
       // Clicked on empty canvas while in connecting mode: cancel
       setConnectingSource(null);
@@ -694,15 +699,7 @@ export const TheConstellationView: React.FC = () => {
                   startPoint={startPt}
                   endPoint={endPt}
                   isSelected={selectedEdgeId === rel.id}
-                  onSelect={() => setSelectedEdgeId(rel.id)}
-                  onDelete={() => {
-                    removeRelationship(rel.id);
-                    setToast(`Deleted relationship between ${rel.fromTable} and ${rel.toTable}`);
-                  }}
-                  onChangeJoinType={(type) => {
-                    updateJoinType(rel.id, type);
-                    setToast(`Updated join type to ${type} JOIN`);
-                  }}
+                  onSelect={() => setSelectedEdgeId(selectedEdgeId === rel.id ? null : rel.id)}
                 />
               );
             })}
@@ -803,6 +800,44 @@ export const TheConstellationView: React.FC = () => {
               />
             );
           })}
+
+          {/* Floating Relationship Settings Popover (Top-level z-60 above all tables) */}
+          {(() => {
+            if (!selectedEdgeId) return null;
+            const rel = relationships.find((r) => r.id === selectedEdgeId);
+            if (!rel) return null;
+            const fromTable = tables.find((t) => t.name === rel.fromTable);
+            const toTable = tables.find((t) => t.name === rel.toTable);
+            if (!fromTable || !toTable) return null;
+            const fromNode = nodes[rel.fromTable];
+            const toNode = nodes[rel.toTable];
+            if (!fromNode || !toNode) return null;
+            const startPt = getPortCoordinates(rel.fromTable, rel.fromColumn, undefined, toNode.x);
+            const endPt = getPortCoordinates(rel.toTable, rel.toColumn, undefined, fromNode.x);
+            if (!startPt || !endPt) return null;
+            const midPoint = {
+              x: (startPt.x + endPt.x) / 2,
+              y: (startPt.y + endPt.y) / 2,
+            };
+
+            return (
+              <RelationshipSettingsModal
+                key={rel.id}
+                relationship={rel}
+                position={midPoint}
+                onClose={() => setSelectedEdgeId(null)}
+                onDelete={() => {
+                  removeRelationship(rel.id);
+                  setSelectedEdgeId(null);
+                  setToast(`Deleted relationship between ${rel.fromTable} and ${rel.toTable}`);
+                }}
+                onChangeJoinType={(type) => {
+                  updateJoinType(rel.id, type);
+                  setToast(`Updated join type to ${type} JOIN`);
+                }}
+              />
+            );
+          })()}
         </div>
       </div>
 

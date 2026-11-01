@@ -43,7 +43,12 @@ export const CanvasPageTabBar: React.FC = () => {
   // Close context menu on click outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as HTMLElement | null;
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(target as Node) &&
+        !target?.closest('[data-tab-menu-button]')
+      ) {
         setOpenMenuPageId(null);
       }
     };
@@ -129,7 +134,12 @@ export const CanvasPageTabBar: React.FC = () => {
                 }
               }}
               onDoubleClick={(e) => handleStartRename(page.id, page.title, e)}
-              className={`group relative flex items-center gap-2 px-3 py-1.5 rounded-xl transition-all cursor-pointer border ${
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setOpenMenuPageId(page.id);
+              }}
+              className={`group relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all cursor-pointer border ${
                 isActive
                   ? 'bg-[var(--plx-card)] border-[var(--prism-primary)]/40 text-[var(--plx-text)] shadow-sm shadow-[var(--prism-primary)]/10 font-medium'
                   : 'border-transparent text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface-hover)]'
@@ -192,15 +202,32 @@ export const CanvasPageTabBar: React.FC = () => {
                 </span>
               )}
 
+              {/* Direct Tab Delete Button (1-Click Remove) */}
+              {!isEditing && pages.length > 1 && (
+                <button
+                  type="button"
+                  onClick={(e) => handleDelete(page.id, page.title, e)}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  title={`Delete page "${page.title}"`}
+                  className={`p-1 rounded-md text-[var(--plx-text-muted)] hover:text-[var(--prism-danger)] hover:bg-[var(--prism-danger)]/20 transition-all cursor-pointer ${
+                    isActive ? 'opacity-70 hover:opacity-100' : 'opacity-0 group-hover:opacity-100'
+                  }`}
+                >
+                  <X className="w-3 h-3 stroke-[2.5]" />
+                </button>
+              )}
+
               {/* Tab Options Menu Button (shows on hover or when open) */}
               {!isEditing && (
                 <button
+                  data-tab-menu-button="true"
                   onClick={(e) => {
                     e.stopPropagation();
                     setOpenMenuPageId(isMenuOpen ? null : page.id);
                   }}
-                  title="Page options"
-                  className={`p-0.5 rounded hover:bg-[var(--plx-surface)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-opacity ${
+                  onPointerDown={(e) => e.stopPropagation()}
+                  title="Page options (Right-click)"
+                  className={`p-0.5 rounded hover:bg-[var(--plx-surface)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-opacity cursor-pointer ${
                     isActive || isMenuOpen ? 'opacity-80' : 'opacity-0 group-hover:opacity-100'
                   }`}
                 >
@@ -222,6 +249,7 @@ export const CanvasPageTabBar: React.FC = () => {
                   {/* Rename */}
                   <button
                     onClick={(e) => handleStartRename(page.id, page.title, e)}
+                    onPointerDown={(e) => e.stopPropagation()}
                     className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-[var(--plx-text)] hover:bg-[var(--plx-surface)] transition-colors cursor-pointer"
                   >
                     <Edit2 className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
@@ -231,7 +259,8 @@ export const CanvasPageTabBar: React.FC = () => {
                   {/* Duplicate */}
                   <button
                     onClick={(e) => handleDuplicate(page.id, page.title, e)}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-[var(--plx-text)] hover:bg-[var(--plx-surface)] transition-colors cursor-pointer"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-[var(--prism-secondary)] hover:bg-[var(--plx-surface)] transition-colors cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5 text-[var(--prism-secondary)]" />
                     <span>Duplicate Page</span>
@@ -241,7 +270,8 @@ export const CanvasPageTabBar: React.FC = () => {
                   {pages.length > 1 && (
                     <button
                       onClick={(e) => handleDelete(page.id, page.title, e)}
-                      className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-[var(--prism-danger)] hover:bg-[var(--prism-danger)]/15 transition-colors cursor-pointer"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-[var(--prism-danger)] hover:bg-[var(--prism-danger)]/15 transition-colors cursor-pointer font-medium"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Delete Page</span>
