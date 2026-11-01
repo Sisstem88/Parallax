@@ -6,11 +6,12 @@ import { useCatalogStore } from '../store/catalogStore';
 import { useThemeStore } from '../store/themeStore';
 import { useFilterStore } from '../store/filterStore';
 import { ParallaxEngine } from '@parallax/query-client';
+import { generateStandaloneHtml } from './standaloneHtmlExportService';
 
 export interface ExportReportOptions {
   projectName?: string;
   scope: 'current' | 'all_pages';
-  format: 'pdf' | 'png' | 'xlsx';
+  format: 'pdf' | 'png' | 'xlsx' | 'html';
   resolutionScale?: 1 | 2 | 3;
   includeHeader?: boolean;
   themeMode?: 'dark' | 'light';
@@ -53,6 +54,21 @@ function downloadCanvasAsPng(canvas: HTMLCanvasElement, filename: string): void 
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+}
+
+/**
+ * Downloads arbitrary string content as a client-side file.
+ */
+function downloadStringAsFile(content: string, filename: string, mimeType: string): void {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 /**
@@ -120,7 +136,39 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
     }
   }
 
-  // 2. VISUAL CANVAS EXPORT (PNG & PDF)
+  // 2. STANDALONE HTML WEB APP EXPORT (.html)
+  if (format === 'html') {
+    try {
+      if (onProgress) onProgress({ current: 1, total: 3, message: 'Bundling DuckDB tables and canvas state...' });
+      const { pages, activePageId } = useCanvasStore.getState();
+      const { tables } = useCatalogStore.getState();
+
+      const exportPages = scope === 'all_pages'
+        ? pages
+        : [pages.find((p) => p.id === activePageId) || pages[0]];
+
+      if (onProgress) onProgress({ current: 2, total: 3, message: 'Generating zero-server interactive HTML bundle...' });
+
+      const htmlContent = await generateStandaloneHtml({
+        projectName: cleanProj,
+        pages: exportPages,
+        tables,
+        themeMode,
+        includeHeader,
+      });
+
+      const filename = `${cleanProj}_Standalone_${timestamp}.html`;
+      downloadStringAsFile(htmlContent, filename, 'text/html');
+
+      if (onProgress) onProgress({ current: 3, total: 3, message: 'Done!' });
+      return { success: true, filename };
+    } catch (err: any) {
+      console.error('HTML export failed:', err);
+      return { success: false, error: err.message || 'HTML export failed' };
+    }
+  }
+
+  // 3. VISUAL CANVAS EXPORT (PNG & PDF)
   const canvasElement = document.getElementById('parallax-canvas-container');
   if (!canvasElement) {
     return { success: false, error: 'Canvas stage element (#parallax-canvas-container) was not found in DOM.' };

@@ -4,6 +4,7 @@ import {
   FileText,
   Image as ImageIcon,
   FileSpreadsheet,
+  Globe,
   Download,
   CheckCircle,
   Layers,
@@ -28,7 +29,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
   onClose,
   defaultProjectName = 'Parallax_Executive_Report',
 }) => {
-  const [format, setFormat] = useState<'pdf' | 'png' | 'xlsx'>('pdf');
+  const [format, setFormat] = useState<'html' | 'pdf' | 'png' | 'xlsx'>('html');
   const [scope, setScope] = useState<'current' | 'all_pages'>('current');
   const [resolutionScale, setResolutionScale] = useState<1 | 2 | 3>(2);
   const [includeHeader, setIncludeHeader] = useState(true);
@@ -121,44 +122,57 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
             <label className="block text-xs font-mono uppercase text-[var(--plx-text-muted)] tracking-wider mb-2">
               Deliverable Format
             </label>
-            <div className="grid grid-cols-3 gap-2 p-1 rounded-xl bg-[var(--plx-bg)] border border-[var(--plx-border)]">
+            <div className="grid grid-cols-4 gap-1.5 p-1 rounded-xl bg-[var(--plx-bg)] border border-[var(--plx-border)]">
+              <button
+                type="button"
+                onClick={() => setFormat('html')}
+                className={`flex flex-col items-center gap-1.5 p-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                  format === 'html'
+                    ? 'bg-[var(--plx-card)] text-[var(--prism-primary)] border border-[var(--prism-primary)]/40 shadow-sm'
+                    : 'text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
+                }`}
+              >
+                <Globe className="w-4 h-4" />
+                <span className="truncate">Web App (.html)</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setFormat('pdf')}
-                className={`flex flex-col items-center gap-1.5 p-2.5 rounded-lg text-xs font-medium transition-all ${
+                className={`flex flex-col items-center gap-1.5 p-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                   format === 'pdf'
                     ? 'bg-[var(--plx-card)] text-[var(--prism-primary)] border border-[var(--prism-primary)]/40 shadow-sm'
                     : 'text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
                 }`}
               >
                 <FileText className="w-4 h-4" />
-                <span>Executive PDF</span>
+                <span className="truncate">Executive PDF</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setFormat('png')}
-                className={`flex flex-col items-center gap-1.5 p-2.5 rounded-lg text-xs font-medium transition-all ${
+                className={`flex flex-col items-center gap-1.5 p-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                   format === 'png'
                     ? 'bg-[var(--plx-card)] text-[var(--prism-primary)] border border-[var(--prism-primary)]/40 shadow-sm'
                     : 'text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
                 }`}
               >
                 <ImageIcon className="w-4 h-4" />
-                <span>High-Res PNG</span>
+                <span className="truncate">High-Res PNG</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setFormat('xlsx')}
-                className={`flex flex-col items-center gap-1.5 p-2.5 rounded-lg text-xs font-medium transition-all ${
+                className={`flex flex-col items-center gap-1.5 p-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                   format === 'xlsx'
                     ? 'bg-[var(--plx-card)] text-[var(--prism-primary)] border border-[var(--prism-primary)]/40 shadow-sm'
                     : 'text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
                 }`}
               >
                 <FileSpreadsheet className="w-4 h-4" />
-                <span>Excel Data</span>
+                <span className="truncate">Excel Data</span>
               </button>
             </div>
           </div>
@@ -179,7 +193,110 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
           </div>
 
           {/* Format-Specific Configuration Panels */}
-          {format !== 'xlsx' ? (
+          {format === 'html' ? (
+            /* Standalone HTML Web App Options */
+            <div className="flex flex-col gap-4">
+              {/* Pages Scope (if multi-page) */}
+              {pages.length > 1 && (
+                <div>
+                  <label className="block text-xs font-mono uppercase text-[var(--plx-text-muted)] tracking-wider mb-2">
+                    Pages Scope
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setScope('current')}
+                      className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs text-left transition-all cursor-pointer ${
+                        scope === 'current'
+                          ? 'bg-[var(--prism-primary)]/10 border-[var(--prism-primary)] text-[var(--plx-text)]'
+                          : 'bg-[var(--plx-card)] border-[var(--plx-border)] text-[var(--plx-text-muted)] hover:border-[var(--plx-border-hover)]'
+                      }`}
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
+                      <div>
+                        <div className="font-semibold text-xs text-[var(--plx-text)]">Current Page</div>
+                        <div className="text-[10px] text-[var(--plx-text-muted)] truncate max-w-[160px]">
+                          {activePage?.title || 'Active Canvas'}
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setScope('all_pages')}
+                      className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs text-left transition-all cursor-pointer ${
+                        scope === 'all_pages'
+                          ? 'bg-[var(--prism-primary)]/10 border-[var(--prism-primary)] text-[var(--plx-text)]'
+                          : 'bg-[var(--plx-card)] border-[var(--plx-border)] text-[var(--plx-text-muted)] hover:border-[var(--plx-border-hover)]'
+                      }`}
+                    >
+                      <Layers className="w-3.5 h-3.5 text-[var(--prism-secondary)]" />
+                      <div>
+                        <div className="font-semibold text-xs text-[var(--plx-text)]">All Pages</div>
+                        <div className="text-[10px] text-[var(--plx-text-muted)]">
+                          {pages.length} Pages with Tabbed Navigation
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Theme & Header Toggles */}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--plx-card)] border border-[var(--plx-border)]">
+                  <span className="text-xs text-[var(--plx-text)] font-medium">Colorway</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setThemeMode('dark')}
+                      className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                        themeMode === 'dark'
+                          ? 'bg-[var(--prism-primary)]/20 text-[var(--prism-primary)] border border-[var(--prism-primary)]/40'
+                          : 'text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
+                      }`}
+                      title="Obsidian Dark Canvas"
+                    >
+                      <Moon className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setThemeMode('light')}
+                      className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                        themeMode === 'light'
+                          ? 'bg-[var(--prism-primary)]/20 text-[var(--prism-primary)] border border-[var(--prism-primary)]/40'
+                          : 'text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
+                      }`}
+                      title="Clean Light Canvas"
+                    >
+                      <Sun className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--plx-card)] border border-[var(--plx-border)] cursor-pointer select-none">
+                  <span className="text-xs text-[var(--plx-text)] font-medium">Executive Header</span>
+                  <input
+                    type="checkbox"
+                    checked={includeHeader}
+                    onChange={(e) => setIncludeHeader(e.target.checked)}
+                    className="accent-[var(--prism-primary)] w-4 h-4 rounded cursor-pointer"
+                  />
+                </label>
+              </div>
+
+              {/* Standalone Capabilities Banner */}
+              <div className="p-3.5 rounded-xl bg-[var(--prism-primary)]/5 border border-[var(--prism-primary)]/20 text-xs">
+                <div className="flex items-center gap-2 text-[var(--prism-primary)] font-semibold text-[11px] uppercase tracking-wider mb-1">
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>Zero-Server Standalone Web Bundle</span>
+                </div>
+                <p className="text-[11px] text-[var(--plx-text-muted)] leading-relaxed">
+                  Generates a single self-contained <code className="text-[var(--prism-primary)]">.html</code> file with embedded datasets and live client-side query execution. Anyone can open and interact with slicers, tabs, and charts in their browser with zero server or cloud accounts.
+                </p>
+              </div>
+            </div>
+          ) : format !== 'xlsx' ? (
             <div className="flex flex-col gap-4">
               {/* Scope (Only for PDF) */}
               {format === 'pdf' && (
