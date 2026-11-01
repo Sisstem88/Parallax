@@ -56,6 +56,7 @@ export interface EngineInitOptions {
 }
 
 export type EngineRuntimeMode =
+  | 'native-rust-64bit'
   | 'node-blocking'
   | 'browser-wasm-offline'
   | 'browser-wasm-cdn'
@@ -80,8 +81,28 @@ export class ParallaxEngine {
     return this.runtimeMode;
   }
 
+  public isNativeMode(): boolean {
+    return this.runtimeMode === 'native-rust-64bit';
+  }
+
   public isOfflineMode(): boolean {
-    return this.runtimeMode === 'node-blocking' || this.runtimeMode === 'browser-wasm-offline';
+    return (
+      this.runtimeMode === 'native-rust-64bit' ||
+      this.runtimeMode === 'node-blocking' ||
+      this.runtimeMode === 'browser-wasm-offline'
+    );
+  }
+
+  private getTauriInvoke(): (<T = any>(cmd: string, args?: any) => Promise<T>) | null {
+    if (typeof window === 'undefined') return null;
+    const win = window as any;
+    if (win.__TAURI__?.core?.invoke) {
+      return win.__TAURI__.core.invoke;
+    }
+    if (win.__TAURI_INTERNALS__?.invoke) {
+      return win.__TAURI_INTERNALS__.invoke;
+    }
+    return null;
   }
 
   public static getInstance(): ParallaxEngine {
@@ -93,8 +114,10 @@ export class ParallaxEngine {
 
   /**
    * Initializes the in-process DuckDB engine.
-   * Uses duckdb-node-blocking in Node environments and AsyncDuckDB with local offline WASM in browsers.
-   * Guarantees 100% offline startup with zero CDN requests by default.
+   * Auto-detects runtime environment:
+   * 1. Tauri Desktop: Native 64-bit multi-threaded DuckDB Rust engine (no 4GB WASM wall).
+   * 2. Node.js CI/Tests: duckdb-node-blocking runtime.
+   * 3. Browser/Web: AsyncDuckDB with 100% offline pre-bundled WASM files.
    */
   public async init(options: EngineInitOptions = {}): Promise<void> {
     if (this.isInitialized) return;
@@ -103,6 +126,36 @@ export class ParallaxEngine {
     const { allowCdnFallback = false, localBundleBasePath } = options;
 
     this.initPromise = (async () => {
+      // 1. Check for Tauri Native 64-bit DuckDB Rust Backend
+      if (typeof window !== 'undefined') {
+        const win = window as any;
+        const isTauri = Boolean(win.__TAURI_INTERNALS__) || Boolean(win.__TAURI__);
+        if (isTauri) {
+          try {
+            let invokeFn = this.getTauriInvoke();
+            if (!invokeFn) {
+              try {
+                // Dynamic import to avoid static bundler resolution in pure web
+                const dynamicImport = new Function('mod', 'return import(mod)');
+                const tauriModule = await dynamicImport('@tauri-apps/api/core');
+                invokeFn = tauriModule.invoke;
+              } catch {}
+            }
+            if (invokeFn) {
+              const isNative = await invokeFn<boolean>('duckdb_is_native').catch(() => false);
+              if (isNative) {
+                this.runtimeMode = 'native-rust-64bit';
+                this.isInitialized = true;
+                console.info('[ParallaxEngine] Activated Native DuckDB 64-bit Multi-Threaded Rust Engine');
+                return;
+              }
+            }
+          } catch (tauriErr) {
+            console.info('[ParallaxEngine] Tauri native engine check skipped:', tauriErr);
+          }
+        }
+      }
+
       const isNode = typeof window === 'undefined' && typeof process !== 'undefined' && process.versions != null && process.versions.node != null;
 
       if (isNode) {
@@ -252,6 +305,25 @@ export class ParallaxEngine {
   public async registerTable(tableName: string, rows: Record<string, any>[]): Promise<void> {
     await this.init();
 
+    // Native 64-bit Rust DuckDB Engine path
+    if (this.runtimeMode === 'native-rust-64bit') {
+      const invoke = this.getTauriInvoke();
+      if (invoke) {
+        if (!rows || rows.length === 0) {
+          await invoke('duckdb_execute', {
+            sql: `CREATE OR REPLACE TABLE "${tableName.replace(/"/g, '""')}" (id INT);`,
+          });
+        } else {
+          await invoke('duckdb_load_json_text', {
+            tableName,
+            jsonContent: JSON.stringify(rows),
+          });
+        }
+        this.registeredTables.add(tableName);
+        return;
+      }
+    }
+
     if (!rows || rows.length === 0) {
       // Create empty table
       await this.rawQuery(`CREATE OR REPLACE TABLE "${tableName}" (id INT);`);
@@ -279,6 +351,19 @@ export class ParallaxEngine {
   public async registerCsv(tableName: string, csvContent: string): Promise<void> {
     await this.init();
 
+    // Native 64-bit Rust DuckDB Engine path
+    if (this.runtimeMode === 'native-rust-64bit') {
+      const invoke = this.getTauriInvoke();
+      if (invoke) {
+        await invoke('duckdb_load_csv_text', {
+          tableName,
+          csvContent,
+        });
+        this.registeredTables.add(tableName);
+        return;
+      }
+    }
+
     const fileName = `${tableName}_${Date.now()}.csv`;
     if (this.db && typeof this.db.registerFileText === 'function') {
       await this.db.registerFileText(fileName, csvContent);
@@ -297,6 +382,25 @@ export class ParallaxEngine {
   public async rawQuery(sql: string): Promise<{ rows: Record<string, any>[]; latencyMs: number }> {
     await this.init();
     const startTime = performance.now();
+
+    // Native 64-bit Rust DuckDB Engine path
+    if (this.runtimeMode === 'native-rust-64bit') {
+      const invoke = this.getTauriInvoke();
+      if (invoke) {
+        const res = await invoke<{
+          rows: Record<string, any>[];
+          columns: { name: string; data_type: string }[];
+          row_count: number;
+          latency_ms: number;
+        }>('duckdb_query', { sql });
+
+        const latencyMs = res.latency_ms ?? parseFloat((performance.now() - startTime).toFixed(2));
+        return {
+          rows: (res.rows || []).map(sanitizeRow),
+          latencyMs,
+        };
+      }
+    }
 
     if (!this.conn) {
       throw new Error('ParallaxEngine connection is not active.');
@@ -363,6 +467,48 @@ export class ParallaxEngine {
       type: r.type,
       nullable: !r.notnull,
     }));
+  }
+
+  /**
+   * Returns live engine architecture statistics (version, 64-bit status, thread count, memory limit).
+   */
+  public async getEngineStats(): Promise<{
+    engineType: string;
+    version: string;
+    is64Bit: boolean;
+    threads?: number;
+    memoryLimit?: string;
+  }> {
+    await this.init();
+
+    if (this.runtimeMode === 'native-rust-64bit') {
+      const invoke = this.getTauriInvoke();
+      if (invoke) {
+        try {
+          const stats = await invoke<any>('duckdb_get_stats');
+          return {
+            engineType: stats.engine_type,
+            version: stats.duckdb_version,
+            is64Bit: stats.is_64bit,
+            threads: stats.num_threads,
+            memoryLimit: stats.memory_limit,
+          };
+        } catch {}
+      }
+    }
+
+    return {
+      engineType:
+        this.runtimeMode === 'node-blocking'
+          ? 'DuckDB Node'
+          : this.runtimeMode === 'browser-wasm-offline'
+          ? 'DuckDB WASM (100% Offline Local)'
+          : 'DuckDB WASM',
+      version: '1.33.1',
+      is64Bit: false,
+      threads: 1,
+      memoryLimit: '4GB (32-bit WASM)',
+    };
   }
 
   /**

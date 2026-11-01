@@ -32,6 +32,7 @@ import { exportProjectToFile, openProjectFileDialog } from '../services/projectS
 import { SaveProjectModal } from './project/SaveProjectModal';
 import { ExportReportModal } from './export/ExportReportModal';
 import { PrismLogo } from './PrismLogo';
+import { ParallaxEngine } from '@parallax/query-client';
 
 interface WindowHeaderProps {
   onExportClick?: () => void;
@@ -57,6 +58,17 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
   const [isSaveProjectModalOpen, setIsSaveProjectModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [projectName, setProjectName] = useState('Parallax_Analytics');
+  const [engineStats, setEngineStats] = useState<{
+    engineType: string;
+    version: string;
+    is64Bit: boolean;
+    threads?: number;
+    memoryLimit?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    ParallaxEngine.getInstance().getEngineStats().then(setEngineStats).catch(() => {});
+  }, []);
 
   const templateMenuRef = useRef<HTMLDivElement>(null);
   const addWidgetMenuRef = useRef<HTMLDivElement>(null);
@@ -275,14 +287,26 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
           PARALLAX
         </span>
 
-        {/* 100% Offline DuckDB-WASM Engine Indicator */}
-        <span
-          title="In-Process DuckDB-WASM OLAP Engine • 100% Offline with Zero Network Egress"
-          className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-mono bg-[var(--prism-success)]/10 text-[var(--prism-success)] border border-[var(--prism-success)]/30 font-semibold tracking-wider select-none"
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-[var(--prism-success)] animate-pulse" />
-          OFFLINE WASM
-        </span>
+        {/* Dynamic Engine Architecture Indicator */}
+        {engineStats?.is64Bit ? (
+          <span
+            data-testid="engine-badge-native"
+            title={`Native 64-bit DuckDB Rust Engine (Multi-Threaded: ${engineStats.threads ?? 4} threads, Memory Limit: ${engineStats.memoryLimit ?? 'Host RAM'}) • Bypasses 4GB WASM Ceiling`}
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-mono bg-[var(--prism-primary)]/15 text-[var(--prism-primary)] border border-[var(--prism-primary)]/40 font-semibold tracking-wider select-none shadow-sm shadow-[var(--prism-primary)]/10"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--prism-primary)] animate-pulse" />
+            NATIVE 64-BIT DUCKDB
+          </span>
+        ) : (
+          <span
+            data-testid="engine-badge-wasm"
+            title="In-Process DuckDB-WASM OLAP Engine • 100% Offline with Zero Network Egress"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-mono bg-[var(--prism-success)]/10 text-[var(--prism-success)] border border-[var(--prism-success)]/30 font-semibold tracking-wider select-none"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--prism-success)] animate-pulse" />
+            OFFLINE WASM
+          </span>
+        )}
 
         {/* Apogee Companion Live Sync Pill */}
         <button
