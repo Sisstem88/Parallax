@@ -349,6 +349,8 @@ export const MagneticCanvas: React.FC = () => {
 
   return (
     <div
+      id="parallax-canvas-container"
+      data-export-container="true"
       ref={containerRef}
       onPointerDown={handlePointerDown}
       onWheel={handleWheel}
@@ -444,7 +446,10 @@ export const MagneticCanvas: React.FC = () => {
       )}
 
       {/* Top-Right Quick Canvas Controls */}
-      <div className="absolute top-4 right-6 z-40 flex items-center gap-2 p-1.5 rounded-xl bg-[var(--plx-card)]/85 backdrop-blur-md border border-[var(--plx-border)] shadow-xl text-xs font-mono">
+      <div
+        data-export-ignore="true"
+        className="canvas-quick-controls absolute top-4 right-6 z-40 flex items-center gap-2 p-1.5 rounded-xl bg-[var(--plx-card)]/85 backdrop-blur-md border border-[var(--plx-border)] shadow-xl text-xs font-mono"
+      >
         <div className="flex items-center gap-1.5 px-2 py-1 text-[var(--plx-text-muted)] border-r border-[var(--plx-border)]">
           <Magnet className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
           <span className="hidden sm:inline">Magnetic Snap</span>
@@ -473,7 +478,10 @@ export const MagneticCanvas: React.FC = () => {
       </div>
 
       {/* Bottom-Right HUD: Zoom Controls & Fit */}
-      <div className="absolute bottom-5 right-6 z-40 flex items-center gap-2 p-1.5 rounded-xl bg-[var(--plx-surface)]/90 backdrop-blur-md border border-[var(--plx-border)] shadow-2xl text-xs font-mono text-[var(--plx-text)]">
+      <div
+        data-export-ignore="true"
+        className="canvas-quick-controls absolute bottom-5 right-6 z-40 flex items-center gap-2 p-1.5 rounded-xl bg-[var(--plx-surface)]/90 backdrop-blur-md border border-[var(--plx-border)] shadow-2xl text-xs font-mono text-[var(--plx-text)]"
+      >
         {/* Zoom Out */}
         <button
           onClick={() => setZoom((prev) => Math.max(0.5, Math.round((prev - 0.1) * 10) / 10))}
@@ -518,10 +526,15 @@ export const MagneticCanvas: React.FC = () => {
       </div>
 
       {/* Multi-Page Workspaces Tab Bar */}
-      <CanvasPageTabBar />
+      <div data-export-ignore="true" className="canvas-tab-bar">
+        <CanvasPageTabBar />
+      </div>
 
       {/* Floating Bottom Center Helper Hint (fades on hover) */}
-      <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-50 hover:opacity-100 transition-opacity flex items-center gap-3 px-3 py-1 rounded-full bg-[var(--plx-surface)]/80 border border-[var(--plx-border)] text-[10px] font-mono text-[var(--plx-text-muted)]">
+      <div
+        data-export-ignore="true"
+        className="absolute bottom-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-50 hover:opacity-100 transition-opacity flex items-center gap-3 px-3 py-1 rounded-full bg-[var(--plx-surface)]/80 border border-[var(--plx-border)] text-[10px] font-mono text-[var(--plx-text-muted)]"
+      >
         <span>Hold <kbd className="px-1 py-0.5 rounded bg-[var(--plx-card)] text-[var(--plx-text)]">Alt</kbd> for micro-snap bypass</span>
         <span>•</span>
         <span><kbd className="px-1 py-0.5 rounded bg-[var(--plx-card)] text-[var(--plx-text)]">Space</kbd> + Drag or Middle-Click to pan</span>

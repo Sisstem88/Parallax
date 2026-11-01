@@ -1,0 +1,279 @@
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
+import * as XLSX from 'xlsx';
+import { useCanvasStore } from '../store/canvasStore';
+import { useCatalogStore } from '../store/catalogStore';
+import { useThemeStore } from '../store/themeStore';
+import { useFilterStore } from '../store/filterStore';
+import { ParallaxEngine } from '@parallax/query-client';
+
+export interface ExportReportOptions {
+  projectName?: string;
+  scope: 'current' | 'all_pages';
+  format: 'pdf' | 'png' | 'xlsx';
+  resolutionScale?: 1 | 2 | 3;
+  includeHeader?: boolean;
+  themeMode?: 'dark' | 'light';
+  onProgress?: (progress: { current: number; total: number; message: string }) => void;
+}
+
+/**
+ * Captures an HTML element to an HTML5 Canvas using html2canvas.
+ */
+async function captureElementToCanvas(
+  element: HTMLElement,
+  scale: number,
+  bgColor: string
+): Promise<HTMLCanvasElement> {
+  return await html2canvas(element, {
+    scale,
+    backgroundColor: bgColor,
+    useCORS: true,
+    logging: false,
+    allowTaint: true,
+    ignoreElements: (el) => {
+      // Exclude floating toolbars, tabs, and zoom controls from the clean printout
+      return (
+        el.hasAttribute('data-export-ignore') ||
+        el.classList.contains('canvas-tab-bar') ||
+        el.classList.contains('canvas-quick-controls')
+      );
+    },
+  });
+}
+
+/**
+ * Downloads a canvas as a PNG image file.
+ */
+function downloadCanvasAsPng(canvas: HTMLCanvasElement, filename: string): void {
+  const url = canvas.toDataURL('image/png');
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+/**
+ * Main Report Export Service orchestrating PDF, High-Res PNG, and Excel data generation.
+ */
+export async function exportExecutiveReport(options: ExportReportOptions): Promise<{
+  success: boolean;
+  filename?: string;
+  error?: string;
+}> {
+  const {
+    projectName = 'Parallax_Executive_Report',
+    scope = 'current',
+    format = 'pdf',
+    resolutionScale = 2,
+    includeHeader = true,
+    themeMode = 'dark',
+    onProgress,
+  } = options;
+
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const cleanProj = projectName.trim().replace(/[^a-zA-Z0-9_-]/g, '_') || 'Parallax_Report';
+
+  // 1. EXCEL EXPORT (.xlsx)
+  if (format === 'xlsx') {
+    try {
+      if (onProgress) onProgress({ current: 1, total: 2, message: 'Extracting DuckDB tables...' });
+      const engine = ParallaxEngine.getInstance();
+      await engine.init();
+
+      const { tables } = useCatalogStore.getState();
+      const wb = XLSX.utils.book_new();
+
+      for (let i = 0; i < tables.length; i++) {
+        const t = tables[i];
+        if (onProgress) {
+          onProgress({
+            current: i + 1,
+            total: tables.length,
+            message: `Exporting sheet '${t.name}'...`,
+          });
+        }
+
+        let rows: any[] = [];
+        try {
+          const res = await engine.rawQuery(`SELECT * FROM "${t.name}";`);
+          rows = res.rows || t.previewRows || [];
+        } catch {
+          rows = t.previewRows || [];
+        }
+
+        const ws = XLSX.utils.json_to_sheet(rows);
+        const sheetName = t.name.slice(0, 31); // Excel sheet names max 31 chars
+        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+      }
+
+      const filename = `${cleanProj}_Dataset_${timestamp}.xlsx`;
+      XLSX.writeFile(wb, filename);
+
+      if (onProgress) onProgress({ current: tables.length, total: tables.length, message: 'Done!' });
+      return { success: true, filename };
+    } catch (err: any) {
+      console.error('Excel export failed:', err);
+      return { success: false, error: err.message || 'Excel export failed' };
+    }
+  }
+
+  // 2. VISUAL CANVAS EXPORT (PNG & PDF)
+  const canvasElement = document.getElementById('parallax-canvas-container');
+  if (!canvasElement) {
+    return { success: false, error: 'Canvas stage element (#parallax-canvas-container) was not found in DOM.' };
+  }
+
+  const canvasStore = useCanvasStore.getState();
+  const originalPageId = canvasStore.activePageId;
+  const pagesToExport = scope === 'all_pages' ? canvasStore.pages : [
+    canvasStore.pages.find((p) => p.id === originalPageId) || canvasStore.pages[0],
+  ];
+
+  const themeState = useThemeStore.getState();
+  const activeBg = themeState.activeTokens['--plx-bg'] || '#0b0f19';
+  const bgColor = themeMode === 'light' ? '#f8fafc' : activeBg;
+  const textColor = themeMode === 'light' ? '#0f172a' : '#f8fafc';
+  const mutedColor = themeMode === 'light' ? '#64748b' : '#94a3b8';
+
+  try {
+    // 2A. SINGLE HIGH-RES PNG EXPORT
+    if (format === 'png') {
+      if (onProgress) onProgress({ current: 1, total: 1, message: 'Rasterizing high-resolution canvas...' });
+      const renderedCanvas = await captureElementToCanvas(canvasElement, resolutionScale, bgColor);
+      const activePage = pagesToExport[0];
+      const pageTitle = (activePage?.title || 'Canvas').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const filename = `${cleanProj}_${pageTitle}_${timestamp}.png`;
+      downloadCanvasAsPng(renderedCanvas, filename);
+      return { success: true, filename };
+    }
+
+    // 2B. MULTI-PAGE EXECUTIVE PDF REPORT
+    // Standard A4 Landscape: 297mm x 210mm
+    const pdf = new jsPDF({
+      orientation: 'landscape',
+      unit: 'mm',
+      format: 'a4',
+      compress: true,
+    });
+
+    const pdfWidth = 297;
+    const pdfHeight = 210;
+    const headerHeight = includeHeader ? 22 : 8;
+    const margin = 8;
+    const contentWidth = pdfWidth - margin * 2;
+    const contentHeight = pdfHeight - headerHeight - margin;
+
+    const filterStore = useFilterStore.getState();
+    const activeFilters = filterStore.activeFilters;
+    const activeFilterCount = Object.keys(activeFilters).length;
+
+    for (let i = 0; i < pagesToExport.length; i++) {
+      const page = pagesToExport[i];
+
+      if (onProgress) {
+        onProgress({
+          current: i + 1,
+          total: pagesToExport.length,
+          message: `Rendering Page ${i + 1} of ${pagesToExport.length}: "${page.title}"...`,
+        });
+      }
+
+      // Switch to target page if multi-page export
+      if (scope === 'all_pages' && page.id !== useCanvasStore.getState().activePageId) {
+        useCanvasStore.getState().setActivePage(page.id);
+        // Wait for React re-render & chart layouts
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+
+      // Rasterize the canvas
+      const renderedCanvas = await captureElementToCanvas(canvasElement, resolutionScale, bgColor);
+      const imgData = renderedCanvas.toDataURL('image/png');
+
+      if (i > 0) {
+        pdf.addPage('a4', 'landscape');
+      }
+
+      // Fill background
+      pdf.setFillColor(bgColor);
+      pdf.rect(0, 0, pdfWidth, pdfHeight, 'F');
+
+      // Draw Executive Header
+      if (includeHeader) {
+        // Brand Title
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(13);
+        pdf.setTextColor(textColor);
+        pdf.text('PARALLAX', margin, 12);
+
+        // Subtitle / Page Title
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(10);
+        pdf.setTextColor(mutedColor);
+        pdf.text(`|  ${projectName}  •  ${page.title}`, margin + 30, 12);
+
+        // Right side: Timestamp & Filter Status
+        const dateStr = new Date().toLocaleDateString(undefined, {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        const filterStr = activeFilterCount > 0 ? `(${activeFilterCount} active filters)` : '';
+        const rightMeta = `${dateStr}  ${filterStr}  |  Page ${i + 1} of ${pagesToExport.length}`;
+        pdf.setFontSize(8);
+        pdf.text(rightMeta, pdfWidth - margin, 12, { align: 'right' });
+
+        // Subtle separator line
+        pdf.setDrawColor(mutedColor);
+        pdf.setLineWidth(0.2);
+        pdf.line(margin, 15, pdfWidth - margin, 15);
+      }
+
+      // Calculate aspect-ratio fitted image dimensions
+      const canvasAspect = renderedCanvas.width / renderedCanvas.height;
+      const targetAspect = contentWidth / contentHeight;
+
+      let drawW = contentWidth;
+      let drawH = contentHeight;
+      let offsetX = margin;
+      let offsetY = headerHeight;
+
+      if (canvasAspect > targetAspect) {
+        // Wider than target box
+        drawW = contentWidth;
+        drawH = contentWidth / canvasAspect;
+        offsetY = headerHeight + (contentHeight - drawH) / 2;
+      } else {
+        // Taller than target box
+        drawH = contentHeight;
+        drawW = contentHeight * canvasAspect;
+        offsetX = margin + (contentWidth - drawW) / 2;
+      }
+
+      // Insert image
+      pdf.addImage(imgData, 'PNG', offsetX, offsetY, drawW, drawH, undefined, 'FAST');
+    }
+
+    // Restore original active page
+    if (scope === 'all_pages' && originalPageId !== useCanvasStore.getState().activePageId) {
+      useCanvasStore.getState().setActivePage(originalPageId);
+    }
+
+    const filename = `${cleanProj}_Executive_Report_${timestamp}.pdf`;
+    pdf.save(filename);
+
+    if (onProgress) onProgress({ current: pagesToExport.length, total: pagesToExport.length, message: 'Done!' });
+    return { success: true, filename };
+  } catch (err: any) {
+    console.error('Visual export failed:', err);
+    // Ensure we restore active page on error
+    if (scope === 'all_pages' && originalPageId !== useCanvasStore.getState().activePageId) {
+      useCanvasStore.getState().setActivePage(originalPageId);
+    }
+    return { success: false, error: err.message || 'Visual export failed' };
+  }
+}

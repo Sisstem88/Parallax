@@ -43,18 +43,45 @@ function sanitizeRow(row: Record<string, any>): Record<string, any> {
   return clean;
 }
 
+export interface EngineInitOptions {
+  /**
+   * If true, allows falling back to jsDelivr CDN if local WASM bundles are missing.
+   * Defaults to false to guarantee 100% offline, privacy-preserving execution.
+   */
+  allowCdnFallback?: boolean;
+  /**
+   * Custom local bundle directory path. Defaults to `/duckdb` relative to current origin.
+   */
+  localBundleBasePath?: string;
+}
+
+export type EngineRuntimeMode =
+  | 'node-blocking'
+  | 'browser-wasm-offline'
+  | 'browser-wasm-cdn'
+  | 'uninitialized';
+
 export class ParallaxEngine {
   private static instance: ParallaxEngine | null = null;
   private db: any = null;
   private conn: any = null;
   private isInitialized = false;
   private initPromise: Promise<void> | null = null;
+  private runtimeMode: EngineRuntimeMode = 'uninitialized';
 
   // In-memory registered tables cache for instant schema introspection
   private registeredTables = new Set<string>();
 
   public isTableRegistered(name: string): boolean {
     return this.registeredTables.has(name);
+  }
+
+  public getRuntimeMode(): EngineRuntimeMode {
+    return this.runtimeMode;
+  }
+
+  public isOfflineMode(): boolean {
+    return this.runtimeMode === 'node-blocking' || this.runtimeMode === 'browser-wasm-offline';
   }
 
   public static getInstance(): ParallaxEngine {
@@ -67,10 +94,13 @@ export class ParallaxEngine {
   /**
    * Initializes the in-process DuckDB engine.
    * Uses duckdb-node-blocking in Node environments and AsyncDuckDB with local offline WASM in browsers.
+   * Guarantees 100% offline startup with zero CDN requests by default.
    */
-  public async init(): Promise<void> {
+  public async init(options: EngineInitOptions = {}): Promise<void> {
     if (this.isInitialized) return;
     if (this.initPromise) return this.initPromise;
+
+    const { allowCdnFallback = false, localBundleBasePath } = options;
 
     this.initPromise = (async () => {
       const isNode = typeof window === 'undefined' && typeof process !== 'undefined' && process.versions != null && process.versions.node != null;
@@ -104,39 +134,74 @@ export class ParallaxEngine {
           this.db = await duckdb.createDuckDB(bundles, logger, duckdb.NODE_RUNTIME);
           await this.db.instantiate();
           this.conn = this.db.connect();
+          this.runtimeMode = 'node-blocking';
           this.isInitialized = true;
           return;
         } catch (nodeErr) {
-          console.warn('Failed to load DuckDB node-blocking runtime, falling back to simulated memory engine:', nodeErr);
+          console.warn('Failed to load DuckDB node-blocking runtime:', nodeErr);
         }
       }
 
-      // Browser Environment Initialization
+      // Browser Environment Initialization: 100% Offline Static Bundles
       try {
         const duckdb = await import('@duckdb/duckdb-wasm');
         let bundle: any;
         let worker: any;
 
-        // 1. Try local offline static bundle in public/duckdb/
-        try {
-          const origin = typeof window !== 'undefined' ? window.location.origin : '';
-          const LOCAL_BUNDLES = {
-            eh: {
-              mainModule: `${origin}/duckdb/duckdb-eh.wasm`,
-              mainWorker: `${origin}/duckdb/duckdb-browser-eh.worker.js`,
-            },
-            mvp: {
-              mainModule: `${origin}/duckdb/duckdb-mvp.wasm`,
-              mainWorker: `${origin}/duckdb/duckdb-browser-mvp.worker.js`,
-            },
-          };
-          bundle = await duckdb.selectBundle(LOCAL_BUNDLES);
-          worker = await duckdb.createWorker(bundle.mainWorker!);
-        } catch (localErr) {
-          console.warn('Local DuckDB WASM bundle failed, falling back to CDN bundles:', localErr);
-          const JSDELIVR_BUNDLES = duckdb.getJsDelivrBundles();
-          bundle = await duckdb.selectBundle(JSDELIVR_BUNDLES);
-          worker = await duckdb.createWorker(bundle.mainWorker!);
+        // Resolve local static bundle path candidates
+        const origin = typeof window !== 'undefined' ? window.location.origin : '';
+        const pathname = typeof window !== 'undefined' ? window.location.pathname.replace(/\/[^/]*$/, '') : '';
+        const basePath = localBundleBasePath || `${origin}${pathname}/duckdb`.replace(/\/+/g, '/').replace(':/', '://');
+        const fallbackPath = `${origin}/duckdb`;
+
+        const bundlePaths = [
+          basePath,
+          fallbackPath,
+          '/duckdb',
+          './duckdb',
+        ];
+
+        let loadedLocally = false;
+        let lastLocalError: any = null;
+
+        for (const p of Array.from(new Set(bundlePaths))) {
+          try {
+            const cleanPath = p.replace(/\/$/, '');
+            const LOCAL_BUNDLES = {
+              eh: {
+                mainModule: `${cleanPath}/duckdb-eh.wasm`,
+                mainWorker: `${cleanPath}/duckdb-browser-eh.worker.js`,
+              },
+              mvp: {
+                mainModule: `${cleanPath}/duckdb-mvp.wasm`,
+                mainWorker: `${cleanPath}/duckdb-browser-mvp.worker.js`,
+              },
+            };
+
+            bundle = await duckdb.selectBundle(LOCAL_BUNDLES);
+            worker = await duckdb.createWorker(bundle.mainWorker!);
+            loadedLocally = true;
+            this.runtimeMode = 'browser-wasm-offline';
+            break;
+          } catch (err) {
+            lastLocalError = err;
+          }
+        }
+
+        if (!loadedLocally) {
+          if (allowCdnFallback) {
+            console.warn('[ParallaxEngine] Local DuckDB WASM bundle failed, attempting CDN fallback:', lastLocalError);
+            const JSDELIVR_BUNDLES = duckdb.getJsDelivrBundles();
+            bundle = await duckdb.selectBundle(JSDELIVR_BUNDLES);
+            worker = await duckdb.createWorker(bundle.mainWorker!);
+            this.runtimeMode = 'browser-wasm-cdn';
+          } else {
+            throw new Error(
+              `[ParallaxEngine] Strict Offline Mode: Failed to load local DuckDB-WASM bundles from ${basePath}. ` +
+              `Ensure 'duckdb-eh.wasm' and 'duckdb-browser-eh.worker.js' exist in your public/duckdb/ directory and MIME types are configured. ` +
+              `Internal error: ${lastLocalError?.message || lastLocalError}`
+            );
+          }
         }
 
         const logger = new duckdb.VoidLogger();

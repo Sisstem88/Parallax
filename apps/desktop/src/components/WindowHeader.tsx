@@ -4,7 +4,6 @@ import {
   GitFork,
   LayoutDashboard,
   Palette,
-  FileSpreadsheet,
   Calculator,
   FolderOpen,
   Compass,
@@ -18,6 +17,10 @@ import {
   Filter,
   BarChart2,
   Layers,
+  Save,
+  Download,
+  FileCode,
+  RotateCcw,
 } from 'lucide-react';
 import { useWorkspaceStore, WorkspaceId } from '../store/workspaceStore';
 import { useThemeStore } from '../store/themeStore';
@@ -25,6 +28,9 @@ import { useMeasureStore } from '../store/measureStore';
 import { useCatalogStore } from '../store/catalogStore';
 import { useCanvasStore } from '../store/canvasStore';
 import { pickDataFile, syncApogeeWorkspace } from '../services/desktopBridge';
+import { exportProjectToFile, openProjectFileDialog } from '../services/projectService';
+import { SaveProjectModal } from './project/SaveProjectModal';
+import { ExportReportModal } from './export/ExportReportModal';
 import { PrismLogo } from './PrismLogo';
 
 interface WindowHeaderProps {
@@ -47,8 +53,14 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
   const [isSyncingApogee, setIsSyncingApogee] = useState(false);
   const [isTemplateMenuOpen, setIsTemplateMenuOpen] = useState(false);
   const [isAddWidgetMenuOpen, setIsAddWidgetMenuOpen] = useState(false);
+  const [isProjectMenuOpen, setIsProjectMenuOpen] = useState(false);
+  const [isSaveProjectModalOpen, setIsSaveProjectModalOpen] = useState(false);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [projectName, setProjectName] = useState('Parallax_Analytics');
+
   const templateMenuRef = useRef<HTMLDivElement>(null);
   const addWidgetMenuRef = useRef<HTMLDivElement>(null);
+  const projectMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -58,10 +70,29 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
       if (addWidgetMenuRef.current && !addWidgetMenuRef.current.contains(e.target as Node)) {
         setIsAddWidgetMenuOpen(false);
       }
+      if (projectMenuRef.current && !projectMenuRef.current.contains(e.target as Node)) {
+        setIsProjectMenuOpen(false);
+      }
     };
     document.addEventListener('click', handleClickOutside);
     return () => document.removeEventListener('click', handleClickOutside);
   }, []);
+
+  // Global Ctrl+S / Cmd+S Quick-Save Shortcut
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        exportProjectToFile(projectName).then((res) => {
+          if (res.success) {
+            setToast(`Quick-saved project "${res.fileName}"`);
+          }
+        });
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [projectName, setToast]);
 
   const handleAddWidget = () => {
     const firstTable = tables.find((t) => !['fact_tasks', 'dim_projects'].includes(t.name)) || tables[0];
@@ -196,7 +227,34 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
     if (onExportClick) {
       onExportClick();
     } else {
-      setToast('Exporting dashboard artifact to DuckDB Parquet / Arrow IPC...');
+      setIsExportModalOpen(true);
+    }
+  };
+
+  const handleQuickSave = async () => {
+    try {
+      const res = await exportProjectToFile(projectName);
+      if (res.success) {
+        setToast(`Saved project file "${res.fileName}"`);
+      } else {
+        setToast(`Save failed: ${res.error}`);
+      }
+    } catch (err: any) {
+      setToast(`Error saving project: ${err.message || err}`);
+    }
+  };
+
+  const handleOpenProject = async () => {
+    try {
+      setToast('Opening project picker...');
+      const res = await openProjectFileDialog();
+      if (res.success) {
+        if (res.projectName) setProjectName(res.projectName);
+      } else if (res.error && res.error !== 'No file selected') {
+        setToast(`Error: ${res.error}`);
+      }
+    } catch (err: any) {
+      setToast(`Failed to open project: ${err.message || err}`);
     }
   };
 
@@ -215,6 +273,15 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
         </div>
         <span className="font-display font-bold tracking-wider text-base text-[var(--plx-text)] leading-none select-none">
           PARALLAX
+        </span>
+
+        {/* 100% Offline DuckDB-WASM Engine Indicator */}
+        <span
+          title="In-Process DuckDB-WASM OLAP Engine • 100% Offline with Zero Network Egress"
+          className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-mono bg-[var(--prism-success)]/10 text-[var(--prism-success)] border border-[var(--prism-success)]/30 font-semibold tracking-wider select-none"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--prism-success)] animate-pulse" />
+          OFFLINE WASM
         </span>
 
         {/* Apogee Companion Live Sync Pill */}
@@ -472,6 +539,95 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
           </div>
         )}
 
+        {/* .plx Project Management Menu */}
+        <div ref={projectMenuRef} className="relative flex items-center">
+          <button
+            onClick={handleQuickSave}
+            title={`Quick-Save Project as ${projectName}.plx (Ctrl+S / Cmd+S)`}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-l-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] text-[var(--plx-text)] border border-[var(--plx-border)] hover:border-[var(--prism-primary)]/60 text-xs font-medium transition-all group cursor-pointer"
+          >
+            <Save className="w-3.5 h-3.5 text-[var(--prism-primary)] transition-transform group-hover:scale-110" />
+            <span className="hidden sm:inline font-display">Project</span>
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsProjectMenuOpen((prev) => !prev);
+            }}
+            title="Project Options (.plx Save / Open / Reset)"
+            className="px-1.5 py-1.5 rounded-r-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] text-[var(--plx-text)] border-y border-r border-[var(--plx-border)] hover:border-[var(--prism-primary)]/60 text-xs transition-colors cursor-pointer"
+          >
+            <ChevronDown className="w-3.5 h-3.5 text-[var(--plx-text-muted)]" />
+          </button>
+
+          {isProjectMenuOpen && (
+            <div className="absolute right-0 top-full mt-2 w-64 p-2 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl z-50 flex flex-col gap-1 font-mono text-xs animate-in fade-in zoom-in-95 duration-100">
+              <div className="px-2 py-1 text-[10px] uppercase text-[var(--plx-text-muted)] tracking-wider">
+                Parallax Project (.plx)
+              </div>
+
+              <button
+                onClick={() => {
+                  handleQuickSave();
+                  setIsProjectMenuOpen(false);
+                }}
+                className="flex items-center justify-between p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+              >
+                <div className="flex items-center gap-2">
+                  <Save className="w-4 h-4 text-[var(--prism-primary)]" />
+                  <div>
+                    <div className="font-semibold text-xs text-[var(--plx-text)]">Save Project</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">{projectName}.plx</div>
+                  </div>
+                </div>
+                <span className="text-[10px] text-[var(--plx-text-muted)] opacity-60">Ctrl+S</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setIsProjectMenuOpen(false);
+                  setIsSaveProjectModalOpen(true);
+                }}
+                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
+              >
+                <FileCode className="w-4 h-4 text-[var(--prism-secondary)]" />
+                <div>
+                  <div className="font-semibold text-xs text-[var(--plx-text)]">Save Project As...</div>
+                  <div className="text-[10px] text-[var(--plx-text-muted)]">Custom name & package preview</div>
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setIsProjectMenuOpen(false);
+                  handleOpenProject();
+                }}
+                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
+              >
+                <FolderOpen className="w-4 h-4 text-[var(--prism-primary)]" />
+                <div>
+                  <div className="font-semibold text-xs text-[var(--plx-text)]">Open Project (.plx)</div>
+                  <div className="text-[10px] text-[var(--plx-text-muted)]">Load dashboard, models & data</div>
+                </div>
+              </button>
+
+              <div className="my-1 border-t border-[var(--plx-border)]" />
+
+              <button
+                onClick={() => {
+                  setIsProjectMenuOpen(false);
+                  clearWidgets();
+                  setToast('Cleared canvas for blank project.');
+                }}
+                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--prism-warning)] transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="text-xs">New Blank Project</span>
+              </button>
+            </div>
+          )}
+        </div>
+
         {/* Native File Open Button */}
         <button
           onClick={handleOpenFile}
@@ -479,7 +635,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] text-[var(--plx-text)] border border-[var(--plx-border)] hover:border-[var(--prism-primary)]/60 text-xs font-medium transition-all duration-150 group cursor-pointer"
         >
           <FolderOpen className="w-3.5 h-3.5 text-[var(--prism-primary)] transition-transform group-hover:scale-110" />
-          <span className="hidden sm:inline font-display">Open File</span>
+          <span className="hidden sm:inline font-display">Open Data</span>
         </button>
 
         {/* Metric Vault Button */}
@@ -499,13 +655,13 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
           </span>
         </button>
 
-        {/* Mock Export Button */}
+        {/* Executive Deliverable Export Button */}
         <button
           onClick={handleExport}
-          title="Export Dashboard & Arrow Tables"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] text-[var(--plx-text)] border border-[var(--plx-border)] hover:border-[var(--plx-border-hover)] text-xs font-medium transition-all duration-150 group"
+          title="Export Executive Deliverable (PDF, High-Res PNG, Excel)"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] text-[var(--plx-text)] border border-[var(--plx-border)] hover:border-[var(--prism-primary)]/60 text-xs font-medium transition-all duration-150 group cursor-pointer"
         >
-          <FileSpreadsheet className="w-3.5 h-3.5 text-[var(--plx-text-muted)] group-hover:text-[var(--prism-primary)] transition-colors" />
+          <Download className="w-3.5 h-3.5 text-[var(--plx-text-muted)] group-hover:text-[var(--prism-primary)] transition-colors" />
           <span className="hidden sm:inline font-display">Export</span>
         </button>
 
@@ -513,7 +669,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
         <button
           onClick={openThemeStudio}
           title="Open Theme Studio & Palette Inspector"
-          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] text-[var(--plx-text)] border border-[var(--plx-border)] hover:border-[var(--prism-primary)]/60 text-xs font-medium transition-all duration-150 group relative overflow-hidden"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] text-[var(--plx-text)] border border-[var(--plx-border)] hover:border-[var(--prism-primary)]/60 text-xs font-medium transition-all duration-150 group relative overflow-hidden cursor-pointer"
         >
           <Palette className="w-3.5 h-3.5 text-[var(--prism-primary)] transition-transform group-hover:rotate-12" />
           <span className="font-display">Theme Studio</span>
@@ -524,6 +680,21 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
           />
         </button>
       </div>
+
+      {/* Save Project Modal */}
+      <SaveProjectModal
+        isOpen={isSaveProjectModalOpen}
+        onClose={() => setIsSaveProjectModalOpen(false)}
+        defaultName={projectName}
+        onSaved={(name) => setProjectName(name)}
+      />
+
+      {/* Export Report Modal */}
+      <ExportReportModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        defaultProjectName={projectName}
+      />
     </header>
   );
 };
