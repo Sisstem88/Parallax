@@ -4,6 +4,8 @@ import { ParallaxEngine } from '@parallax/query-client';
 
 export interface StandaloneExportOptions {
   projectName: string;
+  dashboardTitle?: string;
+  subtitle?: string;
   pages: CanvasPage[];
   tables: TableSummary[];
   themeMode?: 'dark' | 'light';
@@ -16,7 +18,17 @@ export interface StandaloneExportOptions {
  * Opens in any browser with zero servers and zero external network requests.
  */
 export async function generateStandaloneHtml(options: StandaloneExportOptions): Promise<string> {
-  const { projectName, pages, tables, themeMode = 'dark', includeHeader = true } = options;
+  const {
+    projectName,
+    dashboardTitle,
+    subtitle,
+    pages,
+    tables,
+    themeMode = 'dark',
+    includeHeader = true,
+  } = options;
+
+  const displayTitle = (dashboardTitle || projectName).replace(/_/g, ' ').trim() || 'Executive Analytics';
 
   // Extract all table rows from DuckDB engine
   const engine = ParallaxEngine.getInstance();
@@ -33,6 +45,8 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
 
   const exportPayload = {
     projectName,
+    dashboardTitle: displayTitle,
+    subtitle: subtitle || undefined,
     generatedAt: new Date().toISOString(),
     pages,
     tables: tables.map((t) => ({
@@ -51,7 +65,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${escapeHtml(projectName)} — Parallax Interactive Dashboard</title>
+  <title>${escapeHtml(displayTitle)}${subtitle ? ' — ' + escapeHtml(subtitle) : ''}</title>
   <style>
     :root {
       --bg: #0b0c10;
@@ -62,12 +76,33 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       --text: #f0f2f5;
       --text-muted: #8b949e;
       --primary: #38bdf8;
+      --secondary: #818cf8;
+      --prism-primary: #38bdf8;
+      --prism-secondary: #818cf8;
       --primary-glow: rgba(56, 189, 248, 0.15);
       --success: #34d399;
       --accent: #a78bfa;
       --danger: #f87171;
       --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    html.light {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --card: #f1f5f9;
+      --card-hover: #e2e8f0;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #0284c7;
+      --secondary: #6366f1;
+      --prism-primary: #0284c7;
+      --prism-secondary: #6366f1;
+      --primary-glow: rgba(2, 132, 199, 0.15);
+      --success: #16a34a;
+      --accent: #7c3aed;
+      --danger: #dc2626;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -112,43 +147,33 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--primary);
-      font-weight: bold;
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.05);
+      flex-shrink: 0;
     }
 
     .title-group {
       display: flex;
-      align-items: center;
+      align-items: baseline;
       gap: 10px;
     }
 
-    .title-group h1 {
-      font-size: 15px;
+    .dashboard-title {
+      font-size: 16px;
       font-weight: 700;
-      letter-spacing: 0.5px;
+      letter-spacing: -0.2px;
+      color: var(--text);
+      line-height: 1.2;
+      margin: 0;
     }
 
-    .offline-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 3px 10px;
-      background: rgba(52, 211, 153, 0.1);
-      border: 1px solid rgba(52, 211, 153, 0.3);
-      color: var(--success);
-      font-size: 10px;
+    .dashboard-subtitle {
+      font-size: 11px;
       font-family: var(--font-mono);
-      font-weight: 600;
-      border-radius: 9999px;
+      color: var(--text-muted);
       letter-spacing: 0.5px;
-    }
-
-    .pulse-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--success);
-      box-shadow: 0 0 8px var(--success);
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+      line-height: 1.2;
     }
 
     .header-meta {
@@ -157,7 +182,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       font-family: var(--font-mono);
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 12px;
     }
 
     /* Multi-Page Navigation Bar */
@@ -459,19 +484,49 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       ? `
   <header>
     <div class="brand">
-      <div class="logo-badge">▲</div>
+      <div class="logo-badge" title="Parallax Analytics">
+        <svg width="20" height="20" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; overflow: visible;">
+          <defs>
+            <filter id="prism-core-glow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="2" result="blur" />
+              <feComposite in="SourceGraphic" in2="blur" operator="over" />
+            </filter>
+          </defs>
+          <polygon
+            points="32,7 57,50.4 7,50.4"
+            stroke="var(--prism-primary, #38bdf8)"
+            stroke-width="3.2"
+            stroke-linejoin="round"
+            opacity="0.45"
+          />
+          <polygon
+            points="32,16.5 49,45.8 15,45.8"
+            stroke="var(--prism-secondary, #818cf8)"
+            stroke-width="3.6"
+            stroke-linejoin="round"
+            opacity="0.85"
+            transform="rotate(14 32 35)"
+          />
+          <polygon
+            points="32,24.5 42,41.8 22,41.8"
+            stroke="var(--prism-primary, #38bdf8)"
+            stroke-width="4.2"
+            stroke-linejoin="round"
+            fill="var(--prism-primary, #38bdf8)"
+            fill-opacity="0.22"
+            transform="rotate(28 32 35)"
+            filter="url(#prism-core-glow)"
+          />
+          <circle cx="32" cy="35" r="3.2" fill="var(--prism-primary, #38bdf8)" />
+        </svg>
+      </div>
       <div class="title-group">
-        <h1>${escapeHtml(projectName)}</h1>
-        <span class="offline-pill">
-          <span class="pulse-dot"></span>
-          ZERO-SERVER STANDALONE
-        </span>
+        <h1 class="dashboard-title">${escapeHtml(displayTitle)}</h1>
+        ${subtitle ? `<span class="dashboard-subtitle">${escapeHtml(subtitle)}</span>` : ''}
       </div>
     </div>
     <div class="header-meta">
-      <span>100% Client-Side OLAP</span>
-      <span>•</span>
-      <span>${new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+      <span>${escapeHtml(new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }))}</span>
     </div>
   </header>
   `

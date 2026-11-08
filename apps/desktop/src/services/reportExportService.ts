@@ -10,6 +10,8 @@ import { generateStandaloneHtml } from './standaloneHtmlExportService';
 
 export interface ExportReportOptions {
   projectName?: string;
+  dashboardTitle?: string;
+  subtitle?: string;
   scope: 'current' | 'all_pages';
   format: 'pdf' | 'png' | 'xlsx' | 'html';
   resolutionScale?: 1 | 2 | 3;
@@ -81,6 +83,8 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
 }> {
   const {
     projectName = 'Parallax_Executive_Report',
+    dashboardTitle,
+    subtitle,
     scope = 'current',
     format = 'pdf',
     resolutionScale = 2,
@@ -90,7 +94,8 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
   } = options;
 
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  const cleanProj = projectName.trim().replace(/[^a-zA-Z0-9_-]/g, '_') || 'Parallax_Report';
+  const rawTitle = dashboardTitle?.trim() || projectName.replace(/_/g, ' ').trim() || 'Executive Analytics';
+  const cleanProj = (dashboardTitle || projectName).trim().replace(/[^a-zA-Z0-9_-]/g, '_') || 'Executive_Analytics';
 
   // 1. EXCEL EXPORT (.xlsx)
   if (format === 'xlsx') {
@@ -147,10 +152,12 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
         ? pages
         : [pages.find((p) => p.id === activePageId) || pages[0]];
 
-      if (onProgress) onProgress({ current: 2, total: 3, message: 'Generating zero-server interactive HTML bundle...' });
+      if (onProgress) onProgress({ current: 2, total: 3, message: 'Generating interactive standalone HTML bundle...' });
 
       const htmlContent = await generateStandaloneHtml({
         projectName: cleanProj,
+        dashboardTitle: rawTitle,
+        subtitle: subtitle?.trim(),
         pages: exportPages,
         tables,
         themeMode,

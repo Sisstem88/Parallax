@@ -29,24 +29,34 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
   onClose,
   defaultProjectName = 'Parallax_Executive_Report',
 }) => {
+  const { pages, activePageId } = useCanvasStore();
+  const { tables } = useCatalogStore();
+  const { setToast } = useThemeStore();
+
+  const activePage = pages.find((p) => p.id === activePageId) || pages[0];
+
+  // Derive initial human-readable dashboard title (clean without underscores or forced "Parallax" brand)
+  const getInitialTitle = () => {
+    if (activePage?.title && !/^Page \d+$/i.test(activePage.title.trim())) {
+      return activePage.title;
+    }
+    const clean = defaultProjectName.replace(/_/g, ' ').replace(/^Parallax\s*/i, '').trim();
+    return clean || 'Executive Analytics';
+  };
+
+  const [dashboardTitle, setDashboardTitle] = useState(getInitialTitle);
+  const [subtitle, setSubtitle] = useState('');
   const [format, setFormat] = useState<'html' | 'pdf' | 'png' | 'xlsx'>('html');
   const [scope, setScope] = useState<'current' | 'all_pages'>('current');
   const [resolutionScale, setResolutionScale] = useState<1 | 2 | 3>(2);
   const [includeHeader, setIncludeHeader] = useState(true);
   const [themeMode, setThemeMode] = useState<'dark' | 'light'>('dark');
-  const [projectName, setProjectName] = useState(defaultProjectName);
 
   const [isExporting, setIsExporting] = useState(false);
   const [progressMsg, setProgressMsg] = useState('');
   const [progressPercent, setProgressPercent] = useState(0);
 
-  const { pages, activePageId } = useCanvasStore();
-  const { tables } = useCatalogStore();
-  const { setToast } = useThemeStore();
-
   if (!isOpen) return null;
-
-  const activePage = pages.find((p) => p.id === activePageId) || pages[0];
 
   const handleExport = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,8 +65,13 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
     setProgressPercent(10);
 
     try {
+      const cleanFilename = (dashboardTitle.trim() || 'Analytics_Report')
+        .replace(/[^a-zA-Z0-9_-]/g, '_');
+
       const opts: ExportReportOptions = {
-        projectName: projectName.trim() || 'Parallax_Report',
+        projectName: cleanFilename,
+        dashboardTitle: dashboardTitle.trim() || 'Executive Analytics',
+        subtitle: subtitle.trim() || undefined,
         format,
         scope,
         resolutionScale,
@@ -177,19 +192,33 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
             </div>
           </div>
 
-          {/* Project Title Input */}
-          <div>
-            <label className="block text-xs font-mono uppercase text-[var(--plx-text-muted)] tracking-wider mb-2">
-              Report Title
-            </label>
-            <input
-              type="text"
-              value={projectName}
-              onChange={(e) => setProjectName(e.target.value)}
-              placeholder="e.g. Sales_Quarterly_Brief"
-              className="w-full px-3.5 py-2 rounded-xl bg-[var(--plx-bg)] border border-[var(--plx-border)] focus:border-[var(--prism-primary)] text-xs text-[var(--plx-text)] outline-none font-mono transition-colors shadow-inner"
-              required
-            />
+          {/* Dashboard Title & Subtitle Input */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-mono uppercase text-[var(--plx-text-muted)] tracking-wider mb-2">
+                {format === 'html' ? 'Dashboard Title' : 'Report Title'}
+              </label>
+              <input
+                type="text"
+                value={dashboardTitle}
+                onChange={(e) => setDashboardTitle(e.target.value)}
+                placeholder="e.g. Executive Sales Overview"
+                className="w-full px-3.5 py-2 rounded-xl bg-[var(--plx-bg)] border border-[var(--plx-border)] focus:border-[var(--prism-primary)] text-xs text-[var(--plx-text)] outline-none font-sans transition-colors shadow-inner"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-mono uppercase text-[var(--plx-text-muted)] tracking-wider mb-2">
+                Subtitle / Org (Optional)
+              </label>
+              <input
+                type="text"
+                value={subtitle}
+                onChange={(e) => setSubtitle(e.target.value)}
+                placeholder="e.g. Enterprise Operations or Acme Corp"
+                className="w-full px-3.5 py-2 rounded-xl bg-[var(--plx-bg)] border border-[var(--plx-border)] focus:border-[var(--prism-primary)] text-xs text-[var(--plx-text)] outline-none font-sans transition-colors shadow-inner"
+              />
+            </div>
           </div>
 
           {/* Format-Specific Configuration Panels */}
@@ -289,10 +318,10 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
               <div className="p-3.5 rounded-xl bg-[var(--prism-primary)]/5 border border-[var(--prism-primary)]/20 text-xs">
                 <div className="flex items-center gap-2 text-[var(--prism-primary)] font-semibold text-[11px] uppercase tracking-wider mb-1">
                   <Globe className="w-3.5 h-3.5" />
-                  <span>Zero-Server Standalone Web Bundle</span>
+                  <span>Interactive Standalone Web Dashboard</span>
                 </div>
                 <p className="text-[11px] text-[var(--plx-text-muted)] leading-relaxed">
-                  Generates a single self-contained <code className="text-[var(--prism-primary)]">.html</code> file with embedded datasets and live client-side query execution. Anyone can open and interact with slicers, tabs, and charts in their browser with zero server or cloud accounts.
+                  Generates a single self-contained <code className="text-[var(--prism-primary)]">.html</code> file with embedded datasets and live client-side query execution. Anyone can open and interact with slicers, tabs, and charts in their browser with zero server dependencies or cloud accounts.
                 </p>
               </div>
             </div>
@@ -472,7 +501,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isExporting || !projectName.trim()}
+              disabled={isExporting || !dashboardTitle.trim()}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--prism-primary)] text-[var(--plx-bg)] text-xs font-bold hover:opacity-95 disabled:opacity-50 transition-all cursor-pointer shadow-md"
             >
               {isExporting ? (
