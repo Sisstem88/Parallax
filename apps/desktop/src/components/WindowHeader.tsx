@@ -278,46 +278,20 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
   return (
     <header className="h-14 border-b border-[var(--plx-border)] bg-[var(--plx-surface)] px-4 flex items-center justify-between select-none relative z-30 transition-colors duration-200">
       {/* Left: Brand Identity */}
-      <div className="flex items-center gap-2.5">
+      <div
+        className="flex items-center gap-2.5 select-none cursor-default"
+        title={
+          engineStats?.is64Bit
+            ? `Parallax • Native 64-bit DuckDB Rust Engine (${engineStats.threads ?? 4} threads, RAM Limit: ${engineStats.memoryLimit ?? 'Host RAM'})`
+            : `Parallax • In-Process DuckDB-WASM OLAP Engine (100% Offline)`
+        }
+      >
         <div className="w-8 h-8 rounded-lg bg-[var(--plx-card)] border border-[var(--plx-border)] shadow-inner flex items-center justify-center shrink-0">
           <PrismLogo size={20} />
         </div>
-        <span className="font-display font-bold tracking-wider text-base text-[var(--plx-text)] leading-none select-none">
+        <span className="font-display font-bold tracking-wider text-base text-[var(--plx-text)] leading-none">
           PARALLAX
         </span>
-
-        {/* Dynamic Engine Architecture Indicator */}
-        {engineStats?.is64Bit ? (
-          <span
-            data-testid="engine-badge-native"
-            title={`Native 64-bit DuckDB Rust Engine (Multi-Threaded: ${engineStats.threads ?? 4} threads, Memory Limit: ${engineStats.memoryLimit ?? 'Host RAM'}) • Bypasses 4GB WASM Ceiling`}
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-mono bg-[var(--prism-primary)]/15 text-[var(--prism-primary)] border border-[var(--prism-primary)]/40 font-semibold tracking-wider select-none shadow-sm shadow-[var(--prism-primary)]/10"
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--prism-primary)] animate-pulse" />
-            NATIVE 64-BIT DUCKDB
-          </span>
-        ) : (
-          <span
-            data-testid="engine-badge-wasm"
-            title="In-Process DuckDB-WASM OLAP Engine • 100% Offline with Zero Network Egress"
-            className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-mono bg-[var(--prism-success)]/10 text-[var(--prism-success)] border border-[var(--prism-success)]/30 font-semibold tracking-wider select-none"
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--prism-success)] animate-pulse" />
-            OFFLINE WASM
-          </span>
-        )}
-
-        {/* Apogee Companion Live Sync Pill */}
-        <button
-          onClick={handleSyncApogee}
-          disabled={isSyncingApogee}
-          title="Direct Sync with Apogee Workspace (.apogee)"
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--prism-primary)]/10 border border-[var(--prism-primary)]/30 text-[var(--prism-primary)] hover:bg-[var(--prism-primary)]/20 text-xs font-mono transition-colors cursor-pointer"
-        >
-          <Compass className={`w-3.5 h-3.5 ${isSyncingApogee ? 'animate-spin' : ''}`} />
-          <span className="font-semibold hidden md:inline">Sync Apogee</span>
-          <span className="w-1.5 h-1.5 rounded-full bg-[var(--prism-primary)] animate-pulse" />
-        </button>
       </div>
 
       {/* Center: Segmented Tab Switcher */}
@@ -622,6 +596,22 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                 </div>
               </button>
 
+              {/* Sync Apogee Workspace */}
+              <button
+                onClick={() => {
+                  setIsProjectMenuOpen(false);
+                  handleSyncApogee();
+                }}
+                disabled={isSyncingApogee}
+                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+              >
+                <Compass className={`w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform ${isSyncingApogee ? 'animate-spin' : ''}`} />
+                <div>
+                  <div className="font-semibold text-xs text-[var(--plx-text)]">Sync Apogee Workspace...</div>
+                  <div className="text-[10px] text-[var(--plx-text-muted)]">Direct import .apogee workspace</div>
+                </div>
+              </button>
+
               {/* Export Deliverable */}
               <button
                 onClick={() => {
@@ -699,6 +689,33 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span className="text-xs">New Blank Project</span>
               </button>
+
+              <div className="my-1 border-t border-[var(--plx-border)]/50" />
+
+              {/* Engine Architecture & Offline Status Telemetry */}
+              <div
+                data-testid={engineStats?.is64Bit ? 'engine-badge-native' : 'engine-badge-wasm'}
+                className="px-2.5 py-1.5 rounded-lg bg-[var(--plx-card)]/60 flex items-center justify-between text-[10px] font-mono text-[var(--plx-text-muted)]"
+                title={
+                  engineStats?.is64Bit
+                    ? `Native 64-bit DuckDB Rust Engine (Multi-Threaded: ${engineStats.threads ?? 4} threads, Memory Limit: ${engineStats.memoryLimit ?? 'Host RAM'})`
+                    : `In-Process DuckDB-WASM OLAP Engine • 100% Offline with Zero Network Egress`
+                }
+              >
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      engineStats?.is64Bit ? 'bg-[var(--prism-primary)]' : 'bg-[var(--prism-success)]'
+                    } animate-pulse`}
+                  />
+                  <span className="font-semibold text-[var(--plx-text)]">
+                    {engineStats?.is64Bit ? 'Native 64-Bit DuckDB' : 'Offline DuckDB WASM'}
+                  </span>
+                </div>
+                <span className="opacity-70 font-mono text-[9px] uppercase tracking-wider">
+                  {engineStats?.version ? `v${engineStats.version}` : '100% Local'}
+                </span>
+              </div>
             </div>
           )}
         </div>
