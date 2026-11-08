@@ -27,7 +27,7 @@ export const App: React.FC = () => {
       <WindowHeader />
 
       {/* Main Workspace Viewport */}
-      <main className="flex-1 overflow-hidden relative">
+      <main className="flex-1 overflow-hidden relative z-0">
         <div className={`w-full h-full ${activeWorkspace === 'lens' ? 'block' : 'hidden'}`}>
           <LensWorkspace />
         </div>

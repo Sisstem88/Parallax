@@ -11,11 +11,9 @@ import {
   CheckCircle2,
   RotateCcw,
   Link2,
-  Calculator,
 } from 'lucide-react';
 import { useCatalogStore } from '../../store/catalogStore';
 import { useRelationshipStore } from '../../store/relationshipStore';
-import { useMeasureStore } from '../../store/measureStore';
 import { useThemeStore } from '../../store/themeStore';
 import { ModelTableNode } from './ModelTableNode';
 import { RelationshipEdge } from './RelationshipEdge';
@@ -46,7 +44,6 @@ export const TheConstellationView: React.FC = () => {
   } = useRelationshipStore();
 
   const { setToast } = useThemeStore();
-  const { measures, setDrawerOpen } = useMeasureStore();
 
   // Canvas pan and zoom state
   const [pan, setPan] = useState<Point>({ x: 50, y: 40 });
@@ -477,23 +474,22 @@ export const TheConstellationView: React.FC = () => {
   return (
     <div className="h-[calc(100vh-3.5rem)] w-full flex flex-col bg-[var(--plx-bg)] select-none text-[var(--plx-text)] overflow-hidden relative">
       {/* Constellation Top Toolbar */}
-      <div className="h-12 border-b border-[var(--plx-border)] px-4 flex items-center justify-between bg-[var(--plx-surface)]/70 backdrop-blur-md z-20 shrink-0">
+      <div className="h-11 border-b border-[var(--plx-border)] px-4 flex items-center justify-between bg-[var(--plx-surface)]/80 backdrop-blur-md z-20 shrink-0">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <GitFork className="w-4 h-4 text-[var(--prism-primary)]" />
-            <span className="font-display font-semibold text-xs tracking-wide">
+            <GitFork className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
+            <span className="font-display font-semibold text-xs tracking-wide text-[var(--plx-text)]">
               The Constellation
             </span>
           </div>
-          <span className="text-[var(--plx-border)]">|</span>
+          <span className="text-[var(--plx-border)] text-xs">/</span>
           <div className="font-mono text-[11px] text-[var(--plx-text-muted)] flex items-center gap-2">
             <span>
-              Tables: <strong className="text-[var(--plx-text)]">{tables.length}</strong>
+              <strong className="text-[var(--plx-text)]">{tables.length}</strong> tables
             </span>
-            <span>•</span>
+            <span>·</span>
             <span>
-              Relationships:{' '}
-              <strong className="text-[var(--prism-primary)]">{relationships.length}</strong>
+              <strong className="text-[var(--prism-primary)]">{relationships.length}</strong> relationships
             </span>
           </div>
         </div>
@@ -503,44 +499,31 @@ export const TheConstellationView: React.FC = () => {
           {/* Auto-Detect Relationships Button */}
           <button
             onClick={handleAutoDetectOnly}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--plx-border)] hover:border-[var(--prism-secondary)] font-mono text-xs text-[var(--plx-text)] transition-all shadow-sm active:scale-95"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--plx-border)] hover:border-[var(--prism-secondary)] font-mono text-[11px] text-[var(--plx-text)] transition-colors shadow-sm active:scale-95"
             title="Automatically detect FK references and match key columns"
           >
-            <Link2 className="w-3.5 h-3.5 text-[var(--prism-secondary)]" />
-            <span>Auto-Detect Joins</span>
+            <Link2 className="w-3 h-3 text-[var(--prism-secondary)]" />
+            <span>Auto-Detect</span>
           </button>
 
           {/* Auto-Layout Star Schema Button */}
           <button
             onClick={handleAutoLayoutAndWire}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--prism-primary)] text-[var(--plx-bg)] font-mono text-xs font-semibold transition-all shadow-md active:scale-95 hover:opacity-95"
+            className="flex items-center gap-1.5 px-3 py-1 rounded-md bg-[var(--prism-primary)] text-[var(--plx-bg)] font-mono text-[11px] font-semibold transition-all shadow-sm active:scale-95 hover:opacity-90"
             title="Automatically cluster Dimension tables around Fact tables and auto-wire joins"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-3 h-3" />
             <span>Auto Star-Schema</span>
-          </button>
-
-          {/* Metric Vault Button */}
-          <button
-            onClick={() => setDrawerOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--plx-border)] hover:border-[var(--prism-primary)] font-mono text-xs text-[var(--plx-text)] transition-all shadow-sm active:scale-95 group"
-            title="Open Metric Vault to author reusable measures"
-          >
-            <Calculator className="w-3.5 h-3.5 text-[var(--prism-primary)] group-hover:scale-110 transition-transform" />
-            <span>Metric Vault</span>
-            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[var(--plx-surface)] text-[var(--prism-primary)] border border-[var(--plx-border)]">
-              {Object.keys(measures).length}
-            </span>
           </button>
 
           {/* Validate Schema Button */}
           <button
             onClick={handleValidateSchema}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--plx-border)] hover:border-[var(--prism-success)] font-mono text-xs text-[var(--plx-text)] transition-all shadow-sm active:scale-95"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--plx-border)] hover:border-[var(--prism-success)] font-mono text-[11px] text-[var(--plx-text)] transition-colors shadow-sm active:scale-95"
             title="Check for circular loops, duplicate join paths, and unlinked satellites"
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-[var(--prism-success)]" />
-            <span>Validate Schema</span>
+            <ShieldCheck className="w-3 h-3 text-[var(--prism-success)]" />
+            <span>Validate</span>
           </button>
 
           {/* Reset Layout Button */}
@@ -551,29 +534,29 @@ export const TheConstellationView: React.FC = () => {
               setZoom(1.0);
               setToast('Reset to clean Star Schema layout for active data');
             }}
-            className="p-1.5 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--plx-border)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors"
+            className="p-1 rounded-md bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--plx-border)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors"
             title="Reset Model to Clean Layout"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-3 h-3" />
           </button>
 
-          <div className="h-5 w-[1px] bg-[var(--plx-border)] mx-1" />
+          <div className="h-4 w-[1px] bg-[var(--plx-border)] mx-1" />
 
           {/* Zoom Controls */}
-          <div className="flex items-center rounded-lg bg-[var(--plx-card)] border border-[var(--plx-border)] p-0.5">
+          <div className="flex items-center rounded-md bg-[var(--plx-card)] border border-[var(--plx-border)] p-0.5">
             <button
               onClick={handleZoomIn}
               className="p-1 rounded text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface)] transition-colors"
               title="Zoom In"
             >
-              <ZoomIn className="w-3.5 h-3.5" />
+              <ZoomIn className="w-3 h-3" />
             </button>
             <button
               onClick={handleZoomOut}
               className="p-1 rounded text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface)] transition-colors"
               title="Zoom Out"
             >
-              <ZoomOut className="w-3.5 h-3.5" />
+              <ZoomOut className="w-3 h-3" />
             </button>
             <button
               onClick={handleZoomFit}
@@ -587,7 +570,7 @@ export const TheConstellationView: React.FC = () => {
               className="p-1 rounded text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface)] transition-colors"
               title="Zoom to Fit"
             >
-              <Maximize2 className="w-3.5 h-3.5" />
+              <Maximize2 className="w-3 h-3" />
             </button>
           </div>
         </div>
@@ -625,7 +608,7 @@ export const TheConstellationView: React.FC = () => {
         style={{
           backgroundColor: 'var(--plx-bg)',
           backgroundImage: `radial-gradient(circle, var(--plx-grid-dot) 1px, transparent 1px)`,
-          backgroundSize: `${24 * zoom}px ${24 * zoom}px`,
+          backgroundSize: `${28 * zoom}px ${28 * zoom}px`,
           backgroundPosition: `${pan.x}px ${pan.y}px`,
         }}
       >

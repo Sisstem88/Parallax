@@ -448,7 +448,7 @@ export const MagneticCanvas: React.FC = () => {
       {/* Top-Right Quick Canvas Controls */}
       <div
         data-export-ignore="true"
-        className="canvas-quick-controls absolute top-4 right-6 z-40 flex items-center gap-2 p-1.5 rounded-xl bg-[var(--plx-card)]/85 backdrop-blur-md border border-[var(--plx-border)] shadow-xl text-xs font-mono"
+        className="canvas-quick-controls absolute top-4 right-6 z-20 flex items-center gap-2 p-1.5 rounded-xl bg-[var(--plx-card)]/85 backdrop-blur-md border border-[var(--plx-border)] shadow-xl text-xs font-mono"
       >
         <div className="flex items-center gap-1.5 px-2 py-1 text-[var(--plx-text-muted)] border-r border-[var(--plx-border)]">
           <Magnet className="w-3.5 h-3.5 text-[var(--prism-primary)]" />

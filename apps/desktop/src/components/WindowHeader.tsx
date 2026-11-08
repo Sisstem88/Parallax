@@ -41,7 +41,7 @@ interface WindowHeaderProps {
 export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => {
   const { activeWorkspace, setActiveWorkspace } = useWorkspaceStore();
   const { openThemeStudio, activeTokens, setToast } = useThemeStore();
-  const { measures, isDrawerOpen, setDrawerOpen } = useMeasureStore();
+  const { measures, setDrawerOpen } = useMeasureStore();
   const { registerUploadedFile, tables } = useCatalogStore();
   const {
     applyPresetTemplate,
@@ -52,7 +52,6 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
   } = useCanvasStore();
 
   const [isSyncingApogee, setIsSyncingApogee] = useState(false);
-  const [isTemplateMenuOpen, setIsTemplateMenuOpen] = useState(false);
   const [isAddWidgetMenuOpen, setIsAddWidgetMenuOpen] = useState(false);
   const [isProjectMenuOpen, setIsProjectMenuOpen] = useState(false);
   const [isSaveProjectModalOpen, setIsSaveProjectModalOpen] = useState(false);
@@ -70,15 +69,11 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
     ParallaxEngine.getInstance().getEngineStats().then(setEngineStats).catch(() => {});
   }, []);
 
-  const templateMenuRef = useRef<HTMLDivElement>(null);
   const addWidgetMenuRef = useRef<HTMLDivElement>(null);
   const projectMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (templateMenuRef.current && !templateMenuRef.current.contains(e.target as Node)) {
-        setIsTemplateMenuOpen(false);
-      }
       if (addWidgetMenuRef.current && !addWidgetMenuRef.current.contains(e.target as Node)) {
         setIsAddWidgetMenuOpen(false);
       }
@@ -360,36 +355,100 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
 
       {/* Right: Utility Cluster */}
       <div className="flex items-center gap-2">
-        {/* Visual Dashboard Authoring Controls (Always Visible & Stationary) */}
-        <div className="flex items-center gap-2 pr-2 border-r border-[var(--plx-border)]">
-          {/* Dashboard Starter Templates Dropdown */}
-          <div ref={templateMenuRef} className="relative">
+        {/* Workspace-Specific Authoring Controls: The Lens Only */}
+        {activeWorkspace === 'lens' && (
+          <div ref={addWidgetMenuRef} className="relative animate-in fade-in duration-150">
             <button
-              onClick={() => setIsTemplateMenuOpen((prev) => !prev)}
-              title="Load Pre-Built Small Business Dashboard Templates"
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
-                isTemplateMenuOpen
-                  ? 'bg-[var(--prism-primary)]/15 border-[var(--prism-primary)] text-[var(--prism-primary)]'
-                  : 'bg-[var(--plx-card)] border-[var(--plx-border)] text-[var(--plx-text)] hover:border-[var(--prism-primary)]/60'
+              onClick={() => setIsAddWidgetMenuOpen((prev) => !prev)}
+              title="Add Visuals or Load Dashboard Starter Templates"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer shadow-sm ${
+                isAddWidgetMenuOpen
+                  ? 'bg-[var(--prism-primary)] text-[var(--plx-bg)] shadow-[0_0_12px_rgba(56,189,248,0.35)]'
+                  : 'bg-[var(--prism-primary)] text-[var(--plx-bg)] hover:opacity-90'
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
-              <span className="hidden sm:inline font-display">Templates</span>
-              <ChevronDown className="w-3 h-3 text-[var(--plx-text-muted)]" />
+              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span className="font-display">Add Widget</span>
+              <ChevronDown className={`w-3.5 h-3.5 opacity-80 transition-transform duration-150 ${isAddWidgetMenuOpen ? 'rotate-180' : ''}`} />
             </button>
 
-            {isTemplateMenuOpen && (
-              <div className="absolute right-0 top-full mt-2 w-72 p-2 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl z-50 flex flex-col gap-1 animate-in fade-in zoom-in-95 duration-100 font-mono text-xs">
-                <div className="px-2 py-1 text-[10px] font-mono uppercase text-[var(--plx-text-muted)] tracking-wider">
-                  1-Click Executive Templates
+            {isAddWidgetMenuOpen && (
+              <div className="absolute right-0 top-full mt-2 w-72 p-2 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl z-50 flex flex-col gap-1 font-mono text-xs animate-in fade-in zoom-in-95 duration-100">
+                {/* Section: Visual Widgets */}
+                <div className="px-2 py-1 text-[10px] uppercase font-bold text-[var(--plx-text-muted)] tracking-wider flex items-center justify-between">
+                  <span>Visual Widgets</span>
+                  <span className="text-[9px] font-normal text-[var(--prism-primary)]">Interactive</span>
+                </div>
+
+                <button
+                  onClick={() => {
+                    handleAddWidget();
+                    setIsAddWidgetMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+                >
+                  <BarChart2 className="w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
+                  <div>
+                    <div className="font-semibold text-xs text-[var(--plx-text)]">Visual Chart</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">Bar, Line, Donut, KPI, Table</div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    handleAddPivotMatrix();
+                    setIsAddWidgetMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+                >
+                  <Layers className="w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
+                  <div>
+                    <div className="font-semibold text-xs text-[var(--plx-text)]">Pivot Matrix</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">Row groups, column pivot & subtotals</div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    handleAddDateSlicer();
+                    setIsAddWidgetMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+                >
+                  <Calendar className="w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
+                  <div>
+                    <div className="font-semibold text-xs text-[var(--plx-text)]">Date Range Slicer</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">Timeline range slider filter</div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    handleAddCategorySlicer();
+                    setIsAddWidgetMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+                >
+                  <Filter className="w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
+                  <div>
+                    <div className="font-semibold text-xs text-[var(--plx-text)]">Category Slicer</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">Multi-select checkbox filter</div>
+                  </div>
+                </button>
+
+                <div className="my-1 border-t border-[var(--plx-border)]/50" />
+
+                {/* Section: Dashboard Templates */}
+                <div className="px-2 py-1 text-[10px] uppercase font-bold text-[var(--plx-text-muted)] tracking-wider flex items-center justify-between">
+                  <span>Starter Templates</span>
+                  <Sparkles className="w-3 h-3 text-[var(--prism-secondary)]" />
                 </div>
 
                 {tables.length > 0 && (
                   <button
                     onClick={() => {
-                      setActiveWorkspace('lens');
                       generateDashboardForTable(tables[0]);
-                      setIsTemplateMenuOpen(false);
+                      setIsAddWidgetMenuOpen(false);
                       setToast(`Auto-generated dashboard for '${tables[0].name}'`);
                     }}
                     className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--prism-primary)]/30 transition-colors cursor-pointer group"
@@ -400,7 +459,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                         Auto-Generate for {tables[0].name}
                       </div>
                       <div className="text-[10px] text-[var(--plx-text-muted)]">
-                        Detects metrics, dates, and dimensions automatically.
+                        Detects metrics, dates & dims
                       </div>
                     </div>
                   </button>
@@ -408,195 +467,92 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
 
                 <button
                   onClick={() => {
-                    setActiveWorkspace('lens');
                     applyPresetTemplate('sales', tables[0]?.name);
-                    setIsTemplateMenuOpen(false);
-                    setToast('Applied Sales & Invoicing Dashboard Template');
+                    setIsAddWidgetMenuOpen(false);
+                    setToast('Applied Sales & Revenue Overview Template');
                   }}
-                  className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--prism-secondary)]/30 transition-colors cursor-pointer group"
+                  className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] transition-colors cursor-pointer group"
                 >
                   <TrendingUp className="w-4 h-4 text-[var(--prism-secondary)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
                   <div>
-                    <div className="text-xs font-semibold text-[var(--plx-text)]">
-                      Sales & Revenue Overview
-                    </div>
-                    <div className="text-[10px] text-[var(--plx-text-muted)]">
-                      Revenue KPI, monthly timeline trend, and categorical bar chart.
-                    </div>
+                    <div className="text-xs font-semibold text-[var(--plx-text)]">Sales & Revenue Overview</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">Revenue KPI, timeline & bar chart</div>
                   </div>
                 </button>
 
                 <button
                   onClick={() => {
-                    setActiveWorkspace('lens');
                     applyPresetTemplate('apogee', tables[0]?.name);
-                    setIsTemplateMenuOpen(false);
-                    setToast('Applied Apogee Sprint & Task Health Template');
+                    setIsAddWidgetMenuOpen(false);
+                    setToast('Applied Apogee Sprint & Project Health Template');
                   }}
-                  className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--prism-primary)]/30 transition-colors cursor-pointer group"
+                  className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] transition-colors cursor-pointer group"
                 >
                   <Compass className="w-4 h-4 text-[var(--prism-primary)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
                   <div>
-                    <div className="text-xs font-semibold text-[var(--plx-text)]">
-                      Apogee Project & Sprint Health
-                    </div>
-                    <div className="text-[10px] text-[var(--plx-text-muted)]">
-                      Task velocity, status distribution donut, and core backlog.
-                    </div>
+                    <div className="text-xs font-semibold text-[var(--plx-text)]">Sprint & Task Health</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">Velocity, status donut & backlog</div>
                   </div>
                 </button>
 
                 <button
                   onClick={() => {
-                    setActiveWorkspace('lens');
                     applyPresetTemplate('expenses', tables[0]?.name);
-                    setIsTemplateMenuOpen(false);
-                    setToast('Applied Expense & Operations Template');
+                    setIsAddWidgetMenuOpen(false);
+                    setToast('Applied Expense & Operations Breakdown Template');
                   }}
-                  className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--prism-warning)]/30 transition-colors cursor-pointer group"
+                  className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] transition-colors cursor-pointer group"
                 >
                   <PieChart className="w-4 h-4 text-[var(--prism-warning)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
                   <div>
-                    <div className="text-xs font-semibold text-[var(--plx-text)]">
-                      Expense & Operations Breakdown
-                    </div>
-                    <div className="text-[10px] text-[var(--plx-text-muted)]">
-                      Department spend donut, monthly burn rate, and ledger grid.
-                    </div>
+                    <div className="text-xs font-semibold text-[var(--plx-text)]">Expense & Operations</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">Department spend donut & ledger</div>
                   </div>
                 </button>
 
-                <div className="my-1 border-t border-[var(--plx-border)]" />
+                <div className="my-1 border-t border-[var(--plx-border)]/50" />
 
                 <button
                   onClick={() => {
-                    setActiveWorkspace('lens');
                     clearWidgets();
-                    setIsTemplateMenuOpen(false);
+                    setIsAddWidgetMenuOpen(false);
                     setToast('Cleared all widgets for blank canvas');
                   }}
-                  className="flex items-center gap-2 px-2 py-1.5 rounded-lg text-left hover:bg-[var(--plx-card)] text-[11px] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors cursor-pointer"
+                  className="flex items-center gap-2 px-2 py-1.5 rounded-lg text-left hover:bg-[var(--plx-card)] text-[11px] text-[var(--prism-warning)] transition-colors cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5 text-[var(--prism-warning)]" />
-                  <span>Clear All (Blank Canvas)</span>
+                  <X className="w-3.5 h-3.5" />
+                  <span>Clear Canvas (Blank)</span>
                 </button>
               </div>
             )}
           </div>
+        )}
 
-          {/* Add Widget Split Button */}
-          <div className="relative flex items-center">
-            <button
-              onClick={handleAddWidget}
-              title="Add custom visual chart widget"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-l-lg bg-[var(--prism-primary)] text-[var(--plx-bg)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer shadow-sm"
-            >
-              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span className="font-display">Add Widget</span>
-            </button>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsAddWidgetMenuOpen((prev) => !prev);
-              }}
-              title="Choose Widget Type to Add"
-              className="px-1.5 py-1.5 rounded-r-lg bg-[var(--prism-primary)]/90 hover:bg-[var(--prism-primary)] text-[var(--plx-bg)] text-xs font-semibold border-l border-black/20 transition-colors cursor-pointer"
-            >
-              <ChevronDown className="w-3.5 h-3.5" />
-            </button>
-
-            {isAddWidgetMenuOpen && (
-              <div
-                ref={addWidgetMenuRef}
-                className="absolute right-0 top-full mt-2 w-56 p-1.5 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl z-50 flex flex-col gap-1 font-mono text-xs"
-              >
-                <button
-                  onClick={() => {
-                    handleAddWidget();
-                    setIsAddWidgetMenuOpen(false);
-                  }}
-                  className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
-                >
-                  <BarChart2 className="w-4 h-4 text-[var(--prism-primary)] shrink-0" />
-                  <div>
-                    <div className="font-semibold text-xs">Visual Chart</div>
-                    <div className="text-[10px] text-[var(--plx-text-muted)]">Bar, Line, Donut, KPI, Table</div>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => {
-                    handleAddPivotMatrix();
-                    setIsAddWidgetMenuOpen(false);
-                  }}
-                  className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
-                >
-                  <Layers className="w-4 h-4 text-[var(--prism-primary)] shrink-0" />
-                  <div>
-                    <div className="font-semibold text-xs text-[var(--prism-primary)]">Pivot Matrix</div>
-                    <div className="text-[10px] text-[var(--plx-text-muted)]">Row groups, column pivot & subtotals</div>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => {
-                    handleAddDateSlicer();
-                    setIsAddWidgetMenuOpen(false);
-                  }}
-                  className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
-                >
-                  <Calendar className="w-4 h-4 text-[var(--prism-primary)] shrink-0" />
-                  <div>
-                    <div className="font-semibold text-xs text-[var(--prism-primary)]">Date Range Slicer</div>
-                    <div className="text-[10px] text-[var(--plx-text-muted)]">Timeline range slider filter</div>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => {
-                    handleAddCategorySlicer();
-                    setIsAddWidgetMenuOpen(false);
-                  }}
-                  className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
-                >
-                  <Filter className="w-4 h-4 text-[var(--prism-primary)] shrink-0" />
-                  <div>
-                    <div className="font-semibold text-xs text-[var(--prism-primary)]">Category Slicer</div>
-                    <div className="text-[10px] text-[var(--plx-text-muted)]">Multi-select checkbox filter</div>
-                  </div>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* .plx Project Management Menu */}
-        <div ref={projectMenuRef} className="relative flex items-center">
+        {/* Unified Project & Workspace Menu (Consolidates Project, Open Data, Vault, Export, Theme) */}
+        <div ref={projectMenuRef} className="relative">
           <button
-            onClick={handleQuickSave}
-            title={`Quick-Save Project as ${projectName}.plx (Ctrl+S / Cmd+S)`}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-l-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] text-[var(--plx-text)] border border-[var(--plx-border)] hover:border-[var(--prism-primary)]/60 text-xs font-medium transition-all group cursor-pointer"
+            onClick={() => setIsProjectMenuOpen((prev) => !prev)}
+            title="Project & Workspace Menu (.plx, Data, Export, Vault, Theme)"
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
+              isProjectMenuOpen
+                ? 'bg-[var(--prism-primary)]/15 border-[var(--prism-primary)] text-[var(--prism-primary)] shadow-[0_0_12px_rgba(56,189,248,0.2)]'
+                : 'bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] text-[var(--plx-text)] border-[var(--plx-border)] hover:border-[var(--prism-primary)]/60'
+            }`}
           >
-            <Save className="w-3.5 h-3.5 text-[var(--prism-primary)] transition-transform group-hover:scale-110" />
-            <span className="hidden sm:inline font-display">Project</span>
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsProjectMenuOpen((prev) => !prev);
-            }}
-            title="Project Options (.plx Save / Open / Reset)"
-            className="px-1.5 py-1.5 rounded-r-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] text-[var(--plx-text)] border-y border-r border-[var(--plx-border)] hover:border-[var(--prism-primary)]/60 text-xs transition-colors cursor-pointer"
-          >
-            <ChevronDown className="w-3.5 h-3.5 text-[var(--plx-text-muted)]" />
+            <Save className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
+            <span className="font-display">Project</span>
+            <ChevronDown className={`w-3.5 h-3.5 text-[var(--plx-text-muted)] transition-transform duration-150 ${isProjectMenuOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {isProjectMenuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-64 p-2 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl z-50 flex flex-col gap-1 font-mono text-xs animate-in fade-in zoom-in-95 duration-100">
-              <div className="px-2 py-1 text-[10px] uppercase text-[var(--plx-text-muted)] tracking-wider">
-                Parallax Project (.plx)
+            <div className="absolute right-0 top-full mt-2 w-72 p-2 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl z-50 flex flex-col gap-1 font-mono text-xs animate-in fade-in zoom-in-95 duration-100">
+              {/* Header: Project Name */}
+              <div className="px-2 py-1 text-[10px] uppercase font-bold text-[var(--plx-text-muted)] tracking-wider flex items-center justify-between">
+                <span>Parallax Project</span>
+                <span className="text-[9px] font-normal text-[var(--prism-primary)]">{projectName}.plx</span>
               </div>
 
+              {/* Quick Save */}
               <button
                 onClick={() => {
                   handleQuickSave();
@@ -605,45 +561,133 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                 className="flex items-center justify-between p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
               >
                 <div className="flex items-center gap-2">
-                  <Save className="w-4 h-4 text-[var(--prism-primary)]" />
+                  <Save className="w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
                   <div>
                     <div className="font-semibold text-xs text-[var(--plx-text)]">Save Project</div>
-                    <div className="text-[10px] text-[var(--plx-text-muted)]">{projectName}.plx</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">Save {projectName}.plx</div>
                   </div>
                 </div>
                 <span className="text-[10px] text-[var(--plx-text-muted)] opacity-60">Ctrl+S</span>
               </button>
 
+              {/* Save Project As */}
               <button
                 onClick={() => {
                   setIsProjectMenuOpen(false);
                   setIsSaveProjectModalOpen(true);
                 }}
-                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
+                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
               >
-                <FileCode className="w-4 h-4 text-[var(--prism-secondary)]" />
+                <FileCode className="w-4 h-4 text-[var(--prism-secondary)] shrink-0 group-hover:scale-110 transition-transform" />
                 <div>
                   <div className="font-semibold text-xs text-[var(--plx-text)]">Save Project As...</div>
                   <div className="text-[10px] text-[var(--plx-text-muted)]">Custom name & package preview</div>
                 </div>
               </button>
 
+              {/* Open Project */}
               <button
                 onClick={() => {
                   setIsProjectMenuOpen(false);
                   handleOpenProject();
                 }}
-                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
+                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
               >
-                <FolderOpen className="w-4 h-4 text-[var(--prism-primary)]" />
+                <FolderOpen className="w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
                 <div>
                   <div className="font-semibold text-xs text-[var(--plx-text)]">Open Project (.plx)</div>
                   <div className="text-[10px] text-[var(--plx-text-muted)]">Load dashboard, models & data</div>
                 </div>
               </button>
 
-              <div className="my-1 border-t border-[var(--plx-border)]" />
+              <div className="my-1 border-t border-[var(--plx-border)]/50" />
 
+              {/* Section: Data & Deliverables */}
+              <div className="px-2 py-1 text-[10px] uppercase font-bold text-[var(--plx-text-muted)] tracking-wider">
+                Data & Deliverables
+              </div>
+
+              {/* Open Data File */}
+              <button
+                onClick={() => {
+                  setIsProjectMenuOpen(false);
+                  handleOpenFile();
+                }}
+                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+              >
+                <FolderOpen className="w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
+                <div>
+                  <div className="font-semibold text-xs text-[var(--plx-text)]">Open Data File...</div>
+                  <div className="text-[10px] text-[var(--plx-text-muted)]">.csv, .parquet, .xlsx, .sqlite</div>
+                </div>
+              </button>
+
+              {/* Export Deliverable */}
+              <button
+                onClick={() => {
+                  setIsProjectMenuOpen(false);
+                  handleExport();
+                }}
+                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+              >
+                <Download className="w-4 h-4 text-[var(--prism-secondary)] shrink-0 group-hover:scale-110 transition-transform" />
+                <div>
+                  <div className="font-semibold text-xs text-[var(--plx-text)]">Export Deliverable...</div>
+                  <div className="text-[10px] text-[var(--plx-text-muted)]">PDF, Excel, Standalone HTML, PNG</div>
+                </div>
+              </button>
+
+              <div className="my-1 border-t border-[var(--plx-border)]/50" />
+
+              {/* Section: Workspace Tools */}
+              <div className="px-2 py-1 text-[10px] uppercase font-bold text-[var(--plx-text-muted)] tracking-wider">
+                Workspace Tools
+              </div>
+
+              {/* The Vault */}
+              <button
+                onClick={() => {
+                  setIsProjectMenuOpen(false);
+                  setDrawerOpen(true);
+                }}
+                className="flex items-center justify-between p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+              >
+                <div className="flex items-center gap-2">
+                  <Calculator className="w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
+                  <div>
+                    <div className="font-semibold text-xs text-[var(--plx-text)]">The Vault</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">Metric & measure catalog</div>
+                  </div>
+                </div>
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--plx-surface)] border border-[var(--plx-border)] text-[var(--prism-primary)] font-bold">
+                  {Object.keys(measures).length}
+                </span>
+              </button>
+
+              {/* Theme Studio */}
+              <button
+                onClick={() => {
+                  setIsProjectMenuOpen(false);
+                  openThemeStudio();
+                }}
+                className="flex items-center justify-between p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+              >
+                <div className="flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-[var(--prism-secondary)] shrink-0 group-hover:scale-110 transition-transform" />
+                  <div>
+                    <div className="font-semibold text-xs text-[var(--plx-text)]">Theme Studio</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">Color palettes & styling</div>
+                  </div>
+                </div>
+                <span
+                  className="w-3 h-3 rounded-full border border-white/20 shadow-sm"
+                  style={{ backgroundColor: activeTokens['--prism-primary'] || activeTokens['--plx-accent'] }}
+                />
+              </button>
+
+              <div className="my-1 border-t border-[var(--plx-border)]/50" />
+
+              {/* New Blank Project */}
               <button
                 onClick={() => {
                   setIsProjectMenuOpen(false);
@@ -658,58 +702,6 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
             </div>
           )}
         </div>
-
-        {/* Native File Open Button */}
-        <button
-          onClick={handleOpenFile}
-          title="Open Data File (.xlsx, .csv, .apogee, .parquet, .json)"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] text-[var(--plx-text)] border border-[var(--plx-border)] hover:border-[var(--prism-primary)]/60 text-xs font-medium transition-all duration-150 group cursor-pointer"
-        >
-          <FolderOpen className="w-3.5 h-3.5 text-[var(--prism-primary)] transition-transform group-hover:scale-110" />
-          <span className="hidden sm:inline font-display">Open Data</span>
-        </button>
-
-        {/* Metric Vault Button */}
-        <button
-          onClick={() => setDrawerOpen(!isDrawerOpen)}
-          title="Toggle The Vault (Metric & Measure Catalog)"
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all duration-150 group cursor-pointer ${
-            isDrawerOpen
-              ? 'bg-[var(--prism-primary)]/20 border-[var(--prism-primary)] text-[var(--prism-primary)] shadow-[0_0_12px_rgba(56,189,248,0.25)]'
-              : 'bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] text-[var(--plx-text)] border-[var(--plx-border)] hover:border-[var(--prism-primary)]/60'
-          }`}
-        >
-          <Calculator className={`w-3.5 h-3.5 transition-transform group-hover:scale-110 ${isDrawerOpen ? 'text-[var(--prism-primary)]' : 'text-[var(--prism-primary)]'}`} />
-          <span className="hidden sm:inline font-display">The Vault</span>
-          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[var(--plx-surface)] border border-[var(--plx-border)] text-[var(--prism-primary)] font-bold">
-            {Object.keys(measures).length}
-          </span>
-        </button>
-
-        {/* Executive Deliverable Export Button */}
-        <button
-          onClick={handleExport}
-          title="Export Executive Deliverable (PDF, High-Res PNG, Excel)"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] text-[var(--plx-text)] border border-[var(--plx-border)] hover:border-[var(--prism-primary)]/60 text-xs font-medium transition-all duration-150 group cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5 text-[var(--plx-text-muted)] group-hover:text-[var(--prism-primary)] transition-colors" />
-          <span className="hidden sm:inline font-display">Export</span>
-        </button>
-
-        {/* Quick-Access Theme Studio Button */}
-        <button
-          onClick={openThemeStudio}
-          title="Open Theme Studio & Palette Inspector"
-          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] text-[var(--plx-text)] border border-[var(--plx-border)] hover:border-[var(--prism-primary)]/60 text-xs font-medium transition-all duration-150 group relative overflow-hidden cursor-pointer"
-        >
-          <Palette className="w-3.5 h-3.5 text-[var(--prism-primary)] transition-transform group-hover:rotate-12" />
-          <span className="font-display">Theme Studio</span>
-          {/* Live Swatch Dot showing current accent */}
-          <span
-            className="w-2.5 h-2.5 rounded-full border border-white/20 shadow-sm transition-transform group-hover:scale-110"
-            style={{ backgroundColor: activeTokens['--prism-primary'] || activeTokens['--plx-accent'] }}
-          />
-        </button>
       </div>
 
       {/* Save Project Modal */}
