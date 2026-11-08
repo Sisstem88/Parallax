@@ -8,13 +8,15 @@ export interface StandaloneExportOptions {
   subtitle?: string;
   pages: CanvasPage[];
   tables: TableSummary[];
+  preloadedData?: Record<string, any[]>;
   themeMode?: 'dark' | 'light';
   includeHeader?: boolean;
 }
 
 /**
  * Generates a self-contained, 100% offline interactive HTML dashboard.
- * Contains embedded dataset, query evaluator, multi-page canvas, and interactive slicers.
+ * Contains embedded dataset, query evaluator, star-schema relational join resolver,
+ * multi-page canvas, orbital radar, sparkline KPIs, and bi-directional cross-filtering.
  * Opens in any browser with zero servers and zero external network requests.
  */
 export async function generateStandaloneHtml(options: StandaloneExportOptions): Promise<string> {
@@ -24,22 +26,25 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     subtitle,
     pages,
     tables,
+    preloadedData,
     themeMode = 'dark',
     includeHeader = true,
   } = options;
 
   const displayTitle = (dashboardTitle || projectName).replace(/_/g, ' ').trim() || 'Executive Analytics';
 
-  // Extract all table rows from DuckDB engine
+  // Extract all table rows from DuckDB engine (or use preloaded data)
   const engine = ParallaxEngine.getInstance();
-  const tablesData: Record<string, any[]> = {};
+  const tablesData: Record<string, any[]> = preloadedData || {};
 
-  for (const t of tables) {
-    try {
-      const res = await engine.rawQuery(`SELECT * FROM "${t.name.replace(/"/g, '""')}";`);
-      tablesData[t.name] = res.rows;
-    } catch {
-      tablesData[t.name] = t.previewRows || [];
+  if (!preloadedData) {
+    for (const t of tables) {
+      try {
+        const res = await engine.rawQuery(`SELECT * FROM "${t.name.replace(/"/g, '""')}";`);
+        tablesData[t.name] = res.rows;
+      } catch {
+        tablesData[t.name] = t.previewRows || [];
+      }
     }
   }
 
@@ -79,10 +84,11 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       --secondary: #818cf8;
       --prism-primary: #38bdf8;
       --prism-secondary: #818cf8;
+      --prism-tertiary: #c084fc;
+      --prism-warning: #fbbf24;
+      --prism-success: #34d399;
+      --prism-danger: #f87171;
       --primary-glow: rgba(56, 189, 248, 0.15);
-      --success: #34d399;
-      --accent: #a78bfa;
-      --danger: #f87171;
       --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
@@ -99,10 +105,11 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       --secondary: #6366f1;
       --prism-primary: #0284c7;
       --prism-secondary: #6366f1;
+      --prism-tertiary: #9333ea;
+      --prism-warning: #d97706;
+      --prism-success: #16a34a;
+      --prism-danger: #dc2626;
       --primary-glow: rgba(2, 132, 199, 0.15);
-      --success: #16a34a;
-      --accent: #7c3aed;
-      --danger: #dc2626;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -121,7 +128,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     header {
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      padding: 0 20px;
+      padding: 0 24px;
       height: 56px;
       display: flex;
       align-items: center;
@@ -173,55 +180,118 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       letter-spacing: 0.5px;
       padding-left: 10px;
       border-left: 1px solid var(--border);
-      line-height: 1.2;
+      line-height: 1;
     }
 
     .header-meta {
       font-size: 11px;
-      color: var(--text-muted);
       font-family: var(--font-mono);
+      color: var(--text-muted);
       display: flex;
       align-items: center;
       gap: 12px;
     }
 
-    /* Multi-Page Navigation Bar */
-    .tab-bar {
+    /* Active Filters Bar */
+    .active-filters-bar {
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      padding: 6px 20px;
-      display: flex;
-      gap: 8px;
+      padding: 8px 32px;
+      display: none;
       align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .active-filters-bar.visible {
+      display: flex;
+    }
+
+    .filter-label {
+      color: var(--text-muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      font-weight: 600;
+    }
+
+    .filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--primary);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-pill:hover {
+      background: rgba(248, 113, 113, 0.15);
+      border-color: rgba(248, 113, 113, 0.4);
+      color: var(--prism-danger);
+    }
+
+    .clear-all-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 6px;
+      padding: 3px 10px;
+      cursor: pointer;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      transition: all 0.15s ease;
+      margin-left: auto;
+    }
+
+    .clear-all-btn:hover {
+      color: var(--text);
+      border-color: var(--text-muted);
+      background: var(--card);
+    }
+
+    /* Page Navigation Tabs */
+    nav.tab-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px;
+      display: flex;
+      gap: 4px;
       overflow-x: auto;
     }
 
+    nav.tab-bar:empty {
+      display: none;
+    }
+
     .tab-btn {
-      padding: 6px 14px;
-      border-radius: 8px;
+      padding: 8px 16px;
       font-size: 12px;
       font-weight: 500;
       color: var(--text-muted);
       background: transparent;
-      border: 1px solid transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       transition: all 0.15s ease;
       white-space: nowrap;
     }
 
     .tab-btn:hover {
       color: var(--text);
-      background: var(--card);
     }
 
     .tab-btn.active {
-      color: var(--text);
-      background: var(--card);
-      border-color: rgba(56, 189, 248, 0.4);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+      color: var(--primary);
+      border-bottom-color: var(--primary);
       font-weight: 600;
     }
 
@@ -236,7 +306,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     /* Canvas Grid Workspace */
     main.canvas {
       padding: 24px 32px 48px;
-      max-width: 1520px;
+      max-width: 1560px;
       margin: 0 auto;
       width: 100%;
       display: grid;
@@ -252,7 +322,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 18px;
+      padding: 18px 20px;
       display: flex;
       flex-direction: column;
       position: relative;
@@ -275,18 +345,49 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       flex-shrink: 0;
     }
 
+    .widget-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .widget-drag-dots {
+      color: var(--border);
+      font-size: 14px;
+      line-height: 1;
+      letter-spacing: -2px;
+      opacity: 0.6;
+      user-select: none;
+    }
+
     .widget-title {
       font-size: 13px;
       font-weight: 600;
       color: var(--text);
       letter-spacing: 0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .widget-badge {
+      font-size: 9px;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      border: 1px solid currentColor;
+      flex-shrink: 0;
     }
 
     .widget-sub {
       font-size: 11px;
       color: var(--text-muted);
       font-family: var(--font-mono);
-      margin-top: 2px;
+      margin-top: 3px;
     }
 
     .widget-body {
@@ -299,19 +400,16 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     }
 
     /* KPI Card */
-    .widget-card.type-kpi {
-      padding: 18px 20px;
-    }
-
-    .widget-card.type-kpi .widget-body {
-      justify-content: center;
-    }
-
     .kpi-container {
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      align-items: flex-start;
+      justify-content: space-between;
+      height: 100%;
+      position: relative;
+    }
+
+    .kpi-meta {
+      z-index: 2;
     }
 
     .kpi-value {
@@ -328,73 +426,22 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       color: var(--text-muted);
       text-transform: uppercase;
       letter-spacing: 0.8px;
-      margin-top: 6px;
+      margin-top: 4px;
       font-family: var(--font-mono);
       font-weight: 600;
     }
 
-    /* Slicer Controls */
-    .slicer-card {
-      background: linear-gradient(180deg, var(--card) 0%, rgba(24, 27, 34, 0.7) 100%);
-      border-color: rgba(56, 189, 248, 0.25);
+    .kpi-sparkline {
+      position: absolute;
+      bottom: -6px;
+      left: -20px;
+      right: -20px;
+      height: 60px;
+      pointer-events: none;
+      z-index: 1;
     }
 
-    .slicer-label {
-      font-size: 11px;
-      font-family: var(--font-mono);
-      color: var(--primary);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      margin-bottom: 8px;
-      display: flex;
-      justify-content: space-between;
-    }
-
-    .slider-track-wrap {
-      margin: 12px 0 8px;
-      padding: 0 4px;
-    }
-
-    input[type=range] {
-      width: 100%;
-      accent-color: var(--primary);
-      cursor: pointer;
-    }
-
-    .category-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
-      max-height: 140px;
-      overflow-y: auto;
-    }
-
-    .category-pill {
-      font-size: 11px;
-      padding: 4px 10px;
-      border-radius: 6px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-      cursor: pointer;
-      user-select: none;
-      transition: all 0.15s ease;
-    }
-
-    .category-pill:hover {
-      border-color: var(--primary);
-      color: var(--text);
-    }
-
-    .category-pill.selected {
-      background: rgba(56, 189, 248, 0.15);
-      border-color: var(--primary);
-      color: var(--primary);
-      font-weight: 600;
-    }
-
-    /* SVG Chart Elements */
+    /* Charts */
     svg.chart {
       width: 100%;
       height: 100%;
@@ -417,12 +464,22 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       opacity: 0.85;
       rx: 4px;
       cursor: pointer;
-      transition: opacity 0.15s ease, fill 0.15s ease;
+      transition: opacity 0.15s ease, fill 0.15s ease, filter 0.15s ease;
     }
 
     .chart-bar:hover {
       opacity: 1;
       fill: #7dd3fc;
+    }
+
+    .chart-bar.selected {
+      opacity: 1;
+      fill: #38bdf8;
+      filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.7));
+    }
+
+    .chart-bar.dimmed {
+      opacity: 0.3;
     }
 
     .chart-line {
@@ -438,58 +495,280 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       opacity: 0.25;
     }
 
-    /* Table & Matrix */
-    .data-table-wrap {
-      overflow: auto;
-      max-height: 280px;
-      border-radius: 8px;
+    /* Orbital Radar Widget Styles */
+    .radar-wrapper {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .radar-top-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+    }
+
+    .radar-sweep-toggle {
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      cursor: pointer;
       border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      transition: all 0.15s ease;
+    }
+
+    .radar-sweep-toggle.active {
+      border-color: rgba(129, 140, 248, 0.5);
+      color: var(--secondary);
+      background: rgba(129, 140, 248, 0.12);
+    }
+
+    .radar-pills {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .radar-pill {
+      padding: 3px 9px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+
+    .radar-pill:hover {
+      border-color: var(--primary);
+      color: var(--text);
+    }
+
+    .radar-pill.selected {
+      background: rgba(251, 191, 36, 0.2);
+      color: var(--prism-warning);
+      border-color: var(--prism-warning);
+      box-shadow: 0 0 8px rgba(251, 191, 36, 0.35);
+      font-weight: 700;
+    }
+
+    .radar-canvas-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 180px;
+      position: relative;
+    }
+
+    .radar-svg {
+      width: 100%;
+      height: 100%;
+      max-height: 240px;
+    }
+
+    .radar-ring {
+      fill: none;
+      transition: stroke 0.2s ease, stroke-width 0.2s ease;
+      cursor: pointer;
+    }
+
+    .radar-ring:hover {
+      stroke: var(--prism-warning) !important;
+    }
+
+    .radar-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      padding-top: 6px;
+      margin-top: 4px;
+    }
+
+    /* Data Table Widget Styles */
+    .table-wrapper {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .table-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .table-search-input {
+      padding: 4px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 11px;
+      color: var(--text);
+      font-family: var(--font-mono);
+      outline: none;
+      width: 200px;
+      transition: border-color 0.15s ease;
+    }
+
+    .table-search-input:focus {
+      border-color: var(--primary);
+    }
+
+    .table-meta-tag {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+
+    .table-scroll-container {
+      flex: 1;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: rgba(18, 20, 26, 0.4);
     }
 
     table.data-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 12px;
+      font-size: 11px;
+      font-family: var(--font-mono);
       text-align: left;
     }
 
     table.data-table th {
-      position: sticky;
-      top: 0;
       background: var(--surface);
-      padding: 8px 12px;
       color: var(--text-muted);
       font-weight: 600;
+      padding: 8px 12px;
       border-bottom: 1px solid var(--border);
-      font-family: var(--font-mono);
-      font-size: 11px;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    table.data-table th:hover {
+      color: var(--text);
     }
 
     table.data-table td {
-      padding: 8px 12px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      padding: 7px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
       color: var(--text);
-      font-feature-settings: "tnum";
+      white-space: nowrap;
     }
 
     table.data-table tr:hover td {
-      background: var(--card-hover);
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    table.data-table tr.selected td {
+      background: rgba(56, 189, 248, 0.15);
+    }
+
+    .status-tag {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      border: 1px solid currentColor;
+      display: inline-block;
+    }
+
+    .status-DONE {
+      color: var(--prism-success);
+      background: rgba(52, 211, 153, 0.12);
+      border-color: rgba(52, 211, 153, 0.3);
+    }
+
+    .status-IN_FLIGHT {
+      color: var(--prism-primary);
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.3);
+    }
+
+    .status-BLOCKED {
+      color: var(--prism-danger);
+      background: rgba(248, 113, 113, 0.12);
+      border-color: rgba(248, 113, 113, 0.3);
+    }
+
+    .status-REVIEW {
+      color: var(--prism-warning);
+      background: rgba(251, 191, 36, 0.12);
+      border-color: rgba(251, 191, 36, 0.3);
+    }
+
+    .status-BACKLOG {
+      color: var(--text-muted);
+      background: rgba(139, 148, 158, 0.12);
+      border-color: rgba(139, 148, 158, 0.3);
+    }
+
+    .table-pagination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      padding-top: 4px;
+    }
+
+    .page-btn {
+      padding: 2px 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .page-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
     }
 
     /* Tooltip */
     #chart-tooltip {
       position: fixed;
-      pointer-events: none;
+      display: none;
       background: var(--surface);
       border: 1px solid var(--border);
+      color: var(--text);
       padding: 6px 10px;
       border-radius: 6px;
       font-size: 11px;
       font-family: var(--font-mono);
-      color: var(--text);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+      pointer-events: none;
       z-index: 100;
-      display: none;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      white-space: nowrap;
     }
   </style>
 </head>
@@ -548,6 +827,12 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       : ''
   }
 
+  <div class="active-filters-bar" id="active-filters-bar">
+    <span class="filter-label">Active Filters:</span>
+    <div id="filter-pills-wrap" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"></div>
+    <button class="clear-all-btn" onclick="clearAllFilters()">Clear All Filters</button>
+  </div>
+
   <nav class="tab-bar" id="tab-bar"></nav>
   <main class="canvas" id="canvas-container"></main>
   <div id="chart-tooltip"></div>
@@ -559,16 +844,28 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     // Global Interactive State
     let activePageId = window.__PARALLAX_DATA__.pages[0]?.id || 'page-1';
     const activeFilters = {};
+    let tableSearchQuery = '';
+    let tableSortCol = 'task_id';
+    let tableSortAsc = true;
+    let tablePageIndex = 0;
+    const tablePageSize = 25;
+    let radarSweepActive = true;
 
     function init() {
       renderTabs();
       renderActivePage();
+      updateActiveFiltersBanner();
     }
 
     function renderTabs() {
       const bar = document.getElementById('tab-bar');
       bar.innerHTML = '';
       const pages = window.__PARALLAX_DATA__.pages;
+      if (pages.length <= 1) {
+        bar.style.display = 'none';
+        return;
+      }
+      bar.style.display = 'flex';
 
       pages.forEach((page) => {
         const btn = document.createElement('button');
@@ -583,6 +880,86 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       });
     }
 
+    // Resolves field references across star-schema relationships (e.g. "dim_projects.project_name" or "project_name")
+    function resolveFieldValue(row, tableName, field) {
+      if (!field) return undefined;
+      
+      // If direct property exists on the row, return it
+      if (!field.includes('.') && row[field] !== undefined) {
+        return row[field];
+      }
+
+      let targetTable = '';
+      let targetCol = '';
+
+      if (field.includes('.')) {
+        const parts = field.split('.');
+        targetTable = parts[0];
+        targetCol = parts[1];
+      } else {
+        targetCol = field;
+        // Search other loaded tables for a column matching targetCol
+        const matchTable = window.__PARALLAX_DATA__.tables.find(t => t.name !== tableName && t.columns?.some(c => c.name === targetCol));
+        if (matchTable) {
+          targetTable = matchTable.name;
+        }
+      }
+
+      if (!targetTable || targetTable === tableName) {
+        return row[targetCol || field];
+      }
+
+      const targetRows = window.__PARALLAX_DATA__.data[targetTable];
+      if (!targetRows || targetRows.length === 0) return row[field];
+
+      // Identify relationship foreign key
+      const currentTableDef = window.__PARALLAX_DATA__.tables.find(t => t.name === tableName);
+      const fkCol = currentTableDef?.columns?.find(c => c.isForeignKey && c.fkTarget?.startsWith(targetTable + '.'));
+      let sourceKey = fkCol ? fkCol.name : null;
+      let targetKey = fkCol ? fkCol.fkTarget.split('.')[1] : null;
+
+      if (!sourceKey) {
+        // Heuristic fallback matching (e.g. project_id, date_key)
+        const cand = Object.keys(row).find(k => k.endsWith('_id') || k.endsWith('_key'));
+        if (cand && targetRows[0] && cand in targetRows[0]) {
+          sourceKey = cand;
+          targetKey = cand;
+        }
+      }
+
+      if (sourceKey && targetKey && row[sourceKey] !== undefined) {
+        const matched = targetRows.find(tr => String(tr[targetKey]) === String(row[sourceKey]));
+        if (matched && matched[targetCol] !== undefined) {
+          return matched[targetCol];
+        }
+      }
+
+      return row[field] ?? row[targetCol];
+    }
+
+    // Determine balanced responsive card size based on widget type and canvas composition
+    function getCardLayout(widget, totalWidgets) {
+      const chartType = widget.config?.chartType || (widget.id.startsWith('kpi') ? 'kpi' : widget.id.startsWith('radar') ? 'radar' : widget.id.startsWith('table') || widget.id === 'grid' ? 'table' : 'bar');
+      
+      if (totalWidgets === 3) {
+        return { colSpan: 4, height: chartType === 'kpi' ? 240 : 310 };
+      }
+      if (totalWidgets === 4) {
+        if (chartType === 'kpi') return { colSpan: 5, height: 240 };
+        if (chartType === 'bar' || chartType === 'line' || chartType === 'area') return { colSpan: 7, height: 260 };
+        if (chartType === 'radar') return { colSpan: 5, height: 390 };
+        if (chartType === 'table' || chartType === 'pivot_matrix') return { colSpan: 7, height: 390 };
+      }
+
+      if (chartType === 'kpi') return { colSpan: 4, height: 230 };
+      if (chartType.includes('slicer')) return { colSpan: 4, height: 160 };
+      if (chartType === 'radar') return { colSpan: 5, height: 390 };
+      if (chartType === 'table' || chartType === 'pivot_matrix') return { colSpan: 7, height: 390 };
+
+      const colSpan = Math.min(12, Math.max(4, Math.round((widget.width || 440) / 110)));
+      return { colSpan, height: Math.max(260, Math.min(420, widget.height || 300)) };
+    }
+
     function renderActivePage() {
       const container = document.getElementById('canvas-container');
       container.innerHTML = '';
@@ -594,30 +971,29 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       }
 
       page.widgets.forEach(widget => {
-        const chartType = widget.config?.chartType || (widget.id.startsWith('kpi') ? 'kpi' : widget.id.startsWith('table') ? 'table' : 'bar');
+        const chartType = widget.config?.chartType || (widget.id.startsWith('kpi') ? 'kpi' : widget.id.startsWith('radar') ? 'radar' : widget.id.startsWith('table') || widget.id === 'grid' ? 'table' : 'bar');
         const card = document.createElement('div');
-        card.className = 'widget-card' + (chartType.includes('slicer') ? ' slicer-card' : '') + ' type-' + chartType;
+        card.className = 'widget-card type-' + chartType;
         
-        // Responsive 12-column grid mapping based on widget dimensions
-        const colSpan = Math.min(12, Math.max(3, Math.round((widget.width || 400) / 110)));
-        card.style.gridColumn = 'span ' + colSpan;
-
-        // Proportional, executive height matching widget role
-        let cardHeight = 320;
-        if (chartType === 'kpi') {
-          cardHeight = 160;
-        } else if (chartType.includes('slicer')) {
-          cardHeight = 150;
-        } else if (chartType === 'table' || chartType === 'pivot_matrix') {
-          cardHeight = 380;
-        } else if (widget.height && widget.height >= 160 && widget.height <= 500) {
-          cardHeight = widget.height;
-        }
-        card.style.height = cardHeight + 'px';
+        const layout = getCardLayout(widget, page.widgets.length);
+        card.style.gridColumn = 'span ' + layout.colSpan;
+        card.style.height = layout.height + 'px';
 
         const header = document.createElement('div');
         header.className = 'widget-header';
-        header.innerHTML = '<div><div class="widget-title">' + escapeHtml(widget.title || chartType) + '</div><div class="widget-sub">' + (widget.config?.table ? escapeHtml(widget.config.table) : '') + '</div></div>';
+        
+        const badgeHtml = widget.badge
+          ? '<span class="widget-badge" style="color:' + (widget.badgeColor || 'var(--primary)') + '; background:' + (widget.badgeColor ? 'rgba(56,189,248,0.08)' : 'transparent') + '">' + escapeHtml(widget.badge) + '</span>'
+          : '';
+
+        header.innerHTML = '<div>' +
+          '<div class="widget-title-wrap">' +
+            '<span class="widget-drag-dots">:::</span>' +
+            '<span class="widget-title">' + escapeHtml(widget.title || chartType) + '</span>' +
+            badgeHtml +
+          '</div>' +
+          '<div class="widget-sub">' + (widget.config?.table ? escapeHtml(widget.config.table) : '') + '</div>' +
+        '</div>';
         card.appendChild(header);
 
         const body = document.createElement('div');
@@ -630,44 +1006,35 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       });
     }
 
-    // Query Evaluator & Interactive Visual Renderer
     function renderWidget(widget, container) {
-      const chartType = widget.config?.chartType || (widget.id.startsWith('kpi') ? 'kpi' : widget.id.startsWith('table') ? 'table' : 'bar');
+      const chartType = widget.config?.chartType || (widget.id.startsWith('kpi') ? 'kpi' : widget.id.startsWith('radar') ? 'radar' : widget.id.startsWith('table') || widget.id === 'grid' ? 'table' : 'bar');
       const tableName = widget.config?.table || Object.keys(window.__PARALLAX_DATA__.data)[0] || 'fact_tasks';
       const rawRows = window.__PARALLAX_DATA__.data[tableName] || [];
 
-      // Apply active global slicers to rows
+      // Apply active global cross-filters
       const rows = applyFilters(rawRows, tableName);
 
       switch (chartType) {
         case 'kpi':
-          renderKpi(widget, rows, container);
+          renderKpi(widget, rows, container, tableName);
+          break;
+        case 'radar':
+          renderOrbitalRadar(widget, rows, container, tableName);
           break;
         case 'bar':
         case 'line':
         case 'area':
-        case 'radar':
-          renderChart(widget, rows, container);
+          renderChart(widget, rows, container, tableName);
           break;
         case 'donut':
-          renderDonut(widget, rows, container);
+          renderDonut(widget, rows, container, tableName);
           break;
         case 'table':
-          renderTable(widget, rows, container);
-          break;
         case 'pivot_matrix':
-          renderMatrix(widget, rows, container);
-          break;
-        case 'slicer_date':
-        case 'date_range_slicer':
-          renderDateSlicer(widget, rawRows, container);
-          break;
-        case 'slicer_category':
-        case 'category_slicer':
-          renderCategorySlicer(widget, rawRows, container);
+          renderTable(widget, rows, container, tableName);
           break;
         default:
-          container.innerHTML = '<div class="kpi-value">' + rows.length.toLocaleString() + '</div><div class="kpi-label">Total Rows</div>';
+          renderChart(widget, rows, container, tableName);
       }
     }
 
@@ -675,11 +1042,11 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       return rows.filter(row => {
         for (const [key, filter] of Object.entries(activeFilters)) {
           if (filter.type === 'category' && filter.selected && filter.selected.size > 0) {
-            const val = String(row[key] ?? '');
+            const val = String(resolveFieldValue(row, tableName, key) ?? '');
             if (!filter.selected.has(val)) return false;
           }
           if (filter.type === 'date_range') {
-            const val = row[key];
+            const val = resolveFieldValue(row, tableName, key);
             if (val !== undefined && val !== null) {
               const numVal = typeof val === 'number' ? val : new Date(val).getTime();
               if (filter.min !== undefined && numVal < filter.min) return false;
@@ -691,7 +1058,8 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       });
     }
 
-    function renderKpi(widget, rows, container) {
+    // 1. KPI WIDGET with SVG SPARKLINE
+    function renderKpi(widget, rows, container, tableName) {
       const measureField = widget.config?.metricField || widget.config?.measures?.[0] || widget.config?.measure;
       const agg = widget.config?.aggregation || 'SUM';
       let val = 0;
@@ -699,54 +1067,183 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       if (!measureField || measureField === '*' || agg === 'COUNT') {
         val = rows.length;
       } else if (agg === 'AVG') {
-        const sum = rows.reduce((s, r) => s + (Number(r[measureField]) || 0), 0);
+        const sum = rows.reduce((s, r) => s + (Number(resolveFieldValue(r, tableName, measureField)) || 0), 0);
         val = rows.length ? sum / rows.length : 0;
       } else if (agg === 'MIN') {
-        val = rows.length ? Math.min(...rows.map(r => Number(r[measureField]) || 0)) : 0;
+        val = rows.length ? Math.min(...rows.map(r => Number(resolveFieldValue(r, tableName, measureField)) || 0)) : 0;
       } else if (agg === 'MAX') {
-        val = rows.length ? Math.max(...rows.map(r => Number(r[measureField]) || 0)) : 0;
+        val = rows.length ? Math.max(...rows.map(r => Number(resolveFieldValue(r, tableName, measureField)) || 0)) : 0;
       } else {
-        val = rows.reduce((sum, r) => sum + (Number(r[measureField]) || 0), 0);
+        val = rows.reduce((sum, r) => sum + (Number(resolveFieldValue(r, tableName, measureField)) || 0), 0);
       }
 
-      const formatted = typeof val === 'number' && val > 1000 ? val.toLocaleString(undefined, { maximumFractionDigits: 1 }) : val.toLocaleString();
-      container.innerHTML = '<div class="kpi-container"><div class="kpi-value">' + formatted + '</div><div class="kpi-label">' + escapeHtml(widget.title || measureField || 'Total Count') + '</div></div>';
+      const formatted = typeof val === 'number' && val >= 1000 ? val.toLocaleString(undefined, { maximumFractionDigits: 1 }) : (typeof val === 'number' ? val.toFixed(1).replace(/\\.0$/, '') : String(val));
+      
+      // Calculate running sparkline trendline
+      const sampleStep = Math.max(1, Math.floor(rows.length / 18));
+      const trendPoints = [];
+      let runningSum = 0;
+      for (let i = 0; i < rows.length; i += sampleStep) {
+        const rowVal = Number(resolveFieldValue(rows[i], tableName, measureField)) || 1;
+        runningSum += rowVal;
+        trendPoints.push(runningSum);
+      }
+      if (trendPoints.length === 0) trendPoints.push(0, val);
+
+      const minT = Math.min(...trendPoints);
+      const maxT = Math.max(...trendPoints, 1);
+      const spanT = maxT - minT || 1;
+
+      const w = 340;
+      const h = 55;
+      let pathD = '';
+      trendPoints.forEach((pt, i) => {
+        const x = (i / Math.max(1, trendPoints.length - 1)) * w;
+        const y = h - 6 - ((pt - minT) / spanT) * (h - 14);
+        pathD += (i === 0 ? 'M ' : ' L ') + x.toFixed(1) + ' ' + y.toFixed(1);
+      });
+      const areaD = pathD + ' L ' + w + ' ' + h + ' L 0 ' + h + ' Z';
+
+      container.innerHTML = '<div class="kpi-container">' +
+        '<div class="kpi-meta">' +
+          '<div class="kpi-value">' + formatted + '</div>' +
+          '<div class="kpi-label">' + escapeHtml(widget.title || 'Total Metric') + ' &bull; ' + escapeHtml(tableName) + '</div>' +
+        '</div>' +
+        '<svg class="kpi-sparkline" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+          '<defs>' +
+            '<linearGradient id="kpi-grad-' + widget.id + '" x1="0" y1="0" x2="0" y2="1">' +
+              '<stop offset="0%" stop-color="var(--primary)" stop-opacity="0.35"/>' +
+              '<stop offset="100%" stop-color="var(--primary)" stop-opacity="0.0"/>' +
+            '</linearGradient>' +
+          '</defs>' +
+          '<path d="' + areaD + '" fill="url(#kpi-grad-' + widget.id + ')" />' +
+          '<path d="' + pathD + '" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round" />' +
+        '</svg>' +
+      '</div>';
     }
 
-    function renderChart(widget, rows, container) {
+    // 2. APOGEE ORBITAL RADAR WIDGET
+    function renderOrbitalRadar(widget, rows, container, tableName) {
+      const dimField = widget.config?.dimensionField || 'orbit_level';
+      
+      const counts = { Core: 0, 'Inner Orbit': 0, 'Outer Orbit': 0, Lagrange: 0 };
+      rows.forEach(r => {
+        const orb = String(resolveFieldValue(r, tableName, dimField) || 'Core');
+        if (counts[orb] !== undefined) counts[orb]++;
+        else counts[orb] = (counts[orb] || 0) + 1;
+      });
+
+      const isFilterOnOrbit = activeFilters[dimField]?.selected?.size > 0;
+      const isCoreSel = activeFilters[dimField]?.selected?.has('Core');
+      const isInnerSel = activeFilters[dimField]?.selected?.has('Inner Orbit');
+      const isOuterSel = activeFilters[dimField]?.selected?.has('Outer Orbit');
+
+      const radarHtml = '<div class="radar-wrapper">' +
+        '<div class="radar-top-meta">' +
+          '<span style="color:var(--primary); font-weight:600;">Apogee Orbital Reticle</span>' +
+          '<button class="radar-sweep-toggle' + (radarSweepActive ? ' active' : '') + '" onclick="toggleRadarSweep()">' +
+            (radarSweepActive ? 'Sweep On' : 'Sweep Off') +
+          '</button>' +
+        '</div>' +
+        '<div class="radar-pills">' +
+          '<span class="radar-pill' + (isCoreSel ? ' selected' : '') + '" onclick="toggleFilter(\\'' + dimField + '\\', \\'Core\\')">' +
+            '<span style="width:6px; height:6px; border-radius:50%; background:var(--primary);"></span>Core (' + counts.Core + ')' +
+          '</span>' +
+          '<span class="radar-pill' + (isInnerSel ? ' selected' : '') + '" onclick="toggleFilter(\\'' + dimField + '\\', \\'Inner Orbit\\')">' +
+            '<span style="width:6px; height:6px; border-radius:50%; background:var(--secondary);"></span>Inner Orbit (' + counts['Inner Orbit'] + ')' +
+          '</span>' +
+          '<span class="radar-pill' + (isOuterSel ? ' selected' : '') + '" onclick="toggleFilter(\\'' + dimField + '\\', \\'Outer Orbit\\')">' +
+            '<span style="width:6px; height:6px; border-radius:50%; background:var(--prism-warning);"></span>Outer Orbit (' + counts['Outer Orbit'] + ')' +
+          '</span>' +
+        '</div>' +
+        '<div class="radar-canvas-wrap">' +
+          '<svg class="radar-svg" viewBox="0 0 240 240">' +
+            '<defs>' +
+              '<radialGradient id="centerGlow" cx="50%" cy="50%" r="50%">' +
+                '<stop offset="0%" stop-color="var(--primary)" stop-opacity="0.35"/>' +
+                '<stop offset="100%" stop-color="var(--primary)" stop-opacity="0.0"/>' +
+              '</radialGradient>' +
+              '<radialGradient id="sweepFanGrad" cx="0%" cy="0%" r="100%">' +
+                '<stop offset="0%" stop-color="var(--primary)" stop-opacity="0.45"/>' +
+                '<stop offset="70%" stop-color="var(--primary)" stop-opacity="0.12"/>' +
+                '<stop offset="100%" stop-color="var(--primary)" stop-opacity="0.0"/>' +
+              '</radialGradient>' +
+            '</defs>' +
+            // Reticle axes
+            '<line x1="20" y1="120" x2="220" y2="120" stroke="rgba(255,255,255,0.08)" stroke-width="1" />' +
+            '<line x1="120" y1="20" x2="120" y2="220" stroke="rgba(255,255,255,0.08)" stroke-width="1" />' +
+            // Outer dashed ring: Lagrange
+            '<circle cx="120" cy="120" r="105" fill="none" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3 3" opacity="0.35" />' +
+            // Ring 3: Outer Orbit
+            '<circle class="radar-ring" cx="120" cy="120" r="88" stroke="' + (isOuterSel ? 'var(--prism-warning)' : 'var(--prism-warning)') + '" stroke-width="' + (isOuterSel ? 3 : 1.5) + '" opacity="' + (isFilterOnOrbit && !isOuterSel ? '0.35' : '0.8') + '" onclick="toggleFilter(\\'' + dimField + '\\', \\'Outer Orbit\\')" />' +
+            // Ring 2: Inner Orbit
+            '<circle class="radar-ring" cx="120" cy="120" r="62" stroke="' + (isInnerSel ? 'var(--prism-warning)' : 'var(--secondary)') + '" stroke-width="' + (isInnerSel ? 3 : 1.5) + '" opacity="' + (isFilterOnOrbit && !isInnerSel ? '0.35' : '0.85') + '" onclick="toggleFilter(\\'' + dimField + '\\', \\'Inner Orbit\\')" />' +
+            // Ring 1: Core
+            '<circle class="radar-ring" cx="120" cy="120" r="35" fill="url(#centerGlow)" stroke="' + (isCoreSel ? 'var(--prism-warning)' : 'var(--primary)') + '" stroke-width="' + (isCoreSel ? 3 : 1.5) + '" opacity="' + (isFilterOnOrbit && !isCoreSel ? '0.35' : '1.0') + '" onclick="toggleFilter(\\'' + dimField + '\\', \\'Core\\')" />' +
+            // Core Center dot
+            '<circle cx="120" cy="120" r="3.5" fill="var(--primary)" />' +
+            // Rotating Sweep Beam
+            (radarSweepActive ?
+              '<g>' +
+                '<line x1="120" y1="120" x2="208" y2="120" stroke="var(--primary)" stroke-width="1.8" opacity="0.85" />' +
+                '<circle cx="208" cy="120" r="2.5" fill="var(--primary)" />' +
+                '<animateTransform attributeName="transform" type="rotate" from="0 120 120" to="360 120 120" dur="4s" repeatCount="indefinite" />' +
+              '</g>'
+              : '') +
+          '</svg>' +
+        '</div>' +
+        '<div class="radar-footer">' +
+          '<span>Click ring or pill to cross-filter</span>' +
+          (isFilterOnOrbit ? '<span style="color:var(--prism-warning); cursor:pointer;" onclick="clearFilter(\\'' + dimField + '\\')">Clear Orbit Filter</span>' : '') +
+        '</div>' +
+      '</div>';
+
+      container.innerHTML = radarHtml;
+    }
+
+    function toggleRadarSweep() {
+      radarSweepActive = !radarSweepActive;
+      refreshWidgets();
+    }
+
+    // 3. BAR, LINE & AREA CHARTS WITH CROSS-FILTERING
+    function renderChart(widget, rows, container, tableName) {
       const chartType = widget.config?.chartType || 'bar';
       const sampleRow = rows[0] || {};
       const dim = widget.config?.dimensionField || widget.config?.dimensions?.[0] || Object.keys(sampleRow)[1] || Object.keys(sampleRow)[0] || 'category';
       const measure = widget.config?.metricField || widget.config?.measures?.[0] || Object.keys(sampleRow)[0] || 'value';
       const agg = widget.config?.aggregation || 'COUNT';
 
-      // Group by dimension
+      // Group by dimension using star-schema resolver
       const groups = {};
       rows.forEach(r => {
-        const k = String(r[dim] ?? 'Unknown');
-        const v = Number(r[measure]) || 1;
+        const rawDim = resolveFieldValue(r, tableName, dim);
+        const k = String(rawDim !== undefined && rawDim !== null ? rawDim : 'Unknown');
+        const v = Number(resolveFieldValue(r, tableName, measure)) || 1;
         groups[k] = (groups[k] || 0) + (agg === 'COUNT' ? 1 : v);
       });
 
       const entries = Object.entries(groups).slice(0, 15);
       if (entries.length === 0) {
-        container.innerHTML = '<div style="margin:auto; color:var(--text-muted); font-size:12px;">No data matching active filters</div>';
+        container.innerHTML = '<div style="margin:auto; color:var(--text-muted); font-size:12px; font-family:var(--font-mono);">No data matching active filters</div>';
         return;
       }
 
       const maxVal = Math.max(...entries.map(e => e[1]), 1);
-      const width = container.clientWidth || 360;
-      const height = container.clientHeight || 230;
+      const width = container.clientWidth || 400;
+      const height = container.clientHeight || 220;
       const padBottom = 32;
       const padTop = 16;
       const padX = 24;
+
+      const isFilterActiveOnDim = activeFilters[dim]?.selected?.size > 0;
 
       if (chartType === 'bar') {
         const count = Math.max(1, entries.length);
         const availWidth = width - padX * 2;
         const slotWidth = availWidth / count;
-        // Clean bar width with 12px to 38px limit and proportional padding
-        const barWidth = Math.max(12, Math.min(38, slotWidth * 0.65));
+        const barWidth = Math.max(12, Math.min(36, slotWidth * 0.65));
+        
         let svg = '<svg class="chart" viewBox="0 0 ' + width + ' ' + height + '">';
         svg += '<line x1="' + padX + '" y1="' + (height - padBottom) + '" x2="' + (width - padX) + '" y2="' + (height - padBottom) + '" class="axis-line" />';
 
@@ -756,7 +1253,17 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
           const x = slotCenter - barWidth / 2;
           const h = Math.max(4, (val / maxVal) * chartHeight);
           const y = height - padBottom - h;
-          svg += '<rect class="chart-bar" x="' + x + '" y="' + y + '" width="' + barWidth + '" height="' + h + '" rx="4" onmousemove="showTooltip(event, \\'' + escapeHtml(label) + ': ' + val.toLocaleString() + '\\')" onmouseleave="hideTooltip()" />';
+          
+          const isSelected = activeFilters[dim]?.selected?.has(label);
+          let barClass = 'chart-bar';
+          if (isFilterActiveOnDim) {
+            barClass += isSelected ? ' selected' : ' dimmed';
+          }
+
+          svg += '<rect class="' + barClass + '" x="' + x + '" y="' + y + '" width="' + barWidth + '" height="' + h + '" rx="4" ' +
+            'onclick="toggleFilter(\\'' + escapeHtml(dim) + '\\', \\'' + escapeHtml(label) + '\\')" ' +
+            'onmousemove="showTooltip(event, \\'' + escapeHtml(label) + ': ' + val.toLocaleString() + ' (Click to filter)\\')" onmouseleave="hideTooltip()" />';
+          
           svg += '<text class="axis-text" x="' + slotCenter + '" y="' + (height - 10) + '" text-anchor="middle">' + escapeHtml(label.slice(0, 10)) + '</text>';
         });
 
@@ -780,12 +1287,15 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         areaPath = path + ' L ' + pts[pts.length - 1].x + ' ' + (height - padBottom) + ' L ' + pts[0].x + ' ' + (height - padBottom) + ' Z';
 
         let svg = '<svg class="chart" viewBox="0 0 ' + width + ' ' + height + '">';
-        svg += '<defs><linearGradient id="area-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--primary)" stop-opacity="0.35"/><stop offset="100%" stop-color="var(--primary)" stop-opacity="0.0"/></linearGradient></defs>';
-        svg += '<path d="' + areaPath + '" class="chart-area" />';
+        svg += '<defs><linearGradient id="area-grad-' + widget.id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--primary)" stop-opacity="0.35"/><stop offset="100%" stop-color="var(--primary)" stop-opacity="0.0"/></linearGradient></defs>';
+        svg += '<path d="' + areaPath + '" fill="url(#area-grad-' + widget.id + ')" opacity="0.4" />';
         svg += '<path d="' + path + '" class="chart-line" />';
         svg += '<line x1="' + padX + '" y1="' + (height - padBottom) + '" x2="' + (width - padX) + '" y2="' + (height - padBottom) + '" class="axis-line" />';
         pts.forEach(pt => {
-          svg += '<circle cx="' + pt.x + '" cy="' + pt.y + '" r="3.5" fill="var(--primary)" onmousemove="showTooltip(event, \\'' + escapeHtml(pt.label) + ': ' + pt.val.toLocaleString() + '\\')" onmouseleave="hideTooltip()" style="cursor:pointer;" />';
+          const isSelected = activeFilters[dim]?.selected?.has(pt.label);
+          svg += '<circle cx="' + pt.x + '" cy="' + pt.y + '" r="' + (isSelected ? 5.5 : 3.5) + '" fill="' + (isSelected ? 'var(--prism-warning)' : 'var(--primary)') + '" ' +
+            'onclick="toggleFilter(\\'' + escapeHtml(dim) + '\\', \\'' + escapeHtml(pt.label) + '\\')" ' +
+            'onmousemove="showTooltip(event, \\'' + escapeHtml(pt.label) + ': ' + pt.val.toLocaleString() + '\\')" onmouseleave="hideTooltip()" style="cursor:pointer;" />';
           svg += '<text class="axis-text" x="' + pt.x + '" y="' + (height - 10) + '" text-anchor="middle">' + escapeHtml(pt.label.slice(0, 10)) + '</text>';
         });
         svg += '</svg>';
@@ -793,14 +1303,16 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       }
     }
 
-    function renderDonut(widget, rows, container) {
-      const dim = widget.config?.dimensions?.[0] || 'category';
-      const measure = widget.config?.measures?.[0] || 'value';
+    // 4. DONUT CHART WITH CROSS-FILTERING
+    function renderDonut(widget, rows, container, tableName) {
+      const dim = widget.config?.dimensionField || widget.config?.dimensions?.[0] || 'status';
+      const measure = widget.config?.metricField || widget.config?.measures?.[0] || 'burn_rate';
 
       const groups = {};
       rows.forEach(r => {
-        const k = String(r[dim] ?? 'Unknown');
-        groups[k] = (groups[k] || 0) + (Number(r[measure]) || 1);
+        const rawDim = resolveFieldValue(r, tableName, dim);
+        const k = String(rawDim !== undefined && rawDim !== null ? rawDim : 'Unknown');
+        groups[k] = (groups[k] || 0) + (Number(resolveFieldValue(r, tableName, measure)) || 1);
       });
 
       const entries = Object.entries(groups).slice(0, 6);
@@ -814,7 +1326,13 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         const pct = val / total;
         const strokeDash = pct * 314;
         const offset = -cumulative * 314;
-        svg += '<circle cx="80" cy="80" r="50" fill="none" stroke="' + colors[i % colors.length] + '" stroke-width="20" stroke-dasharray="' + strokeDash + ' 314" stroke-dashoffset="' + offset + '" onmousemove="showTooltip(event, \\'' + escapeHtml(label) + ': ' + Math.round(pct * 100) + '% (' + val.toLocaleString() + ')\\')" onmouseleave="hideTooltip()" style="cursor:pointer; transform:rotate(-90deg); transform-origin:center;" />';
+        const isSelected = activeFilters[dim]?.selected?.has(label);
+
+        svg += '<circle cx="80" cy="80" r="50" fill="none" stroke="' + colors[i % colors.length] + '" stroke-width="' + (isSelected ? 24 : 18) + '" ' +
+          'stroke-dasharray="' + strokeDash + ' 314" stroke-dashoffset="' + offset + '" ' +
+          'onclick="toggleFilter(\\'' + escapeHtml(dim) + '\\', \\'' + escapeHtml(label) + '\\')" ' +
+          'onmousemove="showTooltip(event, \\'' + escapeHtml(label) + ': ' + Math.round(pct * 100) + '% (' + val.toLocaleString() + ')\\')" onmouseleave="hideTooltip()" ' +
+          'style="cursor:pointer; transform:rotate(-90deg); transform-origin:center; transition: stroke-width 0.15s ease;" />';
         cumulative += pct;
       });
 
@@ -822,113 +1340,206 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
 
       let legend = '<div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:8px;">';
       entries.forEach(([label, val], i) => {
-        legend += '<span style="font-size:10px; color:var(--text-muted); display:flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:50%; background:' + colors[i % colors.length] + '"></span>' + escapeHtml(label) + '</span>';
+        const isSelected = activeFilters[dim]?.selected?.has(label);
+        legend += '<span class="radar-pill' + (isSelected ? ' selected' : '') + '" onclick="toggleFilter(\\'' + escapeHtml(dim) + '\\', \\'' + escapeHtml(label) + '\\')">' +
+          '<span style="width:7px; height:7px; border-radius:50%; background:' + colors[i % colors.length] + '"></span>' +
+          escapeHtml(label) + ' (' + val.toLocaleString() + ')' +
+        '</span>';
       });
       legend += '</div>';
 
       container.innerHTML = '<div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%;">' + svg + legend + '</div>';
     }
 
-    function renderTable(widget, rows, container) {
-      const cols = widget.config?.dimensions || Object.keys(rows[0] || {}).slice(0, 5);
-      let html = '<div class="data-table-wrap"><table class="data-table"><thead><tr>';
-      cols.forEach(c => html += '<th>' + escapeHtml(c) + '</th>');
-      html += '</tr></thead><tbody>';
-
-      rows.slice(0, 50).forEach(r => {
-        html += '<tr>';
-        cols.forEach(c => {
-          const v = r[c];
-          html += '<td>' + escapeHtml(typeof v === 'number' ? v.toLocaleString() : String(v ?? '')) + '</td>';
-        });
-        html += '</tr>';
-      });
-
-      html += '</tbody></table></div>';
-      container.innerHTML = html;
-    }
-
-    function renderMatrix(widget, rows, container) {
-      renderTable(widget, rows, container);
-    }
-
-    function renderDateSlicer(widget, rawRows, container) {
-      const field = widget.config?.filterField || 'order_date';
-      const vals = rawRows.map(r => r[field]).filter(v => v !== null && v !== undefined);
-      const min = Math.min(...vals.map(v => typeof v === 'number' ? v : new Date(v).getTime()));
-      const max = Math.max(...vals.map(v => typeof v === 'number' ? v : new Date(v).getTime()));
-
-      const curMin = activeFilters[field]?.min ?? min;
-      const curMax = activeFilters[field]?.max ?? max;
-
-      container.innerHTML = \`
-        <div class="slicer-label">
-          <span>Date Range</span>
-          <span style="color:var(--text)">\${new Date(curMin).toLocaleDateString()} — \${new Date(curMax).toLocaleDateString()}</span>
-        </div>
-        <div class="slider-track-wrap">
-          <input type="range" min="\${min}" max="\${max}" value="\${curMax}" id="slicer-\${widget.id}" />
-        </div>
-        <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted); font-family:var(--font-mono);">
-          <span>\${new Date(min).toLocaleDateString()}</span>
-          <span>\${new Date(max).toLocaleDateString()}</span>
-        </div>
-      \`;
-
-      const input = document.getElementById('slicer-' + widget.id);
-      input.oninput = (e) => {
-        const val = Number(e.target.value);
-        activeFilters[field] = { type: 'date_range', min, max: val };
-        refreshWidgets();
-      };
-    }
-
-    function renderCategorySlicer(widget, rawRows, container) {
-      const field = widget.config?.filterField || widget.config?.dimensions?.[0] || 'category';
-      const distinct = Array.from(new Set(rawRows.map(r => String(r[field] ?? '')))).filter(Boolean).sort();
-
-      if (!activeFilters[field]) {
-        activeFilters[field] = { type: 'category', selected: new Set() };
+    // 5. INTERACTIVE VIRTUAL DATA TABLE
+    function renderTable(widget, rows, container, tableName) {
+      // Determine columns to display
+      let displayCols = ['task_id', 'title', 'project_name', 'orbit_level', 'burn_rate', 'status'];
+      if (tableName !== 'fact_tasks') {
+        displayCols = Object.keys(rows[0] || {}).slice(0, 6);
       }
 
-      let html = '<div class="slicer-label"><span>Select Filter</span><span style="cursor:pointer; color:var(--text-muted);" onclick="clearFilter(\\'' + field + '\\')">Clear</span></div>';
-      html += '<div class="category-pills">';
-      distinct.forEach(cat => {
-        const isSel = activeFilters[field].selected.has(cat);
-        html += '<span class="category-pill' + (isSel ? ' selected' : '') + '" onclick="toggleFilter(\\'' + field + '\\', \\'' + escapeHtml(cat) + '\\')">' + escapeHtml(cat) + '</span>';
+      // Filter by search query
+      let filtered = rows;
+      if (tableSearchQuery.trim()) {
+        const q = tableSearchQuery.toLowerCase();
+        filtered = filtered.filter(r => {
+          return displayCols.some(col => {
+            const v = String(resolveFieldValue(r, tableName, col) ?? '').toLowerCase();
+            return v.includes(q);
+          });
+        });
+      }
+
+      // Sort rows
+      filtered.sort((a, b) => {
+        const valA = resolveFieldValue(a, tableName, tableSortCol);
+        const valB = resolveFieldValue(b, tableName, tableSortCol);
+        if (valA < valB) return tableSortAsc ? -1 : 1;
+        if (valA > valB) return tableSortAsc ? 1 : -1;
+        return 0;
       });
-      html += '</div>';
+
+      const totalRows = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalRows / tablePageSize));
+      const startIdx = tablePageIndex * tablePageSize;
+      const pageRows = filtered.slice(startIdx, startIdx + tablePageSize);
+
+      let html = '<div class="table-wrapper">' +
+        '<div class="table-toolbar">' +
+          '<div style="display:flex; align-items:center; gap:8px;">' +
+            '<input type="text" class="table-search-input" placeholder="Search rows..." value="' + escapeHtml(tableSearchQuery) + '" oninput="handleTableSearch(this.value)" />' +
+            '<span class="table-meta-tag">' + totalRows + ' rows</span>' +
+          '</div>' +
+          '<span class="table-meta-tag">Click row to filter status</span>' +
+        '</div>' +
+        '<div class="table-scroll-container">' +
+          '<table class="data-table">' +
+            '<thead><tr>';
+
+      displayCols.forEach(col => {
+        const isCurrentSort = tableSortCol === col;
+        const arrow = isCurrentSort ? (tableSortAsc ? ' ▲' : ' ▼') : '';
+        html += '<th onclick="handleTableSort(\\'' + col + '\\')">' + escapeHtml(col.replace(/_/g, ' ').toUpperCase()) + arrow + '</th>';
+      });
+
+      html += '</tr></thead><tbody>';
+
+      if (pageRows.length === 0) {
+        html += '<tr><td colspan="' + displayCols.length + '" style="text-align:center; padding:24px; color:var(--text-muted);">No matching records</td></tr>';
+      } else {
+        pageRows.forEach(r => {
+          const statusVal = resolveFieldValue(r, tableName, 'status');
+          const isSelected = activeFilters['status']?.selected?.has(statusVal);
+
+          html += '<tr class="' + (isSelected ? 'selected' : '') + '" onclick="toggleFilter(\\'status\\', \\'' + escapeHtml(statusVal) + '\\')">';
+          displayCols.forEach(col => {
+            const raw = resolveFieldValue(r, tableName, col);
+            let displayVal = escapeHtml(typeof raw === 'number' ? raw.toLocaleString() : String(raw ?? ''));
+            if (col === 'status') {
+              displayVal = '<span class="status-tag status-' + escapeHtml(raw) + '">' + displayVal + '</span>';
+            } else if (col === 'task_id') {
+              displayVal = '<span style="color:var(--primary); font-weight:600;">#' + displayVal + '</span>';
+            } else if (col === 'burn_rate') {
+              displayVal = '<span style="color:var(--prism-success); font-weight:600;">' + (Number(raw) || 0).toFixed(1) + '</span>';
+            }
+            html += '<td>' + displayVal + '</td>';
+          });
+          html += '</tr>';
+        });
+      }
+
+      html += '</tbody></table></div>' +
+        '<div class="table-pagination">' +
+          '<span>Page ' + (tablePageIndex + 1) + ' of ' + totalPages + '</span>' +
+          '<div style="display:flex; gap:6px;">' +
+            '<button class="page-btn" onclick="prevTablePage()" ' + (tablePageIndex === 0 ? 'disabled' : '') + '>&larr; Prev</button>' +
+            '<button class="page-btn" onclick="nextTablePage(' + totalPages + ')" ' + (tablePageIndex >= totalPages - 1 ? 'disabled' : '') + '>Next &rarr;</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
 
       container.innerHTML = html;
     }
 
+    function handleTableSearch(val) {
+      tableSearchQuery = val;
+      tablePageIndex = 0;
+      refreshWidgets();
+    }
+
+    function handleTableSort(col) {
+      if (tableSortCol === col) {
+        tableSortAsc = !tableSortAsc;
+      } else {
+        tableSortCol = col;
+        tableSortAsc = true;
+      }
+      refreshWidgets();
+    }
+
+    function prevTablePage() {
+      if (tablePageIndex > 0) {
+        tablePageIndex--;
+        refreshWidgets();
+      }
+    }
+
+    function nextTablePage(totalPages) {
+      if (tablePageIndex < totalPages - 1) {
+        tablePageIndex++;
+        refreshWidgets();
+      }
+    }
+
+    // Interactive Cross-Filter Controller
     function toggleFilter(field, val) {
+      if (!val || val === 'undefined') return;
       if (!activeFilters[field]) {
         activeFilters[field] = { type: 'category', selected: new Set() };
       }
       if (activeFilters[field].selected.has(val)) {
         activeFilters[field].selected.delete(val);
+        if (activeFilters[field].selected.size === 0) {
+          delete activeFilters[field];
+        }
       } else {
         activeFilters[field].selected.add(val);
       }
+      updateActiveFiltersBanner();
       refreshWidgets();
     }
 
     function clearFilter(field) {
       if (activeFilters[field]) {
-        activeFilters[field].selected.clear();
+        delete activeFilters[field];
+        updateActiveFiltersBanner();
         refreshWidgets();
       }
+    }
+
+    function clearAllFilters() {
+      for (const k of Object.keys(activeFilters)) {
+        delete activeFilters[k];
+      }
+      tableSearchQuery = '';
+      tablePageIndex = 0;
+      updateActiveFiltersBanner();
+      refreshWidgets();
+    }
+
+    function updateActiveFiltersBanner() {
+      const banner = document.getElementById('active-filters-bar');
+      const pillsWrap = document.getElementById('filter-pills-wrap');
+      pillsWrap.innerHTML = '';
+
+      const filterKeys = Object.keys(activeFilters);
+      if (filterKeys.length === 0) {
+        banner.classList.remove('visible');
+        return;
+      }
+
+      banner.classList.add('visible');
+      filterKeys.forEach(field => {
+        const filter = activeFilters[field];
+        if (filter.selected) {
+          filter.selected.forEach(val => {
+            const pill = document.createElement('span');
+            pill.className = 'filter-pill';
+            pill.innerHTML = escapeHtml(field.replace(/.*\\./, '')) + ': <b>' + escapeHtml(val) + '</b> ✕';
+            pill.onclick = () => toggleFilter(field, val);
+            pillsWrap.appendChild(pill);
+          });
+        }
+      });
     }
 
     function refreshWidgets() {
       const page = window.__PARALLAX_DATA__.pages.find(p => p.id === activePageId);
       if (!page) return;
       page.widgets.forEach(w => {
-        if (!w.type.includes('slicer')) {
-          const body = document.getElementById('widget-body-' + w.id);
-          if (body) renderWidget(w, body);
-        }
+        const body = document.getElementById('widget-body-' + w.id);
+        if (body) renderWidget(w, body);
       });
     }
 

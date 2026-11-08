@@ -145,12 +145,17 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
   if (format === 'html') {
     try {
       if (onProgress) onProgress({ current: 1, total: 3, message: 'Bundling DuckDB tables and canvas state...' });
-      const { pages, activePageId } = useCanvasStore.getState();
+      const { pages, activePageId, widgets } = useCanvasStore.getState();
       const { tables } = useCatalogStore.getState();
 
+      // Ensure active page is strictly synchronized with current live widgets in memory
+      const syncedPages = pages.map((p) =>
+        p.id === activePageId ? { ...p, widgets: [...widgets] } : p
+      );
+
       const exportPages = scope === 'all_pages'
-        ? pages
-        : [pages.find((p) => p.id === activePageId) || pages[0]];
+        ? syncedPages
+        : [syncedPages.find((p) => p.id === activePageId) || syncedPages[0]];
 
       if (onProgress) onProgress({ current: 2, total: 3, message: 'Generating interactive standalone HTML bundle...' });
 
