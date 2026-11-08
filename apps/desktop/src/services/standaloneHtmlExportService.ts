@@ -235,14 +235,15 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
 
     /* Canvas Grid Workspace */
     main.canvas {
-      flex: 1;
-      padding: 24px;
-      max-width: 1600px;
+      padding: 24px 32px 48px;
+      max-width: 1520px;
       margin: 0 auto;
       width: 100%;
       display: grid;
       grid-template-columns: repeat(12, 1fr);
       gap: 20px;
+      align-content: start;
+      align-items: start;
       position: relative;
     }
 
@@ -257,7 +258,8 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       position: relative;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
-      min-height: 220px;
+      box-sizing: border-box;
+      overflow: hidden;
     }
 
     .widget-card:hover {
@@ -269,7 +271,8 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
+      flex-shrink: 0;
     }
 
     .widget-title {
@@ -291,31 +294,43 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       display: flex;
       flex-direction: column;
       position: relative;
-      min-height: 120px;
+      min-height: 0;
+      overflow: hidden;
     }
 
     /* KPI Card */
+    .widget-card.type-kpi {
+      padding: 18px 20px;
+    }
+
+    .widget-card.type-kpi .widget-body {
+      justify-content: center;
+    }
+
     .kpi-container {
       display: flex;
       flex-direction: column;
       justify-content: center;
-      height: 100%;
+      align-items: flex-start;
     }
 
     .kpi-value {
       font-size: 38px;
       font-weight: 800;
       color: var(--text);
-      letter-spacing: -1px;
+      letter-spacing: -1.2px;
+      line-height: 1.1;
       font-feature-settings: "tnum";
     }
 
     .kpi-label {
-      font-size: 12px;
+      font-size: 11px;
       color: var(--text-muted);
       text-transform: uppercase;
-      letter-spacing: 1px;
-      margin-top: 4px;
+      letter-spacing: 0.8px;
+      margin-top: 6px;
+      font-family: var(--font-mono);
+      font-weight: 600;
     }
 
     /* Slicer Controls */
@@ -581,11 +596,24 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       page.widgets.forEach(widget => {
         const chartType = widget.config?.chartType || (widget.id.startsWith('kpi') ? 'kpi' : widget.id.startsWith('table') ? 'table' : 'bar');
         const card = document.createElement('div');
-        card.className = 'widget-card' + (chartType.includes('slicer') ? ' slicer-card' : '');
+        card.className = 'widget-card' + (chartType.includes('slicer') ? ' slicer-card' : '') + ' type-' + chartType;
         
         // Responsive 12-column grid mapping based on widget dimensions
         const colSpan = Math.min(12, Math.max(3, Math.round((widget.width || 400) / 110)));
         card.style.gridColumn = 'span ' + colSpan;
+
+        // Proportional, executive height matching widget role
+        let cardHeight = 320;
+        if (chartType === 'kpi') {
+          cardHeight = 160;
+        } else if (chartType.includes('slicer')) {
+          cardHeight = 150;
+        } else if (chartType === 'table' || chartType === 'pivot_matrix') {
+          cardHeight = 380;
+        } else if (widget.height && widget.height >= 160 && widget.height <= 500) {
+          cardHeight = widget.height;
+        }
+        card.style.height = cardHeight + 'px';
 
         const header = document.createElement('div');
         header.className = 'widget-header';
@@ -708,20 +736,28 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
 
       const maxVal = Math.max(...entries.map(e => e[1]), 1);
       const width = container.clientWidth || 360;
-      const height = container.clientHeight || 180;
-      const pad = 30;
+      const height = container.clientHeight || 230;
+      const padBottom = 32;
+      const padTop = 16;
+      const padX = 24;
 
       if (chartType === 'bar') {
-        const barWidth = Math.max(12, Math.min(36, (width - pad * 2) / entries.length - 8));
+        const count = Math.max(1, entries.length);
+        const availWidth = width - padX * 2;
+        const slotWidth = availWidth / count;
+        // Clean bar width with 12px to 38px limit and proportional padding
+        const barWidth = Math.max(12, Math.min(38, slotWidth * 0.65));
         let svg = '<svg class="chart" viewBox="0 0 ' + width + ' ' + height + '">';
-        svg += '<line x1="' + pad + '" y1="' + (height - pad) + '" x2="' + (width - pad) + '" y2="' + (height - pad) + '" class="axis-line" />';
+        svg += '<line x1="' + padX + '" y1="' + (height - padBottom) + '" x2="' + (width - padX) + '" y2="' + (height - padBottom) + '" class="axis-line" />';
 
+        const chartHeight = height - padBottom - padTop;
         entries.forEach(([label, val], idx) => {
-          const x = pad + idx * ((width - pad * 2) / entries.length) + 4;
-          const h = (val / maxVal) * (height - pad * 2);
-          const y = height - pad - h;
-          svg += '<rect class="chart-bar" x="' + x + '" y="' + y + '" width="' + barWidth + '" height="' + h + '" onmousemove="showTooltip(event, \\'' + escapeHtml(label) + ': ' + val.toLocaleString() + '\\')" onmouseleave="hideTooltip()" />';
-          svg += '<text class="axis-text" x="' + (x + barWidth / 2) + '" y="' + (height - 12) + '" text-anchor="middle">' + escapeHtml(label.slice(0, 8)) + '</text>';
+          const slotCenter = padX + (idx + 0.5) * slotWidth;
+          const x = slotCenter - barWidth / 2;
+          const h = Math.max(4, (val / maxVal) * chartHeight);
+          const y = height - padBottom - h;
+          svg += '<rect class="chart-bar" x="' + x + '" y="' + y + '" width="' + barWidth + '" height="' + h + '" rx="4" onmousemove="showTooltip(event, \\'' + escapeHtml(label) + ': ' + val.toLocaleString() + '\\')" onmouseleave="hideTooltip()" />';
+          svg += '<text class="axis-text" x="' + slotCenter + '" y="' + (height - 10) + '" text-anchor="middle">' + escapeHtml(label.slice(0, 10)) + '</text>';
         });
 
         svg += '</svg>';
@@ -730,9 +766,10 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         // Line or Area chart
         let path = '';
         let areaPath = '';
+        const chartHeight = height - padBottom - padTop;
         const pts = entries.map(([label, val], idx) => {
-          const x = pad + (idx / Math.max(1, entries.length - 1)) * (width - pad * 2);
-          const y = height - pad - (val / maxVal) * (height - pad * 2);
+          const x = padX + (entries.length > 1 ? (idx / (entries.length - 1)) * (width - padX * 2) : width / 2);
+          const y = height - padBottom - Math.max(4, (val / maxVal) * chartHeight);
           return { x, y, label, val };
         });
 
@@ -740,14 +777,16 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
           path += (i === 0 ? 'M ' : ' L ') + pt.x + ' ' + pt.y;
         });
 
-        areaPath = path + ' L ' + pts[pts.length - 1].x + ' ' + (height - pad) + ' L ' + pts[0].x + ' ' + (height - pad) + ' Z';
+        areaPath = path + ' L ' + pts[pts.length - 1].x + ' ' + (height - padBottom) + ' L ' + pts[0].x + ' ' + (height - padBottom) + ' Z';
 
         let svg = '<svg class="chart" viewBox="0 0 ' + width + ' ' + height + '">';
-        svg += '<defs><linearGradient id="area-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--primary)" stop-opacity="0.4"/><stop offset="100%" stop-color="var(--primary)" stop-opacity="0.0"/></linearGradient></defs>';
+        svg += '<defs><linearGradient id="area-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--primary)" stop-opacity="0.35"/><stop offset="100%" stop-color="var(--primary)" stop-opacity="0.0"/></linearGradient></defs>';
         svg += '<path d="' + areaPath + '" class="chart-area" />';
         svg += '<path d="' + path + '" class="chart-line" />';
+        svg += '<line x1="' + padX + '" y1="' + (height - padBottom) + '" x2="' + (width - padX) + '" y2="' + (height - padBottom) + '" class="axis-line" />';
         pts.forEach(pt => {
           svg += '<circle cx="' + pt.x + '" cy="' + pt.y + '" r="3.5" fill="var(--primary)" onmousemove="showTooltip(event, \\'' + escapeHtml(pt.label) + ': ' + pt.val.toLocaleString() + '\\')" onmouseleave="hideTooltip()" style="cursor:pointer;" />';
+          svg += '<text class="axis-text" x="' + pt.x + '" y="' + (height - 10) + '" text-anchor="middle">' + escapeHtml(pt.label.slice(0, 10)) + '</text>';
         });
         svg += '</svg>';
         container.innerHTML = svg;

@@ -107,6 +107,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
   }, [projectName, setToast]);
 
   const handleAddWidget = () => {
+    setActiveWorkspace('lens');
     const firstTable = tables.find((t) => !['fact_tasks', 'dim_projects'].includes(t.name)) || tables[0];
     const numCol = firstTable?.columns.find((c) => (c.type === 'INT' || c.type === 'FLOAT') && !/id$|_id$/i.test(c.name))?.name;
     const strCol = firstTable?.columns.find((c) => (c.type === 'VARCHAR' || c.type === 'BOOLEAN') && !/id$|_id$/i.test(c.name))?.name;
@@ -125,6 +126,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
   };
 
   const handleAddDateSlicer = () => {
+    setActiveWorkspace('lens');
     const firstTable = tables.find((t) => !['fact_tasks', 'dim_projects'].includes(t.name)) || tables[0];
     const dateCol = firstTable?.columns.find(
       (c) => (c.type === 'TIMESTAMP' || /date|time|created|day|month|year/i.test(c.name)) && !/id$|_id$/i.test(c.name)
@@ -144,6 +146,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
   };
 
   const handleAddCategorySlicer = () => {
+    setActiveWorkspace('lens');
     const firstTable = tables.find((t) => !['fact_tasks', 'dim_projects'].includes(t.name)) || tables[0];
     const catCol = firstTable?.columns.find(
       (c) => (c.type === 'VARCHAR' || c.type === 'BOOLEAN') && !/id$|_id$/i.test(c.name)
@@ -163,6 +166,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
   };
 
   const handleAddPivotMatrix = () => {
+    setActiveWorkspace('lens');
     const firstTable = tables.find((t) => !['fact_tasks', 'dim_projects'].includes(t.name)) || tables[0];
     const strCols = (firstTable?.columns || [])
       .filter((c) => (c.type === 'VARCHAR' || c.type === 'BOOLEAN') && !/id$|_id$/i.test(c.name))
@@ -356,212 +360,215 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
 
       {/* Right: Utility Cluster */}
       <div className="flex items-center gap-2">
-        {/* Workspace-Specific Controls for The Lens Only */}
-        {activeWorkspace === 'lens' && (
-          <div className="flex items-center gap-2 pr-2 border-r border-[var(--plx-border)] animate-in fade-in duration-150">
-            {/* Dashboard Starter Templates Dropdown */}
-            <div ref={templateMenuRef} className="relative">
-              <button
-                onClick={() => setIsTemplateMenuOpen((prev) => !prev)}
-                title="Load Pre-Built Small Business Dashboard Templates"
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
-                  isTemplateMenuOpen
-                    ? 'bg-[var(--prism-primary)]/15 border-[var(--prism-primary)] text-[var(--prism-primary)]'
-                    : 'bg-[var(--plx-card)] border-[var(--plx-border)] text-[var(--plx-text)] hover:border-[var(--prism-primary)]/60'
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
-                <span className="hidden sm:inline font-display">Templates</span>
-                <ChevronDown className="w-3 h-3 text-[var(--plx-text-muted)]" />
-              </button>
+        {/* Visual Dashboard Authoring Controls (Always Visible & Stationary) */}
+        <div className="flex items-center gap-2 pr-2 border-r border-[var(--plx-border)]">
+          {/* Dashboard Starter Templates Dropdown */}
+          <div ref={templateMenuRef} className="relative">
+            <button
+              onClick={() => setIsTemplateMenuOpen((prev) => !prev)}
+              title="Load Pre-Built Small Business Dashboard Templates"
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                isTemplateMenuOpen
+                  ? 'bg-[var(--prism-primary)]/15 border-[var(--prism-primary)] text-[var(--prism-primary)]'
+                  : 'bg-[var(--plx-card)] border-[var(--plx-border)] text-[var(--plx-text)] hover:border-[var(--prism-primary)]/60'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
+              <span className="hidden sm:inline font-display">Templates</span>
+              <ChevronDown className="w-3 h-3 text-[var(--plx-text-muted)]" />
+            </button>
 
-              {isTemplateMenuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-72 p-2 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl z-50 flex flex-col gap-1 animate-in fade-in zoom-in-95 duration-100 font-mono text-xs">
-                  <div className="px-2 py-1 text-[10px] font-mono uppercase text-[var(--plx-text-muted)] tracking-wider">
-                    1-Click Executive Templates
-                  </div>
+            {isTemplateMenuOpen && (
+              <div className="absolute right-0 top-full mt-2 w-72 p-2 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl z-50 flex flex-col gap-1 animate-in fade-in zoom-in-95 duration-100 font-mono text-xs">
+                <div className="px-2 py-1 text-[10px] font-mono uppercase text-[var(--plx-text-muted)] tracking-wider">
+                  1-Click Executive Templates
+                </div>
 
-                  {tables.length > 0 && (
-                    <button
-                      onClick={() => {
-                        generateDashboardForTable(tables[0]);
-                        setIsTemplateMenuOpen(false);
-                        setToast(`Auto-generated dashboard for '${tables[0].name}'`);
-                      }}
-                      className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--prism-primary)]/30 transition-colors cursor-pointer group"
-                    >
-                      <Sparkles className="w-4 h-4 text-[var(--prism-primary)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
-                      <div>
-                        <div className="text-xs font-semibold text-[var(--prism-primary)]">
-                          Auto-Generate for {tables[0].name}
-                        </div>
-                        <div className="text-[10px] text-[var(--plx-text-muted)]">
-                          Detects metrics, dates, and dimensions automatically.
-                        </div>
-                      </div>
-                    </button>
-                  )}
-
+                {tables.length > 0 && (
                   <button
                     onClick={() => {
-                      applyPresetTemplate('sales', tables[0]?.name);
+                      setActiveWorkspace('lens');
+                      generateDashboardForTable(tables[0]);
                       setIsTemplateMenuOpen(false);
-                      setToast('Applied Sales & Invoicing Dashboard Template');
-                    }}
-                    className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--prism-secondary)]/30 transition-colors cursor-pointer group"
-                  >
-                    <TrendingUp className="w-4 h-4 text-[var(--prism-secondary)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
-                    <div>
-                      <div className="text-xs font-semibold text-[var(--plx-text)]">
-                        Sales & Revenue Overview
-                      </div>
-                      <div className="text-[10px] text-[var(--plx-text-muted)]">
-                        Revenue KPI, monthly timeline trend, and categorical bar chart.
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      applyPresetTemplate('apogee', tables[0]?.name);
-                      setIsTemplateMenuOpen(false);
-                      setToast('Applied Apogee Sprint & Task Health Template');
+                      setToast(`Auto-generated dashboard for '${tables[0].name}'`);
                     }}
                     className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--prism-primary)]/30 transition-colors cursor-pointer group"
                   >
-                    <Compass className="w-4 h-4 text-[var(--prism-primary)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                    <Sparkles className="w-4 h-4 text-[var(--prism-primary)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
                     <div>
-                      <div className="text-xs font-semibold text-[var(--plx-text)]">
-                        Apogee Project & Sprint Health
+                      <div className="text-xs font-semibold text-[var(--prism-primary)]">
+                        Auto-Generate for {tables[0].name}
                       </div>
                       <div className="text-[10px] text-[var(--plx-text-muted)]">
-                        Task velocity, status distribution donut, and core backlog.
+                        Detects metrics, dates, and dimensions automatically.
                       </div>
                     </div>
                   </button>
+                )}
 
-                  <button
-                    onClick={() => {
-                      applyPresetTemplate('expenses', tables[0]?.name);
-                      setIsTemplateMenuOpen(false);
-                      setToast('Applied Expense & Operations Template');
-                    }}
-                    className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--prism-warning)]/30 transition-colors cursor-pointer group"
-                  >
-                    <PieChart className="w-4 h-4 text-[var(--prism-warning)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
-                    <div>
-                      <div className="text-xs font-semibold text-[var(--plx-text)]">
-                        Expense & Operations Breakdown
-                      </div>
-                      <div className="text-[10px] text-[var(--plx-text-muted)]">
-                        Department spend donut, monthly burn rate, and ledger grid.
-                      </div>
-                    </div>
-                  </button>
-
-                  <div className="my-1 border-t border-[var(--plx-border)]" />
-
-                  <button
-                    onClick={() => {
-                      clearWidgets();
-                      setIsTemplateMenuOpen(false);
-                      setToast('Cleared all widgets for blank canvas');
-                    }}
-                    className="flex items-center gap-2 px-2 py-1.5 rounded-lg text-left hover:bg-[var(--plx-card)] text-[11px] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5 text-[var(--prism-warning)]" />
-                    <span>Clear All (Blank Canvas)</span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Add Widget Split Button */}
-            <div className="relative flex items-center">
-              <button
-                onClick={handleAddWidget}
-                title="Add custom visual chart widget"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-l-lg bg-[var(--prism-primary)] text-[var(--plx-bg)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer shadow-sm"
-              >
-                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span className="font-display">Add Widget</span>
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsAddWidgetMenuOpen((prev) => !prev);
-                }}
-                title="Choose Widget Type to Add"
-                className="px-1.5 py-1.5 rounded-r-lg bg-[var(--prism-primary)]/90 hover:bg-[var(--prism-primary)] text-[var(--plx-bg)] text-xs font-semibold border-l border-black/20 transition-colors cursor-pointer"
-              >
-                <ChevronDown className="w-3.5 h-3.5" />
-              </button>
-
-              {isAddWidgetMenuOpen && (
-                <div
-                  ref={addWidgetMenuRef}
-                  className="absolute right-0 top-full mt-2 w-56 p-1.5 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl z-50 flex flex-col gap-1 font-mono text-xs"
+                <button
+                  onClick={() => {
+                    setActiveWorkspace('lens');
+                    applyPresetTemplate('sales', tables[0]?.name);
+                    setIsTemplateMenuOpen(false);
+                    setToast('Applied Sales & Invoicing Dashboard Template');
+                  }}
+                  className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--prism-secondary)]/30 transition-colors cursor-pointer group"
                 >
-                  <button
-                    onClick={() => {
-                      handleAddWidget();
-                      setIsAddWidgetMenuOpen(false);
-                    }}
-                    className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
-                  >
-                    <BarChart2 className="w-4 h-4 text-[var(--prism-primary)] shrink-0" />
-                    <div>
-                      <div className="font-semibold text-xs">Visual Chart</div>
-                      <div className="text-[10px] text-[var(--plx-text-muted)]">Bar, Line, Donut, KPI, Table</div>
+                  <TrendingUp className="w-4 h-4 text-[var(--prism-secondary)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                  <div>
+                    <div className="text-xs font-semibold text-[var(--plx-text)]">
+                      Sales & Revenue Overview
                     </div>
-                  </button>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">
+                      Revenue KPI, monthly timeline trend, and categorical bar chart.
+                    </div>
+                  </div>
+                </button>
 
-                  <button
-                    onClick={() => {
-                      handleAddPivotMatrix();
-                      setIsAddWidgetMenuOpen(false);
-                    }}
-                    className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
-                  >
-                    <Layers className="w-4 h-4 text-[var(--prism-primary)] shrink-0" />
-                    <div>
-                      <div className="font-semibold text-xs text-[var(--prism-primary)]">Pivot Matrix</div>
-                      <div className="text-[10px] text-[var(--plx-text-muted)]">Row groups, column pivot & subtotals</div>
+                <button
+                  onClick={() => {
+                    setActiveWorkspace('lens');
+                    applyPresetTemplate('apogee', tables[0]?.name);
+                    setIsTemplateMenuOpen(false);
+                    setToast('Applied Apogee Sprint & Task Health Template');
+                  }}
+                  className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--prism-primary)]/30 transition-colors cursor-pointer group"
+                >
+                  <Compass className="w-4 h-4 text-[var(--prism-primary)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                  <div>
+                    <div className="text-xs font-semibold text-[var(--plx-text)]">
+                      Apogee Project & Sprint Health
                     </div>
-                  </button>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">
+                      Task velocity, status distribution donut, and core backlog.
+                    </div>
+                  </div>
+                </button>
 
-                  <button
-                    onClick={() => {
-                      handleAddDateSlicer();
-                      setIsAddWidgetMenuOpen(false);
-                    }}
-                    className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
-                  >
-                    <Calendar className="w-4 h-4 text-[var(--prism-primary)] shrink-0" />
-                    <div>
-                      <div className="font-semibold text-xs text-[var(--prism-primary)]">Date Range Slicer</div>
-                      <div className="text-[10px] text-[var(--plx-text-muted)]">Timeline range slider filter</div>
+                <button
+                  onClick={() => {
+                    setActiveWorkspace('lens');
+                    applyPresetTemplate('expenses', tables[0]?.name);
+                    setIsTemplateMenuOpen(false);
+                    setToast('Applied Expense & Operations Template');
+                  }}
+                  className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--prism-warning)]/30 transition-colors cursor-pointer group"
+                >
+                  <PieChart className="w-4 h-4 text-[var(--prism-warning)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                  <div>
+                    <div className="text-xs font-semibold text-[var(--plx-text)]">
+                      Expense & Operations Breakdown
                     </div>
-                  </button>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">
+                      Department spend donut, monthly burn rate, and ledger grid.
+                    </div>
+                  </div>
+                </button>
 
-                  <button
-                    onClick={() => {
-                      handleAddCategorySlicer();
-                      setIsAddWidgetMenuOpen(false);
-                    }}
-                    className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
-                  >
-                    <Filter className="w-4 h-4 text-[var(--prism-primary)] shrink-0" />
-                    <div>
-                      <div className="font-semibold text-xs text-[var(--prism-primary)]">Category Slicer</div>
-                      <div className="text-[10px] text-[var(--plx-text-muted)]">Multi-select checkbox filter</div>
-                    </div>
-                  </button>
-                </div>
-              )}
-            </div>
+                <div className="my-1 border-t border-[var(--plx-border)]" />
+
+                <button
+                  onClick={() => {
+                    setActiveWorkspace('lens');
+                    clearWidgets();
+                    setIsTemplateMenuOpen(false);
+                    setToast('Cleared all widgets for blank canvas');
+                  }}
+                  className="flex items-center gap-2 px-2 py-1.5 rounded-lg text-left hover:bg-[var(--plx-card)] text-[11px] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5 text-[var(--prism-warning)]" />
+                  <span>Clear All (Blank Canvas)</span>
+                </button>
+              </div>
+            )}
           </div>
-        )}
+
+          {/* Add Widget Split Button */}
+          <div className="relative flex items-center">
+            <button
+              onClick={handleAddWidget}
+              title="Add custom visual chart widget"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-l-lg bg-[var(--prism-primary)] text-[var(--plx-bg)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer shadow-sm"
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span className="font-display">Add Widget</span>
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsAddWidgetMenuOpen((prev) => !prev);
+              }}
+              title="Choose Widget Type to Add"
+              className="px-1.5 py-1.5 rounded-r-lg bg-[var(--prism-primary)]/90 hover:bg-[var(--prism-primary)] text-[var(--plx-bg)] text-xs font-semibold border-l border-black/20 transition-colors cursor-pointer"
+            >
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+
+            {isAddWidgetMenuOpen && (
+              <div
+                ref={addWidgetMenuRef}
+                className="absolute right-0 top-full mt-2 w-56 p-1.5 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl z-50 flex flex-col gap-1 font-mono text-xs"
+              >
+                <button
+                  onClick={() => {
+                    handleAddWidget();
+                    setIsAddWidgetMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
+                >
+                  <BarChart2 className="w-4 h-4 text-[var(--prism-primary)] shrink-0" />
+                  <div>
+                    <div className="font-semibold text-xs">Visual Chart</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">Bar, Line, Donut, KPI, Table</div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    handleAddPivotMatrix();
+                    setIsAddWidgetMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
+                >
+                  <Layers className="w-4 h-4 text-[var(--prism-primary)] shrink-0" />
+                  <div>
+                    <div className="font-semibold text-xs text-[var(--prism-primary)]">Pivot Matrix</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">Row groups, column pivot & subtotals</div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    handleAddDateSlicer();
+                    setIsAddWidgetMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
+                >
+                  <Calendar className="w-4 h-4 text-[var(--prism-primary)] shrink-0" />
+                  <div>
+                    <div className="font-semibold text-xs text-[var(--prism-primary)]">Date Range Slicer</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">Timeline range slider filter</div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    handleAddCategorySlicer();
+                    setIsAddWidgetMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer"
+                >
+                  <Filter className="w-4 h-4 text-[var(--prism-primary)] shrink-0" />
+                  <div>
+                    <div className="font-semibold text-xs text-[var(--prism-primary)]">Category Slicer</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">Multi-select checkbox filter</div>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
 
         {/* .plx Project Management Menu */}
         <div ref={projectMenuRef} className="relative flex items-center">
