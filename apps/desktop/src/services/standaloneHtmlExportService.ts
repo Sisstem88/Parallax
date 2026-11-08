@@ -495,6 +495,116 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       opacity: 0.25;
     }
 
+    /* Donut / Pie Chart Styles (Lens Authentic 60/40 Split) */
+    .donut-widget-layout {
+      height: 100%;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 4px 0;
+      overflow: hidden;
+    }
+
+    .donut-svg-wrap {
+      width: 55%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      min-width: 0;
+    }
+
+    .donut-svg {
+      width: 100%;
+      height: 100%;
+      max-height: 220px;
+      aspect-ratio: 1;
+      overflow: visible;
+    }
+
+    .donut-center-val {
+      fill: var(--text);
+      font-size: 16px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      letter-spacing: -0.5px;
+    }
+
+    .donut-center-sub {
+      fill: var(--text-muted);
+      font-size: 9px;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .donut-legend-wrap {
+      width: 45%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .donut-legend-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 200px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .donut-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    .donut-legend-item:hover {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+    }
+
+    .donut-legend-item.selected {
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .donut-legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .donut-legend-label {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .donut-legend-percent {
+      font-size: 10px;
+      opacity: 0.75;
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+    }
+
     /* Orbital Radar Widget Styles */
     .radar-wrapper {
       height: 100%;
@@ -1303,52 +1413,130 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       }
     }
 
-    // 4. DONUT CHART WITH CROSS-FILTERING
+    // 4. DONUT / PIE CHART WITH CROSS-FILTERING (LENS AUTHENTIC 60/40 SPLIT)
     function renderDonut(widget, rows, container, tableName) {
       const dim = widget.config?.dimensionField || widget.config?.dimensions?.[0] || 'status';
       const measure = widget.config?.metricField || widget.config?.measures?.[0] || 'burn_rate';
+      const agg = widget.config?.aggregation || 'COUNT';
 
       const groups = {};
       rows.forEach(r => {
         const rawDim = resolveFieldValue(r, tableName, dim);
         const k = String(rawDim !== undefined && rawDim !== null ? rawDim : 'Unknown');
-        groups[k] = (groups[k] || 0) + (Number(resolveFieldValue(r, tableName, measure)) || 1);
+        const v = Number(resolveFieldValue(r, tableName, measure)) || 1;
+        groups[k] = (groups[k] || 0) + (agg === 'COUNT' ? 1 : v);
       });
 
-      const entries = Object.entries(groups).slice(0, 6);
+      const entries = Object.entries(groups).sort((a, b) => b[1] - a[1]).slice(0, 7);
       const total = entries.reduce((s, e) => s + e[1], 0) || 1;
-      const colors = ['#38bdf8', '#818cf8', '#c084fc', '#34d399', '#f472b6', '#fbbf24'];
+      const colors = [
+        'var(--prism-primary, #38bdf8)',
+        'var(--prism-secondary, #818cf8)',
+        '#10b981',
+        '#f59e0b',
+        '#ec4899',
+        '#8b5cf6',
+        '#06b6d4',
+      ];
 
-      let svg = '<svg viewBox="0 0 160 160" style="width:130px; height:130px; margin:auto;">';
-      let cumulative = 0;
+      const radius = 78;
+      const innerRadius = 48;
+      let startAngle = -Math.PI / 2;
 
-      entries.forEach(([label, val], i) => {
+      let pathsHtml = '';
+      const sliceDataList = [];
+
+      entries.forEach(([label, val], idx) => {
         const pct = val / total;
-        const strokeDash = pct * 314;
-        const offset = -cumulative * 314;
-        const isSelected = activeFilters[dim]?.selected?.has(label);
+        const angle = pct * Math.PI * 2;
+        const clampedAngle = Math.min(angle, Math.PI * 2 * 0.9999);
+        const endAngle = startAngle + clampedAngle;
 
-        svg += '<circle cx="80" cy="80" r="50" fill="none" stroke="' + colors[i % colors.length] + '" stroke-width="' + (isSelected ? 24 : 18) + '" ' +
-          'stroke-dasharray="' + strokeDash + ' 314" stroke-dashoffset="' + offset + '" ' +
+        const x1 = (radius * Math.cos(startAngle)).toFixed(2);
+        const y1 = (radius * Math.sin(startAngle)).toFixed(2);
+        const x2 = (radius * Math.cos(endAngle)).toFixed(2);
+        const y2 = (radius * Math.sin(endAngle)).toFixed(2);
+
+        const ix1 = (innerRadius * Math.cos(endAngle)).toFixed(2);
+        const iy1 = (innerRadius * Math.sin(endAngle)).toFixed(2);
+        const ix2 = (innerRadius * Math.cos(startAngle)).toFixed(2);
+        const iy2 = (innerRadius * Math.sin(startAngle)).toFixed(2);
+
+        const largeArc = clampedAngle > Math.PI ? 1 : 0;
+        const pathData = 'M ' + x1 + ' ' + y1 + ' A ' + radius + ' ' + radius + ' 0 ' + largeArc + ' 1 ' + x2 + ' ' + y2 + ' L ' + ix1 + ' ' + iy1 + ' A ' + innerRadius + ' ' + innerRadius + ' 0 ' + largeArc + ' 0 ' + ix2 + ' ' + iy2 + ' Z';
+
+        const color = colors[idx % colors.length];
+        const isSelected = activeFilters[dim]?.selected?.has(label);
+        const hasDimFilter = Boolean(activeFilters[dim]?.selected?.size);
+
+        sliceDataList.push({
+          label,
+          val,
+          percent: Math.round(pct * 100),
+          color,
+          pathData,
+          isSelected,
+        });
+
+        const sliceOpacity = hasDimFilter ? (isSelected ? '1' : '0.3') : '0.92';
+        const strokeColor = isSelected ? '#ffffff' : 'var(--card)';
+        const strokeWidth = isSelected ? '2.5' : '1.5';
+
+        pathsHtml += '<path class="donut-slice donut-slice-' + widget.id + '-' + idx + '" d="' + pathData + '" fill="' + color + '" ' +
+          'opacity="' + sliceOpacity + '" stroke="' + strokeColor + '" stroke-width="' + strokeWidth + '" ' +
+          'style="cursor:pointer; transition:opacity 0.15s ease, transform 0.15s ease;" ' +
           'onclick="toggleFilter(\\'' + escapeHtml(dim) + '\\', \\'' + escapeHtml(label) + '\\')" ' +
-          'onmousemove="showTooltip(event, \\'' + escapeHtml(label) + ': ' + Math.round(pct * 100) + '% (' + val.toLocaleString() + ')\\')" onmouseleave="hideTooltip()" ' +
-          'style="cursor:pointer; transform:rotate(-90deg); transform-origin:center; transition: stroke-width 0.15s ease;" />';
-        cumulative += pct;
+          'onmouseenter="hoverDonutSlice(\\'' + widget.id + '\\', ' + idx + ', \\'' + escapeHtml(label) + '\\', ' + val + ', ' + Math.round(pct * 100) + ')" ' +
+          'onmouseleave="unhoverDonutSlice(\\'' + widget.id + '\\', ' + total + ')" />';
+
+        startAngle = endAngle;
       });
 
-      svg += '</svg>';
+      const formattedTotal = typeof total === 'number' && total >= 1000 ? total.toLocaleString(undefined, { maximumFractionDigits: 1 }) : (typeof total === 'number' ? total.toFixed(1).replace(/\\.0$/, '') : String(total));
 
-      let legend = '<div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:8px;">';
-      entries.forEach(([label, val], i) => {
-        const isSelected = activeFilters[dim]?.selected?.has(label);
-        legend += '<span class="radar-pill' + (isSelected ? ' selected' : '') + '" onclick="toggleFilter(\\'' + escapeHtml(dim) + '\\', \\'' + escapeHtml(label) + '\\')">' +
-          '<span style="width:7px; height:7px; border-radius:50%; background:' + colors[i % colors.length] + '"></span>' +
-          escapeHtml(label) + ' (' + val.toLocaleString() + ')' +
-        '</span>';
+      let legendHtml = '<div class="donut-legend-list">';
+      sliceDataList.forEach((s, idx) => {
+        const isSelected = s.isSelected;
+        legendHtml += '<div class="donut-legend-item' + (isSelected ? ' selected' : '') + '" ' +
+          'onclick="toggleFilter(\\'' + escapeHtml(dim) + '\\', \\'' + escapeHtml(s.label) + '\\')" ' +
+          'onmouseenter="hoverDonutSlice(\\'' + widget.id + '\\', ' + idx + ', \\'' + escapeHtml(s.label) + '\\', ' + s.val + ', ' + s.percent + ')" ' +
+          'onmouseleave="unhoverDonutSlice(\\'' + widget.id + '\\', ' + total + ')" ' +
+          'title="' + escapeHtml(s.label) + ': ' + s.val.toLocaleString() + ' (' + s.percent + '%)">' +
+            '<span class="donut-legend-dot" style="background:' + s.color + '"></span>' +
+            '<span class="donut-legend-label">' + escapeHtml(s.label) + '</span>' +
+            '<span class="donut-legend-percent">' + s.percent + '%</span>' +
+        '</div>';
       });
-      legend += '</div>';
+      legendHtml += '</div>';
 
-      container.innerHTML = '<div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%;">' + svg + legend + '</div>';
+      container.innerHTML = '<div class="donut-widget-layout">' +
+        '<div class="donut-svg-wrap">' +
+          '<svg viewBox="-100 -100 200 200" class="donut-svg">' +
+            pathsHtml +
+            '<g id="donut-center-' + widget.id + '" class="donut-center-group" style="pointer-events:none;">' +
+              '<text id="donut-center-val-' + widget.id + '" x="0" y="-6" text-anchor="middle" dominant-baseline="central" class="donut-center-val">' + formattedTotal + '</text>' +
+              '<text id="donut-center-lbl-' + widget.id + '" x="0" y="12" text-anchor="middle" dominant-baseline="central" class="donut-center-sub">Total</text>' +
+            '</g>' +
+          '</svg>' +
+        '</div>' +
+        '<div class="donut-legend-wrap">' +
+          legendHtml +
+        '</div>' +
+      '</div>';
+    }
+
+    function hoverDonutSlice(widgetId, idx, label, val, percent) {
+      const valEl = document.getElementById('donut-center-val-' + widgetId);
+      const lblEl = document.getElementById('donut-center-lbl-' + widgetId);
+      if (valEl) valEl.textContent = typeof val === 'number' && val >= 1000 ? val.toLocaleString(undefined, { maximumFractionDigits: 1 }) : (typeof val === 'number' ? val.toFixed(1).replace(/\\.0$/, '') : String(val));
+      if (lblEl) lblEl.textContent = percent + '%';
+    }
+
+    function unhoverDonutSlice(widgetId, total) {
+      const valEl = document.getElementById('donut-center-val-' + widgetId);
+      const lblEl = document.getElementById('donut-center-lbl-' + widgetId);
+      if (valEl) valEl.textContent = typeof total === 'number' && total >= 1000 ? total.toLocaleString(undefined, { maximumFractionDigits: 1 }) : (typeof total === 'number' ? total.toFixed(1).replace(/\\.0$/, '') : String(total));
+      if (lblEl) lblEl.textContent = 'Total';
     }
 
     // 5. INTERACTIVE VIRTUAL DATA TABLE

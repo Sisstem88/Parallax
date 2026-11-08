@@ -418,6 +418,26 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                   <Sparkles className="w-3 h-3 text-[var(--prism-secondary)]" />
                 </div>
 
+                {/* Showcase Dashboard (The Lens Default) */}
+                <button
+                  onClick={() => {
+                    applyPresetTemplate('apogee');
+                    setIsAddWidgetMenuOpen(false);
+                    setToast('Loaded Showcase Dashboard (Mission Velocity, Orbital Radar, Throughput & Task Stream)');
+                  }}
+                  className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] border border-[var(--prism-primary)]/40 bg-[var(--prism-primary)]/10 transition-colors cursor-pointer group"
+                >
+                  <Compass className="w-4 h-4 text-[var(--prism-primary)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                  <div>
+                    <div className="text-xs font-semibold text-[var(--prism-primary)]">
+                      Showcase Dashboard (The Lens)
+                    </div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">
+                      Mission Velocity, Orbital Radar, Throughput & Task Stream
+                    </div>
+                  </div>
+                </button>
+
                 {tables.length > 0 && (
                   <button
                     onClick={() => {

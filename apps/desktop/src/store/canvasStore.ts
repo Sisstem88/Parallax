@@ -671,14 +671,32 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
         cols[0]?.name;
 
       // 4. Identify secondary categorical grouping for Donut / Distribution
-      const secCatCol = cols.find(
+      // Filter out high-cardinality descriptive text columns (titles, names, descriptions, comments, URLs)
+      const isDescriptiveText = (name: string) =>
+        /title|desc|description|name|notes|comment|summary|body|detail|text|message|msg|url|path/i.test(name);
+
+      const highValueSecCat = cols.find(
         (c) =>
           (c.type === 'VARCHAR' || c.type === 'BOOLEAN') &&
           c.name !== catCol &&
           c.name !== dateCol &&
           c.name !== numCol &&
-          !isIdCol(c.name)
-      )?.name;
+          !isIdCol(c.name) &&
+          !isDescriptiveText(c.name) &&
+          /orbit|tier|type|status|priority|level|stage|phase|segment|group|dept|department|category|region|country|quarter/i.test(c.name)
+      );
+
+      const anyOtherCat = cols.find(
+        (c) =>
+          (c.type === 'VARCHAR' || c.type === 'BOOLEAN') &&
+          c.name !== catCol &&
+          c.name !== dateCol &&
+          c.name !== numCol &&
+          !isIdCol(c.name) &&
+          !isDescriptiveText(c.name)
+      );
+
+      const secCatCol = (highValueSecCat || anyOtherCat)?.name || (cols.find(c => c.name === 'orbit_level')?.name);
 
       const now = Date.now();
       const newWidgets: WidgetBounds[] = [
