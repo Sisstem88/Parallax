@@ -153,7 +153,7 @@ export const ExtractDimensionModal: React.FC<ExtractDimensionModalProps> = ({
         return;
       }
 
-      // Auto-wire in The Constellation
+      // Auto-wire in Constellation
       if (autoWire) {
         const latestTables = useCatalogStore.getState().tables;
         useRelationshipStore.getState().pruneOrphanedRelationships(latestTables);

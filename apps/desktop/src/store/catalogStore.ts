@@ -278,7 +278,7 @@ interface CatalogState {
   setFilterQuery: (query: string) => void;
   loadSampleDataset: () => void;
   unloadTable: (name: string) => void;
-  createComputedColumn: (tableName: string, colName: string, expr: string) => void;
+  createComputedColumn: (tableName: string, colName: string, expr: string) => Promise<void>;
   extractDimension: (params: ExtractDimensionParams) => Promise<{ success: boolean; newTableName?: string; rowCount?: number; error?: string }>;
   registerUploadedFile: (file: File) => Promise<{ success: boolean; tableName?: string; error?: string }>;
 }
@@ -333,24 +333,23 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
       // Real DuckDB table transformation with computed expression
       await engine.rawQuery(`CREATE OR REPLACE TABLE "${tableName}" AS SELECT *, (${expr}) AS "${colName}" FROM "${tableName}";`);
 
-      const { rows } = await engine.rawQuery(`SELECT * FROM "${tableName}" LIMIT 100;`);
-      const countRes = await engine.rawQuery(`SELECT COUNT(*)::INT as cnt FROM "${tableName}";`);
-      const totalCount = countRes.rows[0]?.cnt || rows.length;
-      const colProfiles = buildColumnProfilesFromRows(rows);
+      const { rows: allRows } = await engine.rawQuery(`SELECT * FROM "${tableName}";`);
+      const previewRows = allRows.slice(0, 100);
+      const colProfiles = buildColumnProfilesFromRows(previewRows);
 
       const tables = get().tables.map((t) => {
         if (t.name !== tableName) return t;
         return {
           ...t,
-          rowCount: totalCount,
+          rowCount: allRows.length,
           columnCount: colProfiles.length,
           columns: colProfiles,
-          previewRows: rows,
+          previewRows: previewRows,
         };
       });
 
       set({ tables });
-      persistCatalog(tables, { [tableName]: rows });
+      persistCatalog(tables, { [tableName]: allRows });
     } catch (err: any) {
       console.error('Failed to create computed column:', err);
       throw err;
@@ -488,12 +487,14 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
         selectedTableName: dimensionTableName,
       });
 
-      // 6. Persist to IndexedDB
+      // 6. Persist full table datasets to IndexedDB for complete offline restoration
+      const dimAllRes = await engine.rawQuery(`SELECT * FROM ${quote(dimensionTableName)};`);
       const dataMap: Record<string, any[]> = {
-        [dimensionTableName]: dimPreviewRes.rows,
+        [dimensionTableName]: dimAllRes.rows,
       };
       if (updatedSourceTable) {
-        dataMap[sourceTableName] = updatedSourceTable.previewRows;
+        const srcAllRes = await engine.rawQuery(`SELECT * FROM ${quote(sourceTableName)};`);
+        dataMap[sourceTableName] = srcAllRes.rows;
       }
       persistCatalog(updatedTables, dataMap);
 
@@ -718,11 +719,16 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
         isIngesting: false,
       });
 
-      // Persist metadata and table data to IndexedDB
+      // Persist metadata and full table data to IndexedDB
       const dataMap: Record<string, any[]> = {};
-      newTablesToAdd.forEach((t) => {
-        dataMap[t.name] = t.previewRows;
-      });
+      for (const t of newTablesToAdd) {
+        try {
+          const allRowsRes = await engine.rawQuery(`SELECT * FROM "${t.name}";`);
+          dataMap[t.name] = allRowsRes.rows;
+        } catch {
+          dataMap[t.name] = t.previewRows;
+        }
+      }
       persistCatalog(updatedTables, dataMap);
 
       return { success: true, tableName: newTablesToAdd[0].name };
@@ -765,6 +771,10 @@ export async function initCatalogPersistence(): Promise<void> {
   for (const t of INITIAL_TABLES) {
     await engine.registerTable(t.name, t.previewRows);
   }
+  useCatalogStore.setState({
+    tables: [...INITIAL_TABLES],
+    selectedTableName: INITIAL_TABLES[0].name,
+  });
 }
 
 if (typeof window !== 'undefined') {

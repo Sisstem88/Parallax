@@ -25,7 +25,7 @@ interface Point {
   y: number;
 }
 
-export const TheConstellationView: React.FC = () => {
+export const ConstellationView: React.FC = () => {
   const { tables } = useCatalogStore();
   const {
     nodes,
@@ -950,3 +950,5 @@ export const TheConstellationView: React.FC = () => {
     </div>
   );
 };
+
+export const TheConstellationView = ConstellationView;

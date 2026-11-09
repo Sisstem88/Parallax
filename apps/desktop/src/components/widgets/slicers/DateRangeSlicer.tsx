@@ -50,11 +50,11 @@ export const DateRangeSlicer: React.FC<DateRangeSlicerProps> = ({ widget, onOpen
 
         const cleanCol = fieldKey.includes('.') ? fieldKey.split('.').pop()! : fieldKey;
 
-        // Query min & max
+        // Query chronological min & max (with automatic temporal conversion)
         const rangeSql = `
           SELECT 
-            MIN(TRY_CAST("${cleanCol}" AS VARCHAR)) as min_val,
-            MAX(TRY_CAST("${cleanCol}" AS VARCHAR)) as max_val
+            COALESCE(STRFTIME(MIN(TRY_CAST("${cleanCol}" AS DATE)), '%Y-%m-%d'), MIN(TRY_CAST("${cleanCol}" AS VARCHAR))) as min_val,
+            COALESCE(STRFTIME(MAX(TRY_CAST("${cleanCol}" AS DATE)), '%Y-%m-%d'), MAX(TRY_CAST("${cleanCol}" AS VARCHAR))) as max_val
           FROM "${table}"
           WHERE "${cleanCol}" IS NOT NULL;
         `;
@@ -65,7 +65,7 @@ export const DateRangeSlicer: React.FC<DateRangeSlicerProps> = ({ widget, onOpen
         // Query date histogram distribution for density sparkline
         const histSql = `
           SELECT 
-            SUBSTRING(TRY_CAST("${cleanCol}" AS VARCHAR), 1, 10) as bucket_date,
+            COALESCE(STRFTIME(TRY_CAST("${cleanCol}" AS DATE), '%Y-%m-%d'), SUBSTRING(TRY_CAST("${cleanCol}" AS VARCHAR), 1, 10)) as bucket_date,
             COUNT(*)::INT as cnt
           FROM "${table}"
           WHERE "${cleanCol}" IS NOT NULL

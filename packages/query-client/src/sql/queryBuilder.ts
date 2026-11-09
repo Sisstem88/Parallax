@@ -15,6 +15,7 @@ export interface MeasureSpec {
 
 export interface JoinSpec {
   table: string;
+  fromTable?: string;
   on: [string, string];
   type?: 'LEFT' | 'INNER';
 }
@@ -197,7 +198,8 @@ export function compileQuerySpecToSql(spec: QuerySpec): string {
     spec.joins.forEach((j) => {
       const joinType = j.type || 'LEFT';
       const [fromCol, toCol] = j.on;
-      sql += `\n${joinType} JOIN ${quoteIdent(j.table)} ON ${quoteIdent(`${spec.table}.${fromCol}`)} = ${quoteIdent(`${j.table}.${toCol}`)}`;
+      const sourceTable = j.fromTable || spec.table;
+      sql += `\n${joinType} JOIN ${quoteIdent(j.table)} ON ${quoteIdent(`${sourceTable}.${fromCol}`)} = ${quoteIdent(`${j.table}.${toCol}`)}`;
     });
   }
 

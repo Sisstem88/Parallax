@@ -215,10 +215,10 @@ export const MeasureEditorModal: React.FC = () => {
 
     if (editingMeasureId) {
       updateMeasure(editingMeasureId, payload);
-      setToast(`Updated measure "${payload.name}" in The Vault`);
+      setToast(`Updated measure "${payload.name}" in Vault`);
     } else {
       addMeasure(payload);
-      setToast(`Added new measure "${payload.name}" to The Vault`);
+      setToast(`Added new measure "${payload.name}" to Vault`);
     }
 
     closeEditor();

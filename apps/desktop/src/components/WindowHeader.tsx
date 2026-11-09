@@ -329,7 +329,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
 
       {/* Right: Utility Cluster */}
       <div className="flex items-center gap-2">
-        {/* Workspace-Specific Authoring Controls: The Lens Only */}
+        {/* Workspace-Specific Authoring Controls: Lens Only */}
         {activeWorkspace === 'lens' && (
           <div ref={addWidgetMenuRef} className="relative animate-in fade-in duration-150">
             <button
@@ -418,7 +418,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                   <Sparkles className="w-3 h-3 text-[var(--prism-secondary)]" />
                 </div>
 
-                {/* Showcase Dashboard (The Lens Default) */}
+                {/* Showcase Dashboard (Lens Default) */}
                 <button
                   onClick={() => {
                     applyPresetTemplate('apogee');
@@ -654,7 +654,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                 Workspace Tools
               </div>
 
-              {/* The Vault */}
+              {/* Vault */}
               <button
                 onClick={() => {
                   setIsProjectMenuOpen(false);

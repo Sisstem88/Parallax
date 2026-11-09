@@ -266,7 +266,7 @@ export const MagneticCanvas: React.FC = () => {
         />
       );
     }
-    if (widget.config?.chartType === 'radar' || widget.id.startsWith('radar')) {
+    if (widget.id === 'radar' && (!widget.config?.table || widget.config.table === 'fact_tasks')) {
       return <OrbitalRadarWidget />;
     }
     if (
@@ -405,6 +405,32 @@ export const MagneticCanvas: React.FC = () => {
             {renderWidgetContent(widget)}
           </WidgetContainer>
         ))}
+
+        {/* Empty Canvas State Prompt */}
+        {widgets.length === 0 && (
+          <div
+            style={{
+              position: 'absolute',
+              left: '50%',
+              top: '50%',
+              transform: 'translate(-50%, -50%)',
+              pointerEvents: 'none',
+            }}
+            className="flex flex-col items-center justify-center select-none"
+          >
+            <div className="p-8 rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)]/80 backdrop-blur-md shadow-2xl text-center max-w-sm pointer-events-auto">
+              <div className="w-12 h-12 rounded-xl bg-[var(--prism-primary)]/15 border border-[var(--prism-primary)]/30 flex items-center justify-center mx-auto mb-3 text-[var(--prism-primary)]">
+                <Compass className="w-6 h-6" />
+              </div>
+              <h3 className="font-display font-semibold text-sm text-[var(--plx-text)] mb-1">
+                Your Canvas is Ready
+              </h3>
+              <p className="font-mono text-xs text-[var(--plx-text-muted)] leading-relaxed">
+                Add a card using <strong className="text-[var(--prism-primary)]">+ Add Widget</strong> or choose an executive layout from <strong className="text-[var(--prism-secondary)]">Templates</strong> above.
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Active Cross-Filters Top Banner */}

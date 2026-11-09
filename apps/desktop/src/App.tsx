@@ -55,7 +55,7 @@ export const App: React.FC = () => {
       {/* Theme Studio Modal */}
       <ThemeStudioModal />
 
-      {/* The Vault: Reusable Metric Catalog Drawer & Editor Modal */}
+      {/* Vault: Reusable Measure Catalog Drawer & Editor Modal */}
       <MeasureCatalogDrawer />
       <MeasureEditorModal />
 

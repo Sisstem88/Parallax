@@ -1,6 +1,6 @@
 import React from 'react';
-import { TheConstellationView } from '../constellation/TheConstellationView';
+import { ConstellationView } from '../constellation/ConstellationView';
 
 export const ConstellationWorkspace: React.FC = () => {
-  return <TheConstellationView />;
+  return <ConstellationView />;
 };

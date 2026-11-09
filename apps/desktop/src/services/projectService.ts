@@ -12,8 +12,8 @@ const IDB_METADATA_KEY = 'parallax_catalog_metadata_v2';
 const IDB_DATA_KEY = 'parallax_catalog_data_v2';
 const LOCAL_STORAGE_KEY_PAGES = 'parallax_canvas_pages_v1';
 const LOCAL_STORAGE_KEY_ACTIVE_PAGE = 'parallax_canvas_active_page_v1';
-const LOCAL_STORAGE_KEY_WIDGETS = 'parallax_canvas_widgets_v1';
-const LOCAL_STORAGE_KEY_VIEWPORT = 'parallax_canvas_viewport_v1';
+const LOCAL_STORAGE_KEY_WIDGETS = 'parallax_canvas_widgets_v3';
+const LOCAL_STORAGE_KEY_VIEWPORT = 'parallax_canvas_viewport_v3';
 
 export interface ParallaxProjectMetadata {
   id: string;
@@ -247,7 +247,7 @@ export async function loadProjectFromFile(
       useThemeStore.getState().setTheme(bundle.theme.activeThemeId);
     }
 
-    // Switch to The Lens view
+    // Switch to Lens view
     useWorkspaceStore.getState().setActiveWorkspace('lens');
 
     const projName = bundle.metadata?.name || 'Untitled Project';

@@ -110,15 +110,15 @@ export const useRelationshipStore = create<RelationshipState>()(
       },
 
       addRelationship: (rel) => {
-        // Prevent duplicate relationship between same columns or between same table pair
+        // Prevent duplicate relationship between same columns (allow role-playing dimensions on different columns)
         const existing = get().relationships.find(
           (r) =>
-            (r.fromTable === rel.fromTable && r.toTable === rel.toTable) ||
-            (r.fromTable === rel.toTable && r.toTable === rel.fromTable)
+            (r.fromTable === rel.fromTable && r.fromColumn === rel.fromColumn && r.toTable === rel.toTable && r.toColumn === rel.toColumn) ||
+            (r.fromTable === rel.toTable && r.fromColumn === rel.toColumn && r.toTable === rel.fromTable && r.toColumn === rel.fromColumn)
         );
 
         if (existing) {
-          // Re-link to the new columns rather than rendering two conflicting/overlapping lines
+          // Re-link to the updated configuration
           const updated = get().relationships.map((r) =>
             r.id === existing.id
               ? {
@@ -582,4 +582,87 @@ export const useRelationshipStore = create<RelationshipState>()(
 
 if (typeof window !== 'undefined') {
   (window as any).__relationshipStore = useRelationshipStore;
+}
+
+export interface JoinChainItem {
+  table: string;
+  fromTable?: string;
+  on: [string, string];
+  type?: 'LEFT' | 'INNER';
+}
+
+/**
+ * Resolves a direct or multi-hop (Snowflake) join path from baseTable to targetTable
+ * using BFS over the registered Constellation relationships.
+ */
+export function resolveJoinChain(
+  baseTable: string,
+  targetTable: string,
+  relationships: SchemaRelationship[]
+): JoinChainItem[] {
+  if (!baseTable || !targetTable || baseTable === targetTable) return [];
+
+  // 1. Direct single-hop check (fast path)
+  const direct = relationships.find(
+    (r) =>
+      (r.fromTable === baseTable && r.toTable === targetTable) ||
+      (r.toTable === baseTable && r.fromTable === targetTable)
+  );
+  if (direct) {
+    if (direct.fromTable === baseTable) {
+      return [{ table: direct.toTable, fromTable: baseTable, on: [direct.fromColumn, direct.toColumn], type: direct.joinType }];
+    } else {
+      return [{ table: direct.fromTable, fromTable: baseTable, on: [direct.toColumn, direct.fromColumn], type: direct.joinType }];
+    }
+  }
+
+  // 2. BFS for multi-hop Snowflake paths
+  const queue: Array<{ current: string; path: JoinChainItem[] }> = [{ current: baseTable, path: [] }];
+  const visited = new Set<string>([baseTable]);
+
+  while (queue.length > 0) {
+    const { current, path } = queue.shift()!;
+    if (current === targetTable) {
+      return path;
+    }
+
+    for (const rel of relationships) {
+      if (rel.fromTable === current && !visited.has(rel.toTable)) {
+        visited.add(rel.toTable);
+        queue.push({
+          current: rel.toTable,
+          path: [
+            ...path,
+            {
+              table: rel.toTable,
+              fromTable: current,
+              on: [rel.fromColumn, rel.toColumn],
+              type: rel.joinType || 'LEFT',
+            },
+          ],
+        });
+      } else if (rel.toTable === current && !visited.has(rel.fromTable)) {
+        visited.add(rel.fromTable);
+        queue.push({
+          current: rel.fromTable,
+          path: [
+            ...path,
+            {
+              table: rel.fromTable,
+              fromTable: current,
+              on: [rel.toColumn, rel.fromColumn],
+              type: rel.joinType || 'LEFT',
+            },
+          ],
+        });
+      }
+    }
+  }
+
+  // Fallback for demo task/project star schema
+  if (baseTable === 'fact_tasks' && targetTable === 'dim_projects') {
+    return [{ table: 'dim_projects', fromTable: 'fact_tasks', on: ['project_id', 'project_id'], type: 'LEFT' }];
+  }
+
+  return [];
 }

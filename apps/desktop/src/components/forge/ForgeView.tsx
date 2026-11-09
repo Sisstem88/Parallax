@@ -28,7 +28,7 @@ import { FileDropzone } from './FileDropzone';
 import { ComputedColumnModal } from './ComputedColumnModal';
 import { ExtractDimensionModal } from './ExtractDimensionModal';
 
-export const TheForgeView: React.FC = () => {
+export const ForgeView: React.FC = () => {
   const {
     tables,
     selectedTableName,
@@ -720,3 +720,5 @@ const TableTreeItem: React.FC<TableTreeItemProps> = ({
     </div>
   );
 };
+
+export const TheForgeView = ForgeView;

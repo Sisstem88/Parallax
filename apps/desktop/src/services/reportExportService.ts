@@ -198,7 +198,15 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
   const textColor = themeMode === 'light' ? '#0f172a' : '#f8fafc';
   const mutedColor = themeMode === 'light' ? '#64748b' : '#94a3b8';
 
+  const originalPan = canvasStore.pan;
+  const originalZoom = canvasStore.zoom;
+
   try {
+    // Reset pan & zoom to ensure unclipped 1:1 crisp render
+    canvasStore.setPan({ x: 0, y: 0 });
+    canvasStore.setZoom(1.0);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
     // 2A. SINGLE HIGH-RES PNG EXPORT
     if (format === 'png') {
       if (onProgress) onProgress({ current: 1, total: 1, message: 'Rasterizing high-resolution canvas...' });
@@ -330,10 +338,13 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
     return { success: true, filename };
   } catch (err: any) {
     console.error('Visual export failed:', err);
-    // Ensure we restore active page on error
+    return { success: false, error: err.message || 'Visual export failed' };
+  } finally {
+    // Restore original pan, zoom, and active page
+    canvasStore.setPan(originalPan);
+    canvasStore.setZoom(originalZoom);
     if (scope === 'all_pages' && originalPageId !== useCanvasStore.getState().activePageId) {
       useCanvasStore.getState().setActivePage(originalPageId);
     }
-    return { success: false, error: err.message || 'Visual export failed' };
   }
 }

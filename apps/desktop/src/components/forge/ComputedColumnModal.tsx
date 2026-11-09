@@ -13,6 +13,7 @@ export const ComputedColumnModal: React.FC<ComputedColumnModalProps> = ({ tableN
   const { setToast } = useThemeStore();
   const [colName, setColName] = useState('velocity_index');
   const [expression, setExpression] = useState('burn_rate * 1.25');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const suggestions = [
     { label: 'Burn Rate 1.25x Factor', expr: 'burn_rate * 1.25', name: 'velocity_index' },
@@ -21,7 +22,7 @@ export const ComputedColumnModal: React.FC<ComputedColumnModalProps> = ({ tableN
     { label: 'Status Tier Label', expr: "CASE WHEN priority = 1 THEN 'CRITICAL' ELSE 'STANDARD' END", name: 'priority_tier' },
   ];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!colName.trim()) {
       setToast('Column name cannot be blank');
@@ -32,9 +33,16 @@ export const ComputedColumnModal: React.FC<ComputedColumnModalProps> = ({ tableN
       return;
     }
 
-    createComputedColumn(tableName, colName.trim(), expression.trim());
-    setToast(`Added computed column '${colName.trim()}' to table '${tableName}' in DuckDB`);
-    onClose();
+    setIsSubmitting(true);
+    try {
+      await createComputedColumn(tableName, colName.trim(), expression.trim());
+      setToast(`Added computed column '${colName.trim()}' to table '${tableName}' in DuckDB`);
+      onClose();
+    } catch (err: any) {
+      setToast(`Computed Column Error: ${err.message || 'Invalid SQL expression'}`);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -133,10 +141,13 @@ export const ComputedColumnModal: React.FC<ComputedColumnModalProps> = ({ tableN
             </button>
             <button
               type="submit"
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--prism-primary)] text-[var(--plx-bg)] font-mono text-xs font-semibold hover:opacity-95 active:scale-95 transition-all shadow-md"
+              disabled={isSubmitting}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--prism-primary)] text-[var(--plx-bg)] font-mono text-xs font-semibold hover:opacity-95 active:scale-95 transition-all shadow-md ${
+                isSubmitting ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+              }`}
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Evaluate & Append Column</span>
+              <Sparkles className={`w-3.5 h-3.5 ${isSubmitting ? 'animate-spin' : ''}`} />
+              <span>{isSubmitting ? 'Evaluating Expression...' : 'Evaluate & Append Column'}</span>
             </button>
           </div>
         </form>

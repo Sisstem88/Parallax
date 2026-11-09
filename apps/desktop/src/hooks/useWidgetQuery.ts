@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
-import { runQuery, QuerySpec, QueryFilter, ArrowTable } from '@parallax/query-client';
+import { runQuery, QuerySpec, QueryFilter, ArrowTable, JoinSpec } from '@parallax/query-client';
 import { useFilterStore } from '../store/filterStore';
 import { useCatalogStore } from '../store/catalogStore';
+import { useRelationshipStore, resolveJoinChain } from '../store/relationshipStore';
 
 export interface UseWidgetQueryResult {
   table: ArrowTable | null;
@@ -17,6 +18,7 @@ export interface UseWidgetQueryResult {
 export function useWidgetQuery(widgetId: string, baseSpec: QuerySpec): UseWidgetQueryResult {
   const { activeFilters } = useFilterStore();
   const { tables } = useCatalogStore();
+  const { relationships } = useRelationshipStore();
 
   const [data, setData] = useState<ArrowTable | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -24,7 +26,7 @@ export function useWidgetQuery(widgetId: string, baseSpec: QuerySpec): UseWidget
   const [lastExecuted, setLastExecuted] = useState<number>(Date.now());
   const [manualTrigger, setManualTrigger] = useState<number>(0);
 
-  // 1. Merge active filters with Self-Filter Exclusion
+  // 1. Merge active filters with Self-Filter Exclusion and Auto-Inject Required Joins
   const { mergedSpec, isFiltered } = useMemo(() => {
     const externalFilters: QueryFilter[] = [];
 
@@ -41,14 +43,39 @@ export function useWidgetQuery(widgetId: string, baseSpec: QuerySpec): UseWidget
       }
     });
 
+    // Auto-resolve any joins required by cross-filters targeting dimension tables
+    const existingJoinedTables = new Set<string>((baseSpec.joins || []).map((j) => j.table));
+    existingJoinedTables.add(baseSpec.table);
+
+    const injectedJoins: JoinSpec[] = [];
+    externalFilters.forEach((filter) => {
+      if (filter.table && !existingJoinedTables.has(filter.table)) {
+        const joinChain = resolveJoinChain(baseSpec.table, filter.table, relationships);
+        joinChain.forEach((j) => {
+          if (!existingJoinedTables.has(j.table)) {
+            existingJoinedTables.add(j.table);
+            injectedJoins.push({
+              table: j.table,
+              fromTable: j.fromTable,
+              on: j.on,
+              type: j.type,
+            });
+          }
+        });
+      }
+    });
+
+    const allJoins = [...(baseSpec.joins || []), ...injectedJoins];
+
     return {
       mergedSpec: {
         ...baseSpec,
+        joins: allJoins.length > 0 ? allJoins : undefined,
         filters: [...(baseSpec.filters || []), ...externalFilters],
       },
       isFiltered: externalFilters.length > 0,
     };
-  }, [widgetId, baseSpec, activeFilters]);
+  }, [widgetId, baseSpec, activeFilters, relationships]);
 
   // 2. Execute DuckDB / Arrow query on filter or spec change
   useEffect(() => {

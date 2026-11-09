@@ -9,13 +9,14 @@ import {
   ArrowUpRight,
   ArrowLeft,
   ChevronRight,
+  AlertTriangle,
 } from 'lucide-react';
 import { WidgetBounds, WidgetConfig, DateTruncInterval } from '../canvas/canvasTypes';
 import { useWidgetQuery } from '../../hooks/useWidgetQuery';
 import { useFilterStore } from '../../store/filterStore';
 import { useCatalogStore } from '../../store/catalogStore';
 import { useMeasureStore } from '../../store/measureStore';
-import { useRelationshipStore } from '../../store/relationshipStore';
+import { useRelationshipStore, resolveJoinChain } from '../../store/relationshipStore';
 import { QuerySpec, QueryFilter } from '@parallax/query-client';
 
 export interface DrillStep {
@@ -219,24 +220,17 @@ export const UniversalChartRenderer: React.FC<UniversalChartRendererProps> = ({
   const querySpec = useMemo<QuerySpec>(() => {
     const table = config.table || tables[0]?.name || 'fact_tasks';
 
-    // Helper to resolve join between base table and any target table using The Constellation relationships
+    // Helper to resolve join between base table and any target table using Constellation relationships (supports multi-hop / Snowflake)
     const resolveDynamicJoins = (targetTable?: string) => {
       if (!targetTable || targetTable === table) return undefined;
-      const found = relationships.find(
-        (r) =>
-          (r.fromTable === table && r.toTable === targetTable) ||
-          (r.toTable === table && r.fromTable === targetTable)
-      );
-      if (found) {
-        if (found.fromTable === table) {
-          return [{ table: found.toTable, on: [found.fromColumn, found.toColumn] as [string, string], type: found.joinType }];
-        } else {
-          return [{ table: found.fromTable, on: [found.toColumn, found.fromColumn] as [string, string], type: found.joinType }];
-        }
-      }
-      // Fallback for default fact_tasks -> dim_projects if default star-schema
-      if (table === 'fact_tasks' && targetTable === 'dim_projects') {
-        return [{ table: 'dim_projects', on: ['project_id', 'project_id'] as [string, string], type: 'LEFT' as const }];
+      const chain = resolveJoinChain(table, targetTable, relationships);
+      if (chain.length > 0) {
+        return chain.map((j) => ({
+          table: j.table,
+          fromTable: j.fromTable,
+          on: j.on,
+          type: j.type,
+        }));
       }
       return undefined;
     };
@@ -329,7 +323,7 @@ export const UniversalChartRenderer: React.FC<UniversalChartRendererProps> = ({
     drillPath,
   ]);
 
-  const { rows, latencyMs } = useWidgetQuery(widget.id, querySpec);
+  const { rows, latencyMs, error } = useWidgetQuery(widget.id, querySpec);
 
   // Helper to format values
   const formatValue = (num: number): string => {
@@ -369,6 +363,19 @@ export const UniversalChartRenderer: React.FC<UniversalChartRendererProps> = ({
     const targetCol = dimField.includes('.') ? dimField.split('.').pop()! : dimField;
     toggleFilter(widget.id, targetTable, targetCol, dimVal);
   };
+
+  // Surface DuckDB compilation & execution errors gracefully
+  if (error) {
+    return (
+      <div ref={containerRef} className="h-full w-full flex flex-col items-center justify-center p-3 text-center font-mono select-none">
+        <AlertTriangle className="w-5 h-5 text-[var(--prism-danger)] mb-1.5 opacity-90 animate-pulse" />
+        <span className="text-[11px] font-bold text-[var(--prism-danger)] tracking-wide uppercase">Query Failed</span>
+        <span className="text-[10px] text-[var(--plx-text-muted)] line-clamp-3 mt-1 max-w-[90%] bg-[var(--plx-surface)]/60 px-2 py-1 rounded border border-[var(--plx-border)] break-all" title={error}>
+          {error}
+        </span>
+      </div>
+    );
+  }
 
   // ----------------------------------------------------
   // RENDERER 1: KPI CARD
@@ -449,11 +456,15 @@ export const UniversalChartRenderer: React.FC<UniversalChartRendererProps> = ({
                 ? `${assignedMeasure.name} by ${effectiveDimensionField}`
                 : `${effectiveDimensionField} vs ${config.aggregation}(${config.metricField})`}
             </span>
-            {drillPath.length > 0 && (
+            {drillPath.length > 0 ? (
               <span className="px-1 py-0.2 rounded text-[8px] bg-[var(--prism-primary)]/15 text-[var(--prism-primary)] font-bold shrink-0">
                 DRILLED
               </span>
-            )}
+            ) : Boolean(getNextDrillTarget(effectiveDimensionField, effectiveDateTrunc)) ? (
+              <span title="Hierarchical drill-down available (double-click to drill)" className="px-1 py-0.2 rounded text-[8px] bg-[var(--prism-secondary)]/15 text-[var(--prism-secondary)] font-medium shrink-0 cursor-help">
+                DRILLABLE
+              </span>
+            ) : null}
           </div>
           <span className="font-mono text-[9px] text-[var(--plx-text-muted)] opacity-70 shrink-0">
             {rows.length} items • {latencyMs.toFixed(2)}ms
@@ -690,11 +701,15 @@ export const UniversalChartRenderer: React.FC<UniversalChartRendererProps> = ({
           <div className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--plx-text-muted)] min-w-0">
             <TrendingUp className="w-3.5 h-3.5 text-[var(--prism-primary)] shrink-0" />
             <span className="truncate">{effectiveDimensionField} Trend</span>
-            {drillPath.length > 0 && (
+            {drillPath.length > 0 ? (
               <span className="px-1 py-0.2 rounded text-[8px] bg-[var(--prism-primary)]/15 text-[var(--prism-primary)] font-bold shrink-0">
                 DRILLED
               </span>
-            )}
+            ) : Boolean(getNextDrillTarget(effectiveDimensionField, effectiveDateTrunc)) ? (
+              <span title="Hierarchical drill-down available (double-click to drill)" className="px-1 py-0.2 rounded text-[8px] bg-[var(--prism-secondary)]/15 text-[var(--prism-secondary)] font-medium shrink-0 cursor-help">
+                DRILLABLE
+              </span>
+            ) : null}
           </div>
           <span className="font-mono text-[9px] text-[var(--plx-text-muted)] opacity-70 shrink-0">
             {rows.length} pts • {latencyMs.toFixed(2)}ms
@@ -1031,11 +1046,15 @@ export const UniversalChartRenderer: React.FC<UniversalChartRendererProps> = ({
           <div className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--plx-text-muted)] min-w-0">
             <PieIcon className="w-3.5 h-3.5 text-[#ec4899] shrink-0" />
             <span className="truncate">{effectiveDimensionField} Breakdown</span>
-            {drillPath.length > 0 && (
+            {drillPath.length > 0 ? (
               <span className="px-1 py-0.2 rounded text-[8px] bg-[var(--prism-primary)]/15 text-[var(--prism-primary)] font-bold shrink-0">
                 DRILLED
               </span>
-            )}
+            ) : Boolean(getNextDrillTarget(effectiveDimensionField, effectiveDateTrunc)) ? (
+              <span title="Hierarchical drill-down available (double-click to drill)" className="px-1 py-0.2 rounded text-[8px] bg-[var(--prism-secondary)]/15 text-[var(--prism-secondary)] font-medium shrink-0 cursor-help">
+                DRILLABLE
+              </span>
+            ) : null}
           </div>
           <span className="font-mono text-[9px] text-[var(--plx-text-muted)] opacity-70 shrink-0">
             Total: {formatValue(total)}

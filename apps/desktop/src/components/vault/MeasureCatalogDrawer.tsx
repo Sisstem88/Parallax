@@ -248,7 +248,7 @@ export const MeasureCatalogDrawer: React.FC = () => {
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     const m = createTimeIntelligenceMeasure(measure.id, 'MOM_GROWTH');
-                                    if (m) setToast(`Created "${m.name}" in The Vault`);
+                                    if (m) setToast(`Created "${m.name}" in Vault`);
                                   }}
                                   className="px-1.5 py-0.5 rounded bg-[var(--plx-card)] hover:bg-[var(--prism-primary)]/20 text-[var(--plx-text)] hover:text-[var(--prism-primary)] border border-[var(--plx-border)] transition-colors cursor-pointer"
                                   title="Create 1-click Month-over-Month Growth %"
@@ -260,7 +260,7 @@ export const MeasureCatalogDrawer: React.FC = () => {
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     const m = createTimeIntelligenceMeasure(measure.id, 'YOY_GROWTH');
-                                    if (m) setToast(`Created "${m.name}" in The Vault`);
+                                    if (m) setToast(`Created "${m.name}" in Vault`);
                                   }}
                                   className="px-1.5 py-0.5 rounded bg-[var(--plx-card)] hover:bg-[var(--prism-primary)]/20 text-[var(--plx-text)] hover:text-[var(--prism-primary)] border border-[var(--plx-border)] transition-colors cursor-pointer"
                                   title="Create 1-click Year-over-Year Growth %"
@@ -272,7 +272,7 @@ export const MeasureCatalogDrawer: React.FC = () => {
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     const m = createTimeIntelligenceMeasure(measure.id, 'YTD');
-                                    if (m) setToast(`Created "${m.name}" in The Vault`);
+                                    if (m) setToast(`Created "${m.name}" in Vault`);
                                   }}
                                   className="px-1.5 py-0.5 rounded bg-[var(--plx-card)] hover:bg-[var(--prism-primary)]/20 text-[var(--plx-text)] hover:text-[var(--prism-primary)] border border-[var(--plx-border)] transition-colors cursor-pointer"
                                   title="Create 1-click Year-to-Date Cumulative Total"

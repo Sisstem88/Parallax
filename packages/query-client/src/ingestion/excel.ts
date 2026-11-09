@@ -101,9 +101,10 @@ export function parseExcelBuffer(buffer: ArrayBuffer | Uint8Array): ExcelWorkboo
           cleanRow[cleanCol] = val.toISOString().slice(0, 10);
         } else if (typeof val === 'string') {
           const trimmed = val.trim();
-          // Check if it's a numeric string (e.g. "123.45" or "100")
-          if (/^-?\d+(\.\d+)?$/.test(trimmed)) {
-            const num = Number(trimmed);
+          // Check if it's a numeric string (handles "$1,250.00", "95,000", "123.45")
+          const cleanNumeric = trimmed.replace(/^[$€£¥]\s?/, '').replace(/,/g, '');
+          if (/^-?\d+(\.\d+)?$/.test(cleanNumeric) && cleanNumeric !== '') {
+            const num = Number(cleanNumeric);
             cleanRow[cleanCol] = isNaN(num) ? trimmed : num;
           } else if (trimmed.toLowerCase() === 'true') {
             cleanRow[cleanCol] = true;
