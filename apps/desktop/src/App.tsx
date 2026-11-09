@@ -8,7 +8,8 @@ import { MeasureCatalogDrawer } from './components/vault/MeasureCatalogDrawer';
 import { MeasureEditorModal } from './components/vault/MeasureEditorModal';
 import { useWorkspaceStore } from './store/workspaceStore';
 import { useThemeStore } from './store/themeStore';
-import { initCatalogPersistence } from './store/catalogStore';
+import { useCatalogStore, initCatalogPersistence } from './store/catalogStore';
+import { useRelationshipStore } from './store/relationshipStore';
 import { Sparkles } from 'lucide-react';
 
 export const App: React.FC = () => {
@@ -16,9 +17,21 @@ export const App: React.FC = () => {
   const { toastMessage } = useThemeStore();
 
   useEffect(() => {
-    initCatalogPersistence().catch((err) => {
-      console.warn('Catalog initialization failed:', err);
-    });
+    initCatalogPersistence()
+      .then(() => {
+        const tables = useCatalogStore.getState().tables;
+        if (tables.length > 1) {
+          const relStore = useRelationshipStore.getState();
+          relStore.ensureNodesExist(tables.map((t) => ({ name: t.name, type: t.type })));
+          relStore.pruneOrphanedRelationships(tables);
+          if (relStore.relationships.length === 0) {
+            relStore.autoDetectRelationships(tables);
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn('Catalog initialization failed:', err);
+      });
   }, []);
 
   return (

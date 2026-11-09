@@ -15,6 +15,7 @@ import {
 import { useCatalogStore } from '../../store/catalogStore';
 import { useRelationshipStore } from '../../store/relationshipStore';
 import { useThemeStore } from '../../store/themeStore';
+import { useWorkspaceStore } from '../../store/workspaceStore';
 import { ModelTableNode } from './ModelTableNode';
 import { RelationshipEdge } from './RelationshipEdge';
 import { RelationshipSettingsModal } from './RelationshipSettingsModal';
@@ -89,14 +90,40 @@ export const TheConstellationView: React.FC = () => {
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const portRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const { activeWorkspace } = useWorkspaceStore();
+  const lastAutoDetectedKeyRef = useRef<string>('');
 
-  // Ensure all loaded catalog tables exist in relationship nodes, and prune any orphaned relationships
+  // Ensure all loaded catalog tables exist in relationship nodes, prune orphaned relationships,
+  // and automatically detect star-schema relationships on load if none exist or if new tables were added
   useEffect(() => {
     if (tables.length > 0) {
       ensureNodesExist(tables.map((t) => ({ name: t.name, type: t.type })));
       pruneOrphanedRelationships(tables);
+
+      if (tables.length > 1) {
+        const currentRels = useRelationshipStore.getState().relationships;
+        const tableKey = tables.map((t) => t.name).sort().join(',');
+
+        // Check if all dimensions have at least one relationship
+        const hasUnlinkedDims = tables.some(
+          (t) =>
+            t.type !== 'fact' &&
+            !t.name.startsWith('fact') &&
+            !currentRels.some((r) => r.fromTable === t.name || r.toTable === t.name)
+        );
+
+        const needsAutoDetect =
+          currentRels.length === 0 ||
+          hasUnlinkedDims ||
+          lastAutoDetectedKeyRef.current !== tableKey;
+
+        if (needsAutoDetect && lastAutoDetectedKeyRef.current !== `${tableKey}:done`) {
+          lastAutoDetectedKeyRef.current = `${tableKey}:done`;
+          autoDetectRelationships(tables);
+        }
+      }
     }
-  }, [tables, ensureNodesExist, pruneOrphanedRelationships]);
+  }, [tables, activeWorkspace, ensureNodesExist, pruneOrphanedRelationships, autoDetectRelationships]);
 
   // Convert screen coordinates to canvas coordinate space
   const screenToCanvas = useCallback(

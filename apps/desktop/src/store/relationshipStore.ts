@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { TableSummary } from './catalogStore';
+import type { TableSummary } from './catalogStore.ts';
 
 export interface TableNodePosition {
   tableName: string;
@@ -215,8 +215,14 @@ export const useRelationshipStore = create<RelationshipState>()(
 
       autoLayoutStarSchema: (tableList) => {
         const newNodes: Record<string, TableNodePosition> = {};
-        const facts = tableList.filter((t) => t.type === 'fact' || t.name.startsWith('fact'));
-        const dims = tableList.filter((t) => t.type !== 'fact' && !t.name.startsWith('fact'));
+        let facts = tableList.filter((t) => t.type === 'fact' || t.name.startsWith('fact'));
+        let dims = tableList.filter((t) => t.type !== 'fact' && !t.name.startsWith('fact'));
+
+        // If no table is marked as fact, treat the first table as the central anchor
+        if (facts.length === 0 && tableList.length > 0) {
+          facts = [tableList[0]];
+          dims = tableList.slice(1);
+        }
 
         // Center Fact table(s)
         const centerX = 540;
@@ -293,17 +299,41 @@ export const useRelationshipStore = create<RelationshipState>()(
       },
 
       autoDetectRelationships: (tables: TableSummary[]) => {
-        const facts = tables.filter((t) => t.type === 'fact' || t.name.startsWith('fact'));
-        const dims = tables.filter((t) => t.type !== 'fact' && !t.name.startsWith('fact'));
+        let facts = tables.filter((t) => t.type === 'fact' || t.name.startsWith('fact'));
+        let dims = tables.filter((t) => t.type !== 'fact' && !t.name.startsWith('fact'));
         let addedCount = 0;
+
+        // If no table is explicitly marked as fact, heuristically determine anchor/fact table:
+        // Table with the most FK-like columns or highest row count is the Fact table
+        if (facts.length === 0 && tables.length > 1) {
+          const sorted = [...tables].sort((a, b) => {
+            const aFks = a.columns.filter(
+              (c) => c.isForeignKey || c.name.endsWith('_id') || c.name.endsWith('_key')
+            ).length;
+            const bFks = b.columns.filter(
+              (c) => c.isForeignKey || c.name.endsWith('_id') || c.name.endsWith('_key')
+            ).length;
+            if (bFks !== aFks) return bFks - aFks;
+            return b.rowCount - a.rowCount;
+          });
+          facts = [sorted[0]];
+          dims = sorted.slice(1);
+        }
 
         facts.forEach((fact) => {
           dims.forEach((dim) => {
+            if (fact.name === dim.name) return;
+
             // Find the single best join key between fact and dim to avoid duplicate/overlapping wires
             let bestMatch: { factCol: string; dimCol: string } | null = null;
+            const dimBase = dim.name.replace(/^dim_/, '').replace(/s$/, '').toLowerCase();
 
             for (const factCol of fact.columns) {
+              const fName = factCol.name.toLowerCase();
+
               for (const dimCol of dim.columns) {
+                const dName = dimCol.name.toLowerCase();
+
                 // Rule 1: Explicit FK target reference (e.g. fact.customer_id references dim_customers.customer_id)
                 if (
                   factCol.fkTarget === `${dim.name}.${dimCol.name}` ||
@@ -313,33 +343,55 @@ export const useRelationshipStore = create<RelationshipState>()(
                   break;
                 }
 
-                // Rule 2: Dimension primary key matches fact column name (e.g. customer_id == customer_id where dimCol is PK)
+                // Rule 2: Dimension primary key matches fact column name
+                if (dimCol.isPrimaryKey && fName === dName) {
+                  bestMatch = { factCol: factCol.name, dimCol: dimCol.name };
+                  break;
+                }
+
+                // Rule 3: Dimension table base name + _id or _key matches fact column (e.g. dim_products -> product_id)
                 if (
-                  dimCol.isPrimaryKey &&
-                  factCol.name.toLowerCase() === dimCol.name.toLowerCase()
+                  (dimCol.isPrimaryKey || dName === fName) &&
+                  (fName === `${dimBase}_id` ||
+                    fName === `${dimBase}_key` ||
+                    fName === `${dimBase}id` ||
+                    fName === `${dimBase}key`)
                 ) {
                   bestMatch = { factCol: factCol.name, dimCol: dimCol.name };
                   break;
                 }
 
-                // Rule 3: Dimension table base name + _id matches fact column (e.g. dim_products -> product_id)
-                const dimBase = dim.name.replace(/^dim_/, '').replace(/s$/, '').toLowerCase();
+                // Rule 4: Dimension primary key is 'id' or 'key' and fact column ends with that table's base name + id/key
                 if (
                   dimCol.isPrimaryKey &&
-                  factCol.name.toLowerCase() === `${dimBase}_id`
+                  (dName === 'id' || dName === 'key') &&
+                  (fName === `${dimBase}_id` || fName === `${dimBase}_key`)
                 ) {
                   bestMatch = { factCol: factCol.name, dimCol: dimCol.name };
                   break;
                 }
 
-                // Rule 4: Matching column name ending with _id or _key or matching date
+                // Rule 5: Matching column name ending with _id, _key, _code, or containing date/time
                 if (
                   !bestMatch &&
-                  factCol.name.toLowerCase() === dimCol.name.toLowerCase() &&
-                  (factCol.name.endsWith('_id') ||
-                    factCol.name.endsWith('_key') ||
-                    factCol.name === 'id' ||
-                    factCol.name === 'order_date')
+                  fName === dName &&
+                  (fName.endsWith('_id') ||
+                    fName.endsWith('_key') ||
+                    fName.endsWith('_code') ||
+                    fName.includes('date') ||
+                    fName.includes('time') ||
+                    fName === 'id' ||
+                    fName === 'key')
+                ) {
+                  bestMatch = { factCol: factCol.name, dimCol: dimCol.name };
+                }
+
+                // Rule 6: Identical column name between Fact and Dimension (fallback)
+                if (
+                  !bestMatch &&
+                  fName === dName &&
+                  factCol.type === dimCol.type &&
+                  !['quantity', 'amount', 'total', 'price', 'value', 'count', 'sum'].includes(fName)
                 ) {
                   bestMatch = { factCol: factCol.name, dimCol: dimCol.name };
                 }

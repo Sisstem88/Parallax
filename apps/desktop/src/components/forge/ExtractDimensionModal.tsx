@@ -20,7 +20,7 @@ export const ExtractDimensionModal: React.FC<ExtractDimensionModalProps> = ({
   onClose,
 }) => {
   const { tables, extractDimension } = useCatalogStore();
-  const { addRelationship, ensureNodesExist, autoLayoutStarSchema } = useRelationshipStore();
+  const { addRelationship, ensureNodesExist, autoLayoutStarSchema, autoDetectRelationships } = useRelationshipStore();
   const { setToast } = useThemeStore();
 
   const sourceTable = tables.find((t) => t.name === tableName);
@@ -157,10 +157,7 @@ export const ExtractDimensionModal: React.FC<ExtractDimensionModalProps> = ({
       if (autoWire) {
         const latestTables = useCatalogStore.getState().tables;
         useRelationshipStore.getState().pruneOrphanedRelationships(latestTables);
-        ensureNodesExist([
-          { name: tableName, type: 'fact' },
-          { name: res.newTableName || dimName, type: 'dimension' },
-        ]);
+        ensureNodesExist(latestTables.map((t) => ({ name: t.name, type: t.type })));
         addRelationship({
           fromTable: tableName,
           fromColumn: primaryKey,
@@ -169,7 +166,8 @@ export const ExtractDimensionModal: React.FC<ExtractDimensionModalProps> = ({
           cardinality: 'N:1',
           joinType: 'LEFT',
         });
-        autoLayoutStarSchema(latestTables);
+        autoDetectRelationships(latestTables);
+        autoLayoutStarSchema(latestTables.map((t) => ({ name: t.name, type: t.type })));
       }
 
       setToast(

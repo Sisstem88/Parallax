@@ -8,6 +8,6 @@
     "build": "pnpm --filter parallax-desktop build",
     "build:desktop": "pnpm --filter parallax-desktop build",
     "preview": "pnpm --filter parallax-desktop preview",
-    "test": "node --experimental-strip-types --test packages/query-client/test/*.test.ts"
+    "test": "node --localstorage-file=/tmp/node-localstorage.json --experimental-strip-types --test packages/query-client/test/*.test.ts apps/desktop/test/*.test.ts"
   }
 }
