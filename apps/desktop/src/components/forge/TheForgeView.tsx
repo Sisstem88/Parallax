@@ -121,7 +121,7 @@ export const TheForgeView: React.FC = () => {
               <Database className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
             </div>
             <div>
-              <span className="font-display font-semibold text-xs tracking-wide">The Forge Catalog</span>
+              <span className="font-display font-semibold text-xs tracking-wide">Forge Catalog</span>
               <div className="font-mono text-[9px] text-[var(--plx-text-muted)]">DuckDB Engine Session</div>
             </div>
           </div>

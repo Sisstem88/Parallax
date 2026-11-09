@@ -270,9 +270,9 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
   };
 
   const tabs: { id: WorkspaceId; label: string; icon: React.FC<{ className?: string }> }[] = [
-    { id: 'forge', label: 'The Forge', icon: Database },
-    { id: 'constellation', label: 'The Constellation', icon: GitFork },
-    { id: 'lens', label: 'The Lens', icon: LayoutDashboard },
+    { id: 'forge', label: 'Forge', icon: Database },
+    { id: 'constellation', label: 'Constellation', icon: GitFork },
+    { id: 'lens', label: 'Lens', icon: LayoutDashboard },
   ];
 
   return (
@@ -430,7 +430,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                   <Compass className="w-4 h-4 text-[var(--prism-primary)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
                   <div>
                     <div className="text-xs font-semibold text-[var(--prism-primary)]">
-                      Showcase Dashboard (The Lens)
+                      Showcase Dashboard (Lens)
                     </div>
                     <div className="text-[10px] text-[var(--plx-text-muted)]">
                       Mission Velocity, Orbital Radar, Throughput & Task Stream
@@ -665,7 +665,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                 <div className="flex items-center gap-2">
                   <Calculator className="w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
                   <div>
-                    <div className="font-semibold text-xs text-[var(--plx-text)]">The Vault</div>
+                    <div className="font-semibold text-xs text-[var(--plx-text)]">Vault</div>
                     <div className="text-[10px] text-[var(--plx-text-muted)]">Metric & measure catalog</div>
                   </div>
                 </div>

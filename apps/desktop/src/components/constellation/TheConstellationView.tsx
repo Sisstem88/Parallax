@@ -506,7 +506,7 @@ export const TheConstellationView: React.FC = () => {
           <div className="flex items-center gap-2">
             <GitFork className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
             <span className="font-display font-semibold text-xs tracking-wide text-[var(--plx-text)]">
-              The Constellation
+              Constellation
             </span>
           </div>
           <span className="text-[var(--plx-border)] text-xs">/</span>

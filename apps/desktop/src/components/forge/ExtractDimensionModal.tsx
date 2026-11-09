@@ -360,7 +360,7 @@ export const ExtractDimensionModal: React.FC<ExtractDimensionModalProps> = ({
               <div>
                 <div className="flex items-center gap-1.5">
                   <span className="font-semibold text-xs text-[var(--plx-text)]">
-                    Auto-Wire 1:N Relational Join in The Constellation
+                    Auto-Wire 1:N Relational Join in Constellation
                   </span>
                   <span className="px-1 py-0.2 rounded bg-[var(--prism-success)]/15 text-[var(--prism-success)] text-[9px] font-bold">
                     RECOMMENDED

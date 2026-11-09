@@ -77,7 +77,7 @@ export const MeasureCatalogDrawer: React.FC = () => {
             </div>
             <div>
               <h3 className="font-display font-semibold text-sm text-[var(--plx-text)] tracking-wide flex items-center gap-1.5">
-                <span>The Metric Vault</span>
+                <span>Metric Vault</span>
                 <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[var(--plx-surface)] border border-[var(--plx-border)] text-[var(--prism-primary)] font-bold">
                   {measureList.length}
                 </span>
