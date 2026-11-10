@@ -17,7 +17,7 @@ export interface UseWidgetQueryResult {
 
 export function useWidgetQuery(widgetId: string, baseSpec: QuerySpec): UseWidgetQueryResult {
   const { activeFilters } = useFilterStore();
-  const { tables } = useCatalogStore();
+  const { isInitialized } = useCatalogStore();
   const { relationships } = useRelationshipStore();
 
   const [data, setData] = useState<ArrowTable | null>(null);
@@ -77,8 +77,9 @@ export function useWidgetQuery(widgetId: string, baseSpec: QuerySpec): UseWidget
     };
   }, [widgetId, baseSpec, activeFilters, relationships]);
 
-  // 2. Execute DuckDB / Arrow query on filter or spec change
+  // 2. Execute DuckDB / Arrow query on filter or spec change (only once catalog is initialized in DuckDB)
   useEffect(() => {
+    if (!isInitialized) return;
     let isCancelled = false;
     setIsLoading(true);
 
@@ -101,7 +102,7 @@ export function useWidgetQuery(widgetId: string, baseSpec: QuerySpec): UseWidget
     return () => {
       isCancelled = true;
     };
-  }, [mergedSpec, manualTrigger, tables]);
+  }, [mergedSpec, manualTrigger, isInitialized]);
 
   return {
     table: data,

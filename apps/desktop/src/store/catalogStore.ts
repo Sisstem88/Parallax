@@ -270,6 +270,7 @@ interface CatalogState {
   selectedTableName: string | null;
   activeInspectorView: 'data' | 'schema';
   isIngesting: boolean;
+  isInitialized: boolean;
   filterQuery: string;
 
   // Actions
@@ -288,6 +289,7 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
   selectedTableName: 'fact_tasks',
   activeInspectorView: 'data',
   isIngesting: false,
+  isInitialized: false,
   filterQuery: '',
 
   selectTable: (name) => set({ selectedTableName: name }),
@@ -760,6 +762,7 @@ export async function initCatalogPersistence(): Promise<void> {
       useCatalogStore.setState({
         tables: savedTables,
         selectedTableName: savedTables[0].name,
+        isInitialized: true,
       });
       return;
     }
@@ -774,6 +777,7 @@ export async function initCatalogPersistence(): Promise<void> {
   useCatalogStore.setState({
     tables: [...INITIAL_TABLES],
     selectedTableName: INITIAL_TABLES[0].name,
+    isInitialized: true,
   });
 }
 
