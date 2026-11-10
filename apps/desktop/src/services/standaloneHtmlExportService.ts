@@ -1,6 +1,6 @@
-import { CanvasPage } from '../components/canvas/canvasTypes';
-import { TableSummary } from '../store/catalogStore';
-import { ParallaxEngine } from '@parallax/query-client';
+import type { CanvasPage } from '../components/canvas/canvasTypes.ts';
+import type { TableSummary } from '../store/catalogStore.ts';
+import { ParallaxEngine } from '../../../../packages/query-client/src/index.ts';
 
 export interface StandaloneExportOptions {
   projectName: string;
@@ -880,6 +880,423 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
       white-space: nowrap;
     }
+
+    /* Living Scenario & Toolbar Styles */
+    .header-action-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-size: 11px;
+      font-weight: 500;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .header-action-btn:hover {
+      background: var(--card-hover);
+      border-color: var(--primary);
+      color: var(--primary);
+      box-shadow: 0 0 10px var(--primary-glow);
+    }
+
+    .scenario-banner {
+      background: rgba(56, 189, 248, 0.1);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 8px 32px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .scenario-tag {
+      background: var(--primary);
+      color: var(--bg);
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 9px;
+      letter-spacing: 0.6px;
+    }
+    .scenario-toggle-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--primary);
+      border-radius: 6px;
+      padding: 3px 10px;
+      cursor: pointer;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      transition: all 0.15s ease;
+    }
+    .scenario-toggle-btn:hover {
+      background: var(--card-hover);
+      border-color: var(--primary);
+    }
+    .scenario-revert-btn {
+      background: transparent;
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      color: var(--prism-danger);
+      border-radius: 6px;
+      padding: 3px 10px;
+      cursor: pointer;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      margin-left: auto;
+      transition: all 0.15s ease;
+    }
+    .scenario-revert-btn:hover {
+      background: rgba(248, 113, 113, 0.2);
+    }
+
+    .drag-drop-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 15, 25, 0.9);
+      backdrop-filter: blur(8px);
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border: 3px dashed var(--primary);
+      margin: 12px;
+      border-radius: 16px;
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+    .drag-drop-overlay.active {
+      display: flex;
+    }
+    .drag-drop-box {
+      text-align: center;
+      color: var(--text);
+    }
+    .drag-icon {
+      font-size: 48px;
+      margin-bottom: 8px;
+    }
+    .drag-drop-box h3 {
+      font-size: 20px;
+      color: var(--primary);
+      margin: 0 0 6px 0;
+      font-family: var(--font);
+    }
+    .drag-drop-box p {
+      color: var(--text-muted);
+      font-size: 12px;
+      font-family: var(--font-mono);
+      margin: 0;
+    }
+
+    .scenario-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(6px);
+      z-index: 10000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .scenario-modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 520px;
+      padding: 24px;
+      box-shadow: 0 24px 48px rgba(0,0,0,0.6);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .scenario-modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--primary);
+    }
+    .scenario-meta-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .scenario-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .scenario-option-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .scenario-option-btn:hover {
+      background: var(--card-hover);
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+    .scenario-option-title {
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+    .scenario-option-desc {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+
+    /* Slicers CSS */
+    .slicer-category-container, .slicer-date-container {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      height: 100%;
+    }
+    .slicer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .slicer-clear-btn {
+      background: transparent;
+      border: none;
+      color: var(--primary);
+      cursor: pointer;
+      font-size: 10px;
+    }
+    .slicer-pills-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      overflow-y: auto;
+      max-height: 180px;
+    }
+    .slicer-pill {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .slicer-pill:hover {
+      border-color: var(--primary);
+      color: var(--text);
+    }
+    .slicer-pill.active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: var(--primary);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .slicer-pill-count {
+      font-size: 9px;
+      opacity: 0.7;
+    }
+    .slicer-date-inputs {
+      display: flex;
+      gap: 8px;
+    }
+    .date-input-group {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--text-muted);
+    }
+    .date-input-group input {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 4px 6px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+    }
+    .date-quick-chips {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .date-chip {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .date-chip:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* Pivot Table CSS */
+    .pivot-wrapper {
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .pivot-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+    }
+    .pivot-corner {
+      text-align: left;
+      background: var(--surface);
+      position: sticky;
+      left: 0;
+      top: 0;
+      z-index: 3;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .pivot-col-header {
+      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .pivot-row-header {
+      text-align: left;
+      background: var(--surface);
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      color: var(--text);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .pivot-cell {
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      transition: background 0.15s ease;
+    }
+    .pivot-total {
+      font-weight: 700;
+      color: var(--primary);
+      background: rgba(56, 189, 248, 0.05);
+    }
+    .param-slider-wrap {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      padding: 10px 4px;
+      gap: 12px;
+      font-family: var(--font-mono);
+    }
+    .param-slider-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .param-badge {
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(129, 140, 248, 0.12);
+      border: 1px solid rgba(129, 140, 248, 0.3);
+      color: var(--secondary);
+      font-size: 9px;
+    }
+    .param-hero-val {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--primary);
+      text-align: center;
+      text-shadow: 0 0 16px rgba(56, 189, 248, 0.3);
+    }
+    .param-hero-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-align: center;
+      margin-top: 2px;
+    }
+    .param-range-input {
+      width: 100%;
+      height: 6px;
+      border-radius: 4px;
+      appearance: none;
+      background: var(--border);
+      outline: none;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+    .param-ticks {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .param-preset-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 9px;
+      cursor: pointer;
+    }
+    .param-preset-btn:hover {
+      border-color: var(--primary);
+      color: var(--text);
+    }
   </style>
 </head>
 <body>
@@ -930,12 +1347,24 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       </div>
     </div>
     <div class="header-meta">
+      <button class="header-action-btn" onclick="triggerScenarioFileInput()" title="Upload or drop CSV to compare scenarios">📥 Drop / Upload CSV</button>
+      <input type="file" id="scenario-file-input" accept=".csv" style="display:none;" onchange="handleScenarioFileSelect(event)" />
+      <button class="header-action-btn" onclick="toggleReportTheme()" title="Toggle Dark/Light Mode" id="theme-toggle-btn">☀️ / 🌙</button>
       <span>${escapeHtml(new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }))}</span>
     </div>
   </header>
   `
       : ''
   }
+
+  <!-- Living Scenario Banner -->
+  <div class="scenario-banner" id="scenario-banner" style="display:none;">
+    <span class="scenario-tag">SCENARIO ACTIVE</span>
+    <span id="scenario-filename" style="font-weight:600; color:var(--text);"></span>
+    <span id="scenario-details" style="color:var(--text-muted);"></span>
+    <button class="scenario-toggle-btn" id="scenario-toggle-btn" onclick="toggleScenarioView()" style="display:none;">👁️ View Baseline</button>
+    <button class="scenario-revert-btn" onclick="revertToBaseline()">✕ Revert to Baseline</button>
+  </div>
 
   <div class="active-filters-bar" id="active-filters-bar">
     <span class="filter-label">Active Filters:</span>
@@ -947,13 +1376,31 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
   <main class="canvas" id="canvas-container"></main>
   <div id="chart-tooltip"></div>
 
+  <!-- Drag & Drop Fullscreen Overlay -->
+  <div id="drag-drop-overlay" class="drag-drop-overlay">
+    <div class="drag-drop-box">
+      <div class="drag-icon">📥</div>
+      <h3>Drop CSV to Load Scenario</h3>
+      <p>Instantly recalculate and compare this report with new data offline</p>
+    </div>
+  </div>
+  <div id="scenario-modal-container"></div>
+
   <script>
     // Embedded Self-Contained Project Payload
     window.__PARALLAX_DATA__ = ${payloadJson};
 
+    // Immutably preserve baseline data for instant offline scenario comparisons & reverts
+    window.__PARALLAX_BASELINE_DATA__ = JSON.parse(JSON.stringify(window.__PARALLAX_DATA__.data));
+    let activeScenarioName = null;
+    let isShowingScenario = false;
+    let scenarioTableData = null;
+    let scenarioTargetTable = null;
+
     // Global Interactive State
     let activePageId = window.__PARALLAX_DATA__.pages[0]?.id || 'page-1';
     const activeFilters = {};
+    const activeParameters = {};
     let tableSearchQuery = '';
     let tableSortCol = 'task_id';
     let tableSortAsc = true;
@@ -962,9 +1409,271 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     let radarSweepActive = true;
 
     function init() {
+      setupDragDrop();
       renderTabs();
       renderActivePage();
       updateActiveFiltersBanner();
+    }
+
+    // --- Scenario Dropzone & CSV Engine ---
+    function setupDragDrop() {
+      const overlay = document.getElementById('drag-drop-overlay');
+      let dragCounter = 0;
+
+      window.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragCounter++;
+        if (overlay) overlay.classList.add('active');
+      });
+
+      window.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragCounter--;
+        if (dragCounter <= 0 && overlay) {
+          overlay.classList.remove('active');
+          dragCounter = 0;
+        }
+      });
+
+      window.addEventListener('dragover', (e) => {
+        e.preventDefault();
+      });
+
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragCounter = 0;
+        if (overlay) overlay.classList.remove('active');
+
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          const file = e.dataTransfer.files[0];
+          if (file.name.toLowerCase().endsWith('.csv')) {
+            processScenarioFile(file);
+          } else {
+            alert('Please drop a valid .csv file to test scenarios.');
+          }
+        }
+      });
+    }
+
+    function triggerScenarioFileInput() {
+      const input = document.getElementById('scenario-file-input');
+      if (input) input.click();
+    }
+
+    function handleScenarioFileSelect(e) {
+      if (e.target.files && e.target.files.length > 0) {
+        processScenarioFile(e.target.files[0]);
+        e.target.value = '';
+      }
+    }
+
+    function processScenarioFile(file) {
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const text = evt.target.result;
+        const parsed = parseCsvString(text);
+        if (!parsed || parsed.rows.length === 0) {
+          alert('Could not parse valid records from CSV: ' + file.name);
+          return;
+        }
+        showScenarioImportModal(file.name, parsed);
+      };
+      reader.readAsText(file);
+    }
+
+    // High-performance, RFC-4180 compliant CSV parser
+    function parseCsvString(text) {
+      const lines = [];
+      let row = [];
+      let cell = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        const next = text[i + 1];
+
+        if (c === '"') {
+          if (inQuotes && next === '"') {
+            cell += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (c === ',' && !inQuotes) {
+          row.push(cell.trim());
+          cell = '';
+        } else if ((c === '\\r' || c === '\\n') && !inQuotes) {
+          if (c === '\\r' && next === '\\n') i++;
+          row.push(cell.trim());
+          if (row.length > 0 && (row.length > 1 || row[0] !== '')) {
+            lines.push(row);
+          }
+          row = [];
+          cell = '';
+        } else {
+          cell += c;
+        }
+      }
+      if (cell !== '' || row.length > 0) {
+        row.push(cell.trim());
+        if (row.length > 0 && (row.length > 1 || row[0] !== '')) {
+          lines.push(row);
+        }
+      }
+
+      if (lines.length < 2) return null;
+      const headers = lines[0].map(h => h.replace(/^["']|["']$/g, '').trim().toLowerCase().replace(/\s+/g, '_'));
+      const parsedRows = [];
+
+      for (let r = 1; r < lines.length; r++) {
+        const rowVals = lines[r];
+        const obj = {};
+        headers.forEach((h, idx) => {
+          let val = rowVals[idx];
+          if (val === undefined || val === null || val === '') {
+            obj[h] = null;
+          } else {
+            const cleanNum = String(val).replace(/^[$€£¥]\s?/, '').replace(/,/g, '');
+            if (/^-?\d+(\.\d+)?$/.test(cleanNum) && cleanNum !== '') {
+              obj[h] = Number(cleanNum);
+            } else if (val.toLowerCase() === 'true') {
+              obj[h] = true;
+            } else if (val.toLowerCase() === 'false') {
+              obj[h] = false;
+            } else {
+              obj[h] = val;
+            }
+          }
+        });
+        parsedRows.push(obj);
+      }
+
+      return { headers, rows: parsedRows };
+    }
+
+    function showScenarioImportModal(filename, parsed) {
+      const modalWrap = document.getElementById('scenario-modal-container');
+      const tableNames = Object.keys(window.__PARALLAX_DATA__.data);
+      
+      let tableOptions = '';
+      tableNames.forEach(t => {
+        const count = window.__PARALLAX_DATA__.data[t]?.length || 0;
+        tableOptions += '<option value="' + escapeHtml(t) + '">' + escapeHtml(t) + ' (' + count.toLocaleString() + ' baseline rows)</option>';
+      });
+
+      modalWrap.innerHTML = '<div class="scenario-modal-backdrop" onclick="closeScenarioModal()">' +
+        '<div class="scenario-modal" onclick="event.stopPropagation()">' +
+          '<div class="scenario-modal-title">📥 Scenario Data Imported</div>' +
+          '<div class="scenario-meta-box">' +
+            '<div><b>File:</b> ' + escapeHtml(filename) + '</div>' +
+            '<div><b>Records:</b> ' + parsed.rows.length.toLocaleString() + ' rows parsed</div>' +
+            '<div><b>Detected Columns:</b> ' + escapeHtml(parsed.headers.slice(0, 7).join(', ')) + (parsed.headers.length > 7 ? '...' : '') + '</div>' +
+          '</div>' +
+          '<div style="font-size:12px; font-weight:600; margin-top:4px;">Target Table to Update:</div>' +
+          '<select id="scenario-target-table-select" style="background:var(--card); border:1px solid var(--border); border-radius:6px; padding:8px; color:var(--text); font-family:var(--font-mono); font-size:11px;">' +
+            tableOptions +
+          '</select>' +
+          '<div class="scenario-options">' +
+            '<button class="scenario-option-btn" onclick="executeScenarioApply(\\'swap\\', \\'' + escapeHtml(filename).replace(/'/g, "\\'") + '\\')">' +
+              '<div class="scenario-option-title">⚡ Swap Table Data</div>' +
+              '<div class="scenario-option-desc">Replace active table with this new dataset to test all charts against it.</div>' +
+            '</button>' +
+            '<button class="scenario-option-btn" onclick="executeScenarioApply(\\'compare\\', \\'' + escapeHtml(filename).replace(/'/g, "\\'") + '\\')">' +
+              '<div class="scenario-option-title">📊 Scenario Comparison Mode</div>' +
+              '<div class="scenario-option-desc">Load as a scenario with a 1-click toggle to switch between Baseline and Scenario.</div>' +
+            '</button>' +
+            '<button class="scenario-option-btn" onclick="executeScenarioApply(\\'append\\', \\'' + escapeHtml(filename).replace(/'/g, "\\'") + '\\')">' +
+              '<div class="scenario-option-title">➕ Append to Table</div>' +
+              '<div class="scenario-option-desc">Add these new records to the current baseline dataset.</div>' +
+            '</button>' +
+          '</div>' +
+          '<div style="display:flex; justify-content:flex-end; margin-top:6px;">' +
+            '<button class="header-action-btn" onclick="closeScenarioModal()">Cancel</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+      window.__PENDING_SCENARIO_PARSED__ = parsed;
+    }
+
+    function closeScenarioModal() {
+      const modalWrap = document.getElementById('scenario-modal-container');
+      if (modalWrap) modalWrap.innerHTML = '';
+      window.__PENDING_SCENARIO_PARSED__ = null;
+    }
+
+    function executeScenarioApply(mode, filename) {
+      const parsed = window.__PENDING_SCENARIO_PARSED__;
+      const select = document.getElementById('scenario-target-table-select');
+      const targetTable = select ? select.value : Object.keys(window.__PARALLAX_DATA__.data)[0];
+      if (!parsed || !targetTable) return;
+
+      scenarioTargetTable = targetTable;
+      activeScenarioName = filename;
+      scenarioTableData = parsed.rows;
+
+      if (mode === 'swap' || mode === 'compare') {
+        window.__PARALLAX_DATA__.data[targetTable] = parsed.rows;
+        isShowingScenario = true;
+      } else if (mode === 'append') {
+        const cur = window.__PARALLAX_DATA__.data[targetTable] || [];
+        window.__PARALLAX_DATA__.data[targetTable] = [...cur, ...parsed.rows];
+        isShowingScenario = true;
+      }
+
+      closeScenarioModal();
+      showScenarioBanner(filename, parsed.rows.length, mode);
+      refreshWidgets();
+      updateActiveFiltersBanner();
+    }
+
+    function showScenarioBanner(filename, rowCount, mode) {
+      const banner = document.getElementById('scenario-banner');
+      const nameEl = document.getElementById('scenario-filename');
+      const detailsEl = document.getElementById('scenario-details');
+      const toggleBtn = document.getElementById('scenario-toggle-btn');
+
+      if (banner && nameEl && detailsEl) {
+        banner.style.display = 'flex';
+        nameEl.textContent = filename;
+        detailsEl.textContent = '• ' + rowCount.toLocaleString() + ' rows (' + mode.toUpperCase() + ' on ' + scenarioTargetTable + ')';
+        if (toggleBtn) {
+          toggleBtn.style.display = mode === 'compare' ? 'inline-block' : 'none';
+          toggleBtn.textContent = '👁️ View Baseline';
+        }
+      }
+    }
+
+    function toggleScenarioView() {
+      if (!activeScenarioName || !scenarioTargetTable || !scenarioTableData) return;
+      isShowingScenario = !isShowingScenario;
+      if (isShowingScenario) {
+        window.__PARALLAX_DATA__.data[scenarioTargetTable] = scenarioTableData;
+      } else {
+        window.__PARALLAX_DATA__.data[scenarioTargetTable] = window.__PARALLAX_BASELINE_DATA__[scenarioTargetTable];
+      }
+      const toggleBtn = document.getElementById('scenario-toggle-btn');
+      if (toggleBtn) {
+        toggleBtn.textContent = isShowingScenario ? '👁️ View Baseline' : '👁️ View Scenario';
+      }
+      refreshWidgets();
+    }
+
+    function revertToBaseline() {
+      window.__PARALLAX_DATA__.data = JSON.parse(JSON.stringify(window.__PARALLAX_BASELINE_DATA__));
+      activeScenarioName = null;
+      isShowingScenario = false;
+      scenarioTableData = null;
+      scenarioTargetTable = null;
+      const banner = document.getElementById('scenario-banner');
+      if (banner) banner.style.display = 'none';
+      refreshWidgets();
+    }
+
+    function toggleReportTheme() {
+      const isLight = document.documentElement.classList.toggle('light');
+      const btn = document.getElementById('theme-toggle-btn');
+      if (btn) btn.textContent = isLight ? '☀️ Light' : '🌙 Dark';
     }
 
     function renderTabs() {
@@ -1062,6 +1771,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       }
 
       if (chartType === 'kpi') return { colSpan: 4, height: 230 };
+      if (chartType === 'slider_parameter') return { colSpan: 4, height: 180 };
       if (chartType.includes('slicer')) return { colSpan: 4, height: 160 };
       if (chartType === 'radar') return { colSpan: 5, height: 390 };
       if (chartType === 'table' || chartType === 'pivot_matrix') return { colSpan: 7, height: 390 };
@@ -1139,8 +1849,19 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         case 'donut':
           renderDonut(widget, rows, container, tableName);
           break;
-        case 'table':
+        case 'slicer_category':
+          renderCategorySlicer(widget, rows, container, tableName);
+          break;
+        case 'slicer_date':
+          renderDateSlicer(widget, rows, container, tableName);
+          break;
         case 'pivot_matrix':
+          renderPivotMatrix(widget, rows, container, tableName);
+          break;
+        case 'slider_parameter':
+          renderParameterSlider(widget, container);
+          break;
+        case 'table':
           renderTable(widget, rows, container, tableName);
           break;
         default:
@@ -1185,6 +1906,12 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         val = rows.length ? Math.max(...rows.map(r => Number(resolveFieldValue(r, tableName, measureField)) || 0)) : 0;
       } else {
         val = rows.reduce((sum, r) => sum + (Number(resolveFieldValue(r, tableName, measureField)) || 0), 0);
+      }
+
+      const activeParamVals = Object.values(activeParameters);
+      if (activeParamVals.length > 0 && typeof val === 'number') {
+        const paramMultiplier = activeParamVals[0];
+        val = val * paramMultiplier;
       }
 
       const formatted = typeof val === 'number' && val >= 1000 ? val.toLocaleString(undefined, { maximumFractionDigits: 1 }) : (typeof val === 'number' ? val.toFixed(1).replace(/\\.0$/, '') : String(val));
@@ -1630,6 +2357,173 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       container.innerHTML = html;
     }
 
+    // 6. CATEGORY FILTER SLICER
+    function renderCategorySlicer(widget, rows, container, tableName) {
+      const field = widget.config?.dimensionField || 'status';
+      const cleanField = field.includes('.') ? field.split('.').pop() : field;
+      
+      const counts = {};
+      rows.forEach(r => {
+        const val = String(resolveFieldValue(r, tableName, field) ?? 'Unknown');
+        counts[val] = (counts[val] || 0) + 1;
+      });
+
+      const activeFilter = activeFilters[field];
+      const selectedSet = activeFilter?.selected || new Set();
+
+      let html = '<div class="slicer-category-container">' +
+        '<div class="slicer-header">' +
+          '<span class="slicer-title">' + escapeHtml(cleanField.replace(/_/g, ' ').toUpperCase()) + '</span>' +
+          '<button class="slicer-clear-btn" onclick="clearFilter(\\'' + field + '\\')">Reset</button>' +
+        '</div>' +
+        '<div class="slicer-pills-list">';
+
+      Object.entries(counts).forEach(([val, count]) => {
+        const isSelected = selectedSet.has(val);
+        html += '<button class="slicer-pill' + (isSelected ? ' active' : '') + '" onclick="toggleFilter(\\'' + field + '\\', \\'' + escapeHtml(val).replace(/'/g, "\\'") + '\\')">' +
+          '<span class="slicer-pill-label">' + escapeHtml(val) + '</span>' +
+          '<span class="slicer-pill-count">' + count + '</span>' +
+        '</button>';
+      });
+
+      html += '</div></div>';
+      container.innerHTML = html;
+    }
+
+    // 7. DATE RANGE SLICER
+    function renderDateSlicer(widget, rows, container, tableName) {
+      const field = widget.config?.dimensionField || 'created_at';
+      const cleanField = field.includes('.') ? field.split('.').pop() : field;
+
+      let minDate = '';
+      let maxDate = '';
+      rows.forEach(r => {
+        const val = String(resolveFieldValue(r, tableName, field) ?? '').slice(0, 10);
+        if (val && (/^\\d{4}-\\d{2}-\\d{2}/.test(val) || /^\\d{8}/.test(val))) {
+          if (!minDate || val < minDate) minDate = val;
+          if (!maxDate || val > maxDate) maxDate = val;
+        }
+      });
+
+      const currentFilter = activeFilters[field];
+      const curMin = currentFilter?.min || minDate;
+      const curMax = currentFilter?.max || maxDate;
+
+      let html = '<div class="slicer-date-container">' +
+        '<div class="slicer-header">' +
+          '<span class="slicer-title">' + escapeHtml(cleanField.replace(/_/g, ' ').toUpperCase()) + ' RANGE</span>' +
+          '<button class="slicer-clear-btn" onclick="clearFilter(\\'' + field + '\\')">Reset</button>' +
+        '</div>' +
+        '<div class="slicer-date-inputs">' +
+          '<div class="date-input-group"><label>FROM</label><input type="date" value="' + curMin + '" onchange="handleDateRangeFilter(\\'' + field + '\\', this.value, \\'' + curMax + '\\')" /></div>' +
+          '<div class="date-input-group"><label>TO</label><input type="date" value="' + curMax + '" onchange="handleDateRangeFilter(\\'' + field + '\\', \\'' + curMin + '\\', this.value)" /></div>' +
+        '</div>' +
+        '<div class="date-quick-chips">' +
+          '<button class="date-chip" onclick="handleDatePreset(\\'' + field + '\\', \\'all\\', \\'' + minDate + '\\', \\'' + maxDate + '\\')">All Time</button>' +
+          '<button class="date-chip" onclick="handleDatePreset(\\'' + field + '\\', \\'30d\\', \\'' + minDate + '\\', \\'' + maxDate + '\\')">Last 30 Days</button>' +
+          '<button class="date-chip" onclick="handleDatePreset(\\'' + field + '\\', \\'90d\\', \\'' + minDate + '\\', \\'' + maxDate + '\\')">Last Quarter</button>' +
+        '</div>' +
+      '</div>';
+      container.innerHTML = html;
+    }
+
+    function handleDateRangeFilter(field, min, max) {
+      if (!min && !max) {
+        clearFilter(field);
+        return;
+      }
+      activeFilters[field] = { type: 'date_range', min, max };
+      updateActiveFiltersBanner();
+      refreshWidgets();
+    }
+
+    function handleDatePreset(field, preset, minDate, maxDate) {
+      if (preset === 'all') {
+        clearFilter(field);
+        return;
+      }
+      const now = new Date();
+      let fromDate = new Date();
+      if (preset === '30d') fromDate.setDate(now.getDate() - 30);
+      if (preset === '90d') fromDate.setDate(now.getDate() - 90);
+      const minStr = fromDate.toISOString().slice(0, 10);
+      const maxStr = now.toISOString().slice(0, 10);
+      handleDateRangeFilter(field, minStr, maxStr);
+    }
+
+    // 8. MULTI-DIMENSIONAL PIVOT MATRIX
+    function renderPivotMatrix(widget, rows, container, tableName) {
+      const rowDim = widget.config?.rowDimension || widget.config?.dimensionField || 'project_name';
+      const colDim = widget.config?.columnDimension || 'orbit_level';
+      const valField = widget.config?.metricField || 'burn_rate';
+      const agg = widget.config?.aggregation || 'SUM';
+
+      const rowKeys = new Set();
+      const colKeys = new Set();
+      const matrix = {};
+      let maxVal = 0;
+
+      rows.forEach(r => {
+        const rVal = String(resolveFieldValue(r, tableName, rowDim) ?? 'Total');
+        const cVal = String(resolveFieldValue(r, tableName, colDim) ?? 'General');
+        const num = Number(resolveFieldValue(r, tableName, valField)) || 0;
+
+        rowKeys.add(rVal);
+        colKeys.add(cVal);
+        if (!matrix[rVal]) matrix[rVal] = {};
+        if (!matrix[rVal][cVal]) matrix[rVal][cVal] = { sum: 0, count: 0 };
+        matrix[rVal][cVal].sum += num;
+        matrix[rVal][cVal].count += 1;
+      });
+
+      const sortedRows = Array.from(rowKeys).sort();
+      const sortedCols = Array.from(colKeys).sort();
+
+      sortedRows.forEach(r => {
+        sortedCols.forEach(c => {
+          const cell = matrix[r]?.[c];
+          if (cell) {
+            const v = agg === 'COUNT' ? cell.count : cell.sum;
+            if (v > maxVal) maxVal = v;
+          }
+        });
+      });
+
+      let html = '<div class="pivot-wrapper"><table class="pivot-table"><thead><tr>' +
+        '<th class="pivot-corner">' + escapeHtml(rowDim.replace(/.*\\./, '').toUpperCase()) + ' \\ ' + escapeHtml(colDim.replace(/.*\\./, '').toUpperCase()) + '</th>';
+
+      sortedCols.forEach(c => {
+        html += '<th class="pivot-col-header">' + escapeHtml(c) + '</th>';
+      });
+      html += '<th class="pivot-col-header pivot-total">Total</th></tr></thead><tbody>';
+
+      sortedRows.forEach(r => {
+        let rowSum = 0;
+        let rowCount = 0;
+        html += '<tr><td class="pivot-row-header">' + escapeHtml(r) + '</td>';
+
+        sortedCols.forEach(c => {
+          const cell = matrix[r]?.[c];
+          const val = cell ? (agg === 'COUNT' ? cell.count : cell.sum) : 0;
+          if (cell) {
+            rowSum += cell.sum;
+            rowCount += cell.count;
+          }
+          const intensity = maxVal > 0 ? (val / maxVal) : 0;
+          const bgRgba = 'rgba(56, 189, 248, ' + (intensity * 0.4).toFixed(2) + ')';
+          html += '<td class="pivot-cell" style="background:' + bgRgba + ';" title="' + escapeHtml(r) + ' × ' + escapeHtml(c) + ': ' + val.toLocaleString() + '">' +
+            (val > 0 ? val.toLocaleString(undefined, { maximumFractionDigits: 1 }) : '—') +
+          '</td>';
+        });
+
+        const rowTotal = agg === 'COUNT' ? rowCount : rowSum;
+        html += '<td class="pivot-cell pivot-total">' + rowTotal.toLocaleString(undefined, { maximumFractionDigits: 1 }) + '</td></tr>';
+      });
+
+      html += '</tbody></table></div>';
+      container.innerHTML = html;
+    }
+
     function handleTableSearch(val) {
       tableSearchQuery = val;
       tablePageIndex = 0;
@@ -1643,6 +2537,67 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         tableSortCol = col;
         tableSortAsc = true;
       }
+      refreshWidgets();
+    }
+
+    function renderParameterSlider(widget, container) {
+      const cfg = widget.config || {};
+      const paramName = cfg.paramName || widget.id.replace(/[^a-zA-Z0-9_]/g, '_') || 'growth_rate';
+      const min = cfg.paramMin ?? 0;
+      const max = cfg.paramMax ?? 2.0;
+      const step = cfg.paramStep ?? 0.05;
+      const defaultVal = cfg.paramDefault ?? 1.0;
+      const unit = cfg.paramUnit || 'x';
+
+      if (activeParameters[paramName] === undefined) {
+        activeParameters[paramName] = defaultVal;
+      }
+      const cur = activeParameters[paramName];
+
+      function formatVal(v) {
+        if (unit === '%') return Math.round(v * 100) + '%';
+        if (unit === '$') return '$' + Number(v).toLocaleString();
+        return Number(v).toFixed(step < 0.1 ? 2 : 1) + unit;
+      }
+
+      container.innerHTML = '<div class="param-slider-wrap">' +
+        '<div class="param-slider-header">' +
+          '<span class="param-badge">{{' + escapeHtml(paramName) + '}}</span>' +
+          (cur !== defaultVal ? '<button class="param-preset-btn" onclick="resetParam(\\'' + escapeHtml(paramName) + '\\', ' + defaultVal + ')">Reset</button>' : '') +
+        '</div>' +
+        '<div>' +
+          '<div class="param-hero-val" id="param-val-' + escapeHtml(paramName) + '">' + formatVal(cur) + '</div>' +
+          '<div class="param-hero-sub">⚡ 60 FPS Dynamic Multiplier</div>' +
+        '</div>' +
+        '<div>' +
+          '<input type="range" class="param-range-input" id="param-input-' + escapeHtml(paramName) + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + cur + '">' +
+          '<div class="param-ticks" style="margin-top: 6px;">' +
+            '<span>' + min + unit + '</span>' +
+            '<button class="param-preset-btn" onclick="setParam(\\'' + escapeHtml(paramName) + '\\', ' + defaultVal + ')">Default (' + defaultVal + unit + ')</button>' +
+            '<span>' + max + unit + '</span>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+      const slider = document.getElementById('param-input-' + paramName);
+      if (slider) {
+        slider.oninput = (e) => {
+          const val = parseFloat(e.target.value);
+          activeParameters[paramName] = val;
+          const label = document.getElementById('param-val-' + paramName);
+          if (label) label.textContent = formatVal(val);
+          refreshWidgets();
+        };
+      }
+    }
+
+    function setParam(name, val) {
+      activeParameters[name] = val;
+      refreshWidgets();
+    }
+
+    function resetParam(name, defaultVal) {
+      activeParameters[name] = defaultVal;
       refreshWidgets();
     }
 

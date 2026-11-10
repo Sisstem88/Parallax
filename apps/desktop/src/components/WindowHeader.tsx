@@ -21,6 +21,7 @@ import {
   Download,
   FileCode,
   RotateCcw,
+  Sliders,
 } from 'lucide-react';
 import { useWorkspaceStore, WorkspaceId } from '../store/workspaceStore';
 import { useThemeStore } from '../store/themeStore';
@@ -158,6 +159,26 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
       },
     });
     setToast(`Added Category Filter Slicer for '${firstTable?.name || 'table'}'`);
+  };
+
+  const handleAddParameterSlider = () => {
+    setActiveWorkspace('lens');
+    addWidget({
+      title: 'Growth Multiplier',
+      width: 340,
+      height: 200,
+      config: {
+        chartType: 'slider_parameter',
+        table: tables[0]?.name || 'fact_tasks',
+        paramName: 'growth_rate',
+        paramMin: 0.5,
+        paramMax: 2.5,
+        paramStep: 0.05,
+        paramDefault: 1.0,
+        paramUnit: 'x',
+      },
+    });
+    setToast('Added 60 FPS What-If Parameter Slider: {{growth_rate}}');
   };
 
   const handleAddPivotMatrix = () => {
@@ -407,6 +428,23 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                   <div>
                     <div className="font-semibold text-xs text-[var(--plx-text)]">Category Slicer</div>
                     <div className="text-[10px] text-[var(--plx-text-muted)]">Multi-select checkbox filter</div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    handleAddParameterSlider();
+                    setIsAddWidgetMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+                >
+                  <Sliders className="w-4 h-4 text-[var(--prism-warning)] shrink-0 group-hover:scale-110 transition-transform" />
+                  <div>
+                    <div className="font-semibold text-xs text-[var(--plx-text)] flex items-center gap-1.5">
+                      <span>Parameter Slider</span>
+                      <span className="text-[9px] px-1 rounded bg-[var(--prism-warning)]/15 text-[var(--prism-warning)] font-mono">60 FPS</span>
+                    </div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">What-If dynamic query multiplier</div>
                   </div>
                 </button>
 

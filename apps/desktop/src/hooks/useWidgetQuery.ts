@@ -16,7 +16,7 @@ export interface UseWidgetQueryResult {
 }
 
 export function useWidgetQuery(widgetId: string, baseSpec: QuerySpec): UseWidgetQueryResult {
-  const { activeFilters } = useFilterStore();
+  const { activeFilters, parameters } = useFilterStore();
   const { isInitialized } = useCatalogStore();
   const { relationships } = useRelationshipStore();
 
@@ -72,10 +72,11 @@ export function useWidgetQuery(widgetId: string, baseSpec: QuerySpec): UseWidget
         ...baseSpec,
         joins: allJoins.length > 0 ? allJoins : undefined,
         filters: [...(baseSpec.filters || []), ...externalFilters],
+        parameters: { ...(baseSpec.parameters || {}), ...parameters },
       },
       isFiltered: externalFilters.length > 0,
     };
-  }, [widgetId, baseSpec, activeFilters, relationships]);
+  }, [widgetId, baseSpec, activeFilters, relationships, parameters]);
 
   // 2. Execute DuckDB / Arrow query on filter or spec change (only once catalog is initialized in DuckDB)
   useEffect(() => {

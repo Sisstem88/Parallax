@@ -36,6 +36,7 @@ export interface QuerySpec {
   dimensions?: DimensionItem[];
   measures?: MeasureSpec[];
   filters?: QueryFilter[];
+  parameters?: Record<string, number | string>;
   groupBy?: string[];
   orderBy?: Array<{ field: string; direction: 'ASC' | 'DESC' }>;
   limit?: number;
@@ -226,6 +227,17 @@ export function compileQuerySpecToSql(spec: QuerySpec): string {
   // Add LIMIT
   if (spec.limit && spec.limit > 0) {
     sql += `\nLIMIT ${spec.limit}`;
+  }
+
+  // Inject dynamic numeric/string parameters (What-If 60 FPS simulations)
+  if (spec.parameters && Object.keys(spec.parameters).length > 0) {
+    Object.entries(spec.parameters).forEach(([key, val]) => {
+      const sanitizedVal = typeof val === 'number' ? String(val) : quoteLiteral(val);
+      // Replace {{param}}, :param, and $param
+      sql = sql.replace(new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'g'), sanitizedVal);
+      sql = sql.replace(new RegExp(`:${key}\\b`, 'g'), sanitizedVal);
+      sql = sql.replace(new RegExp(`\\$${key}\\b`, 'g'), sanitizedVal);
+    });
   }
 
   return `${sql};`;

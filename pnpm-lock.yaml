@@ -171,6 +171,9 @@ importers:
       '@duckdb/duckdb-wasm':
         specifier: 1.33.1-dev57.0
         version: 1.33.1-dev57.0
+      '@parallax/query-client':
+        specifier: workspace:*
+        version: link:../../packages/query-client
       '@tauri-apps/api':
         specifier: ^2.12.4
         version: 2.12.4

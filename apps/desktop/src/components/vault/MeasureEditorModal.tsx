@@ -125,6 +125,12 @@ export const MeasureEditorModal: React.FC = () => {
           return `${baseAgg} - LAG(${baseAgg}, 1) OVER (ORDER BY date_trunc('month', ${dateCol}))`;
         case 'ROLLING_3M':
           return `ROUND(AVG(${baseAgg}) OVER (ORDER BY date_trunc('month', ${dateCol}) ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 1)`;
+        case 'MOVING_AVG_7D':
+          return `ROUND(AVG(${baseAgg}) OVER (ORDER BY date_trunc('day', ${dateCol}) ROWS BETWEEN 6 PRECEDING AND CURRENT ROW), 1)`;
+        case 'MOVING_AVG_30D':
+          return `ROUND(AVG(${baseAgg}) OVER (ORDER BY date_trunc('day', ${dateCol}) ROWS BETWEEN 29 PRECEDING AND CURRENT ROW), 1)`;
+        case 'RUNNING_TOTAL':
+          return `SUM(${baseAgg}) OVER (ORDER BY ${dateCol} ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)`;
       }
     },
     []
@@ -136,6 +142,12 @@ export const MeasureEditorModal: React.FC = () => {
       setSqlExpression(sql);
       if (timePattern === 'MOM_GROWTH' || timePattern === 'YOY_GROWTH') {
         setFormatType('percentage');
+      } else if (timePattern === 'MOVING_AVG_7D' || timePattern === 'MOVING_AVG_30D' || timePattern === 'ROLLING_3M') {
+        setFormatType('number');
+        setPrecision(1);
+      } else if (timePattern === 'RUNNING_TOTAL' || timePattern === 'YTD') {
+        setFormatType('number');
+        setPrecision(0);
       }
     }
   }, [activeTab, timePattern, column, aggregation, timeDateCol, generateTimeSql]);
@@ -471,6 +483,53 @@ export const MeasureEditorModal: React.FC = () => {
                 required={activeTab === 'sql'}
               />
 
+              {/* Quick Window Presets Toolbar */}
+              <div className="p-2.5 rounded-lg border border-[var(--prism-primary)]/20 bg-[var(--prism-primary)]/5 space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] text-[var(--prism-primary)] font-semibold">
+                  <span className="flex items-center gap-1">
+                    <Zap className="w-3 h-3 text-[var(--prism-warning)]" />
+                    1-Click Window Presets:
+                  </span>
+                  <span className="text-[9px] text-[var(--plx-text-muted)] font-normal">
+                    Click to insert DuckDB window formula
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {[
+                    {
+                      label: '+ YoY Growth',
+                      expr: `ROUND((SUM(${column}) - LAG(SUM(${column}), 12) OVER (ORDER BY date_trunc('month', ${timeDateCol}))) / NULLIF(LAG(SUM(${column}), 12) OVER (ORDER BY date_trunc('month', ${timeDateCol})), 0) * 100, 1)`,
+                    },
+                    {
+                      label: '+ 7D Moving Avg',
+                      expr: `ROUND(AVG(SUM(${column})) OVER (ORDER BY date_trunc('day', ${timeDateCol}) ROWS BETWEEN 6 PRECEDING AND CURRENT ROW), 1)`,
+                    },
+                    {
+                      label: '+ 30D Moving Avg',
+                      expr: `ROUND(AVG(SUM(${column})) OVER (ORDER BY date_trunc('day', ${timeDateCol}) ROWS BETWEEN 29 PRECEDING AND CURRENT ROW), 1)`,
+                    },
+                    {
+                      label: '+ Running Total',
+                      expr: `SUM(SUM(${column})) OVER (ORDER BY ${timeDateCol} ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)`,
+                    },
+                    {
+                      label: '+ % of Total',
+                      expr: `ROUND(SUM(${column})::FLOAT / NULLIF(SUM(SUM(${column})) OVER (), 0) * 100, 1)`,
+                    },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => setSqlExpression(preset.expr)}
+                      className="px-2 py-0.5 rounded bg-[var(--plx-surface)] hover:bg-[var(--prism-primary)]/20 border border-[var(--plx-border)] hover:border-[var(--prism-primary)] text-[9.5px] font-mono text-[var(--plx-text)] hover:text-[var(--prism-primary)] transition-all"
+                      title={preset.expr}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Column Tokens Assistant */}
               <div>
                 <span className="block text-[10px] text-[var(--plx-text-muted)] mb-1">
@@ -498,7 +557,7 @@ export const MeasureEditorModal: React.FC = () => {
               <div className="flex items-center justify-between pb-2 border-b border-[var(--plx-border)]">
                 <span className="text-xs font-semibold text-[var(--prism-primary)] flex items-center gap-1.5">
                   <Zap className="w-4 h-4 text-[var(--prism-warning)]" />
-                  Time Intelligence Template
+                  Time Intelligence Window Presets
                 </span>
                 <span className="text-[10px] text-[var(--plx-text-muted)] font-mono">
                   DuckDB Window Function Synthesizer
@@ -510,13 +569,16 @@ export const MeasureEditorModal: React.FC = () => {
                 <label className="block text-[11px] text-[var(--plx-text-muted)] mb-1.5">
                   Calculation Pattern
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {[
-                    { id: 'MOM_GROWTH', label: 'MoM Growth %', desc: 'Month-over-Month % change' },
-                    { id: 'YOY_GROWTH', label: 'YoY Growth %', desc: 'Year-over-Year % change' },
-                    { id: 'YTD', label: 'YTD Running Total', desc: 'Cumulative sum within year' },
-                    { id: 'MOM_DELTA', label: 'MoM Variance ($)', desc: 'Absolute month delta' },
+                    { id: 'YOY_GROWTH', label: 'YoY Growth %', desc: 'Year-over-Year change vs 12m' },
+                    { id: 'MOVING_AVG_7D', label: '7-Day Moving Avg', desc: '7-day rolling daily mean' },
+                    { id: 'MOVING_AVG_30D', label: '30-Day Moving Avg', desc: '30-day rolling daily mean' },
+                    { id: 'RUNNING_TOTAL', label: 'Running Total', desc: 'Cumulative sum across time' },
+                    { id: 'MOM_GROWTH', label: 'MoM Growth %', desc: 'Month-over-Month change' },
+                    { id: 'YTD', label: 'YTD Cumulative', desc: 'Cumulative sum within year' },
                     { id: 'ROLLING_3M', label: 'Rolling 3M Avg', desc: '3-month moving average' },
+                    { id: 'MOM_DELTA', label: 'MoM Variance ($)', desc: 'Absolute month delta' },
                   ].map((p) => (
                     <button
                       key={p.id}

@@ -193,4 +193,36 @@ describe('Universal Chart Configuration & OLAP Execution', () => {
     assert.ok(wRes.rowCount >= 4);
     assert.ok(wRes.rows[0].order_date.startsWith('2026-W'));
   });
+
+  test('Interactive Parameter Multipliers: injects dynamic numeric variables into queries at 60 FPS', async () => {
+    // 1. Double-curly template syntax {{multiplier}}
+    const paramSpec: QuerySpec = {
+      table: 'fact_business_sales',
+      measures: [
+        { sqlExpression: 'CAST(ROUND(SUM(amount) * {{multiplier}}, 2) AS DOUBLE)', alias: 'projected_sales' },
+      ],
+      parameters: {
+        multiplier: 1.5,
+      },
+    };
+
+    const res = await engine.executeQuerySpec(paramSpec);
+    assert.strictEqual(res.rowCount, 1);
+    // 7950.0 * 1.5 = 11925.0
+    assert.strictEqual(Number(res.rows[0].projected_sales), 11925.0);
+
+    // 2. Colon syntax :rate
+    const colonSpec: QuerySpec = {
+      table: 'fact_business_sales',
+      measures: [
+        { sqlExpression: 'CAST(ROUND(SUM(amount) * :growth_factor, 2) AS DOUBLE)', alias: 'forecast' },
+      ],
+      parameters: {
+        growth_factor: 2.0,
+      },
+    };
+
+    const colonRes = await engine.executeQuerySpec(colonSpec);
+    assert.strictEqual(Number(colonRes.rows[0].forecast), 15900.0);
+  });
 });

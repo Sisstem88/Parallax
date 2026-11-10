@@ -10,15 +10,37 @@ export interface ActiveFilter {
 
 export interface FilterState {
   activeFilters: Record<string, ActiveFilter>; // keyed by `${table}.${column}`
+  parameters: Record<string, number>; // What-If dynamic parameter sliders, keyed by paramName
   setFilter: (filter: ActiveFilter) => void;
   clearFilter: (filterKey: string) => void;
   clearAllFilters: () => void;
   toggleFilter: (sourceWidgetId: string, table: string, column: string, value: string | number) => void;
   isFilterActive: (table: string, column: string, value: string | number) => boolean;
+  setParameter: (name: string, value: number) => void;
+  resetParameter: (name: string, defaultValue?: number) => void;
 }
 
 export const useFilterStore = create<FilterState>((set, get) => ({
   activeFilters: {},
+  parameters: {},
+
+  setParameter: (name, value) => {
+    set((state) => ({
+      parameters: {
+        ...state.parameters,
+        [name]: value,
+      },
+    }));
+  },
+
+  resetParameter: (name, defaultValue = 1.0) => {
+    set((state) => ({
+      parameters: {
+        ...state.parameters,
+        [name]: defaultValue,
+      },
+    }));
+  },
 
   setFilter: (filter) => {
     const key = `${filter.table}.${filter.column}`;

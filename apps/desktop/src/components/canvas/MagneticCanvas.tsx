@@ -23,6 +23,7 @@ import { UniversalChartRenderer } from '../widgets/UniversalChartRenderer';
 import { WidgetConfigModal } from '../widgets/WidgetConfigModal';
 import { DateRangeSlicer } from '../widgets/slicers/DateRangeSlicer';
 import { CategorySlicer } from '../widgets/slicers/CategorySlicer';
+import { ParameterSlider } from '../widgets/slicers/ParameterSlider';
 import { PivotMatrixWidget } from '../widgets/PivotMatrixWidget';
 import { CanvasPageTabBar } from './CanvasPageTabBar';
 import { useThemeStore } from '../../store/themeStore';
@@ -261,6 +262,14 @@ export const MagneticCanvas: React.FC = () => {
     if (widget.config?.chartType === 'slicer_category') {
       return (
         <CategorySlicer
+          widget={widget}
+          onOpenConfig={() => setConfigModalWidgetId(widget.id)}
+        />
+      );
+    }
+    if (widget.config?.chartType === 'slider_parameter') {
+      return (
+        <ParameterSlider
           widget={widget}
           onOpenConfig={() => setConfigModalWidgetId(widget.id)}
         />

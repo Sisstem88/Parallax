@@ -8,7 +8,8 @@ export type ChartType =
   | 'radar'
   | 'slicer_date'
   | 'slicer_category'
-  | 'pivot_matrix';
+  | 'pivot_matrix'
+  | 'slider_parameter';
 export type DateTruncInterval = 'YEAR' | 'QUARTER' | 'MONTH' | 'WEEK' | 'DAY';
 
 export interface WidgetConfig {
@@ -34,6 +35,14 @@ export interface WidgetConfig {
   showSubtotals?: boolean;      // Toggle row group subtotals (default: true)
   showGrandTotals?: boolean;    // Toggle grand total row & column (default: true)
   showHeatmap?: boolean;        // Toggle cell heatmap glow (default: true)
+
+  // Interactive Parameter Slider fields (What-If Scenario Simulation)
+  paramName?: string;           // Variable name, e.g. "velocity_multiplier" or "growth_rate"
+  paramMin?: number;            // Minimum slider bounds (default: 0)
+  paramMax?: number;            // Maximum slider bounds (default: 2 or 100)
+  paramStep?: number;           // Step increment (default: 0.05 or 1)
+  paramDefault?: number;        // Default reset value (default: 1.0)
+  paramUnit?: string;           // Display suffix/prefix e.g. "x", "%", "$"
 }
 
 export interface WidgetBounds {

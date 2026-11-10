@@ -236,49 +236,35 @@ export const MeasureCatalogDrawer: React.FC = () => {
                               {measure.description || compiledSql}
                             </div>
 
-                            {/* 1-Click Time Intelligence Presets */}
+                            {/* 1-Click Window & Time Intelligence Presets */}
                             {measure.category !== 'Time Intelligence' && (
-                              <div className="flex items-center gap-1.5 mt-2 pt-1.5 border-t border-[var(--plx-border)]/40 text-[9px] pl-4">
-                                <span className="text-[var(--plx-text-muted)] flex items-center gap-0.5">
+                              <div className="flex flex-wrap items-center gap-1 mt-2 pt-1.5 border-t border-[var(--plx-border)]/40 text-[9px] pl-4">
+                                <span className="text-[var(--plx-text-muted)] flex items-center gap-0.5 mr-0.5">
                                   <Zap className="w-2.5 h-2.5 text-[var(--prism-warning)]" />
-                                  <span>Time Intel:</span>
+                                  <span>Window Presets:</span>
                                 </span>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    const m = createTimeIntelligenceMeasure(measure.id, 'MOM_GROWTH');
-                                    if (m) setToast(`Created "${m.name}" in Vault`);
-                                  }}
-                                  className="px-1.5 py-0.5 rounded bg-[var(--plx-card)] hover:bg-[var(--prism-primary)]/20 text-[var(--plx-text)] hover:text-[var(--prism-primary)] border border-[var(--plx-border)] transition-colors cursor-pointer"
-                                  title="Create 1-click Month-over-Month Growth %"
-                                >
-                                  MoM %
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    const m = createTimeIntelligenceMeasure(measure.id, 'YOY_GROWTH');
-                                    if (m) setToast(`Created "${m.name}" in Vault`);
-                                  }}
-                                  className="px-1.5 py-0.5 rounded bg-[var(--plx-card)] hover:bg-[var(--prism-primary)]/20 text-[var(--plx-text)] hover:text-[var(--prism-primary)] border border-[var(--plx-border)] transition-colors cursor-pointer"
-                                  title="Create 1-click Year-over-Year Growth %"
-                                >
-                                  YoY %
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    const m = createTimeIntelligenceMeasure(measure.id, 'YTD');
-                                    if (m) setToast(`Created "${m.name}" in Vault`);
-                                  }}
-                                  className="px-1.5 py-0.5 rounded bg-[var(--plx-card)] hover:bg-[var(--prism-primary)]/20 text-[var(--plx-text)] hover:text-[var(--prism-primary)] border border-[var(--plx-border)] transition-colors cursor-pointer"
-                                  title="Create 1-click Year-to-Date Cumulative Total"
-                                >
-                                  YTD
-                                </button>
+                                {[
+                                  { pattern: 'YOY_GROWTH' as const, label: 'YoY %', tip: 'Year-over-Year Growth %' },
+                                  { pattern: 'MOVING_AVG_7D' as const, label: '7D Avg', tip: '7-Day Rolling Moving Average' },
+                                  { pattern: 'MOVING_AVG_30D' as const, label: '30D Avg', tip: '30-Day Rolling Moving Average' },
+                                  { pattern: 'RUNNING_TOTAL' as const, label: 'Running Total', tip: 'Cumulative Running Total (All Time)' },
+                                  { pattern: 'MOM_GROWTH' as const, label: 'MoM %', tip: 'Month-over-Month Growth %' },
+                                  { pattern: 'YTD' as const, label: 'YTD', tip: 'Year-to-Date Cumulative Total' },
+                                ].map((p) => (
+                                  <button
+                                    key={p.pattern}
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      const m = createTimeIntelligenceMeasure(measure.id, p.pattern);
+                                      if (m) setToast(`Created "${m.name}" in Vault`);
+                                    }}
+                                    className="px-1.5 py-0.5 rounded bg-[var(--plx-card)] hover:bg-[var(--prism-primary)]/20 text-[var(--plx-text)] hover:text-[var(--prism-primary)] border border-[var(--plx-border)] transition-colors cursor-pointer"
+                                    title={`Create 1-click ${p.tip}`}
+                                  >
+                                    {p.label}
+                                  </button>
+                                ))}
                               </div>
                             )}
                           </div>

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { runQuery, QuerySpec } from '@parallax/query-client';
+import { runQuery, type QuerySpec } from '@parallax/query-client';
 
 export type MetricFormat = 'number' | 'currency' | 'percentage' | 'duration';
 export type AggregationType = 'SUM' | 'AVG' | 'MIN' | 'MAX' | 'COUNT' | 'COUNT_DISTINCT' | 'MEDIAN';
@@ -9,7 +9,10 @@ export type TimeIntelligencePattern =
   | 'YOY_GROWTH'
   | 'YTD'
   | 'MOM_DELTA'
-  | 'ROLLING_3M';
+  | 'ROLLING_3M'
+  | 'MOVING_AVG_7D'
+  | 'MOVING_AVG_30D'
+  | 'RUNNING_TOTAL';
 
 export interface TimeIntelligenceConfig {
   pattern: TimeIntelligencePattern;
@@ -244,6 +247,24 @@ export const useMeasureStore = create<MeasureCatalogState>()(
             sql = `ROUND(AVG(${baseAgg}) OVER (ORDER BY date_trunc('month', ${dateCol}) ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 1)`;
             format = baseMeasure.format || { type: 'number', precision: 1 };
             desc = `3-Month Rolling Moving Average for ${baseMeasure.name}.`;
+            break;
+          case 'MOVING_AVG_7D':
+            patternName = `${baseMeasure.name} 7D Moving Avg`;
+            sql = `ROUND(AVG(${baseAgg}) OVER (ORDER BY date_trunc('day', ${dateCol}) ROWS BETWEEN 6 PRECEDING AND CURRENT ROW), 1)`;
+            format = baseMeasure.format || { type: 'number', precision: 1 };
+            desc = `7-Day Rolling Moving Average for ${baseMeasure.name} partitioned by day.`;
+            break;
+          case 'MOVING_AVG_30D':
+            patternName = `${baseMeasure.name} 30D Moving Avg`;
+            sql = `ROUND(AVG(${baseAgg}) OVER (ORDER BY date_trunc('day', ${dateCol}) ROWS BETWEEN 29 PRECEDING AND CURRENT ROW), 1)`;
+            format = baseMeasure.format || { type: 'number', precision: 1 };
+            desc = `30-Day Rolling Moving Average for ${baseMeasure.name} partitioned by day.`;
+            break;
+          case 'RUNNING_TOTAL':
+            patternName = `${baseMeasure.name} Running Total`;
+            sql = `SUM(${baseAgg}) OVER (ORDER BY ${dateCol} ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)`;
+            format = baseMeasure.format || { type: 'number', precision: 0 };
+            desc = `Cumulative running total for ${baseMeasure.name} across all time.`;
             break;
         }
 
