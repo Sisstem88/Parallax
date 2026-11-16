@@ -25,6 +25,9 @@ import { DateRangeSlicer } from '../widgets/slicers/DateRangeSlicer';
 import { CategorySlicer } from '../widgets/slicers/CategorySlicer';
 import { ParameterSlider } from '../widgets/slicers/ParameterSlider';
 import { PivotMatrixWidget } from '../widgets/PivotMatrixWidget';
+import { StudioTextBoxWidget } from '../widgets/editorial/StudioTextBoxWidget';
+import { StudioCalloutWidget } from '../widgets/editorial/StudioCalloutWidget';
+import { StudioDividerWidget } from '../widgets/editorial/StudioDividerWidget';
 import { CanvasPageTabBar } from './CanvasPageTabBar';
 import { useThemeStore } from '../../store/themeStore';
 import { useCanvasStore, DEFAULT_WIDGETS } from '../../store/canvasStore';
@@ -270,6 +273,30 @@ export const MagneticCanvas: React.FC = () => {
     if (widget.config?.chartType === 'slider_parameter') {
       return (
         <ParameterSlider
+          widget={widget}
+          onOpenConfig={() => setConfigModalWidgetId(widget.id)}
+        />
+      );
+    }
+    if (widget.config?.chartType === 'annotation_text') {
+      return (
+        <StudioTextBoxWidget
+          widget={widget}
+          onOpenConfig={() => setConfigModalWidgetId(widget.id)}
+        />
+      );
+    }
+    if (widget.config?.chartType === 'annotation_callout') {
+      return (
+        <StudioCalloutWidget
+          widget={widget}
+          onOpenConfig={() => setConfigModalWidgetId(widget.id)}
+        />
+      );
+    }
+    if (widget.config?.chartType === 'annotation_divider') {
+      return (
+        <StudioDividerWidget
           widget={widget}
           onOpenConfig={() => setConfigModalWidgetId(widget.id)}
         />

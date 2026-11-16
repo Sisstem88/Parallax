@@ -3,9 +3,10 @@ import { useCatalogStore, TableSummary } from '../store/catalogStore';
 import { useRelationshipStore, TableNodePosition, SchemaRelationship } from '../store/relationshipStore';
 import { useMeasureStore, MetricDefinition } from '../store/measureStore';
 import { useCanvasStore } from '../store/canvasStore';
-import { CanvasPage } from '../components/canvas/canvasTypes';
+import { CanvasPage, BrandKitConfig } from '../components/canvas/canvasTypes';
 import { useThemeStore, ThemeTokens } from '../store/themeStore';
 import { useWorkspaceStore } from '../store/workspaceStore';
+import { useBrandKitStore } from '../store/brandKitStore';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 
 const IDB_METADATA_KEY = 'parallax_catalog_metadata_v2';
@@ -45,6 +46,7 @@ export interface ParallaxProjectBundle {
     pages: CanvasPage[];
     activePageId: string;
   };
+  brandKit?: BrandKitConfig;
 }
 
 /**
@@ -112,6 +114,7 @@ export async function buildCurrentProjectBundle(
       pages: canvasState.pages,
       activePageId: canvasState.activePageId,
     },
+    brandKit: useBrandKitStore.getState().brandKit,
   };
 }
 
@@ -245,6 +248,11 @@ export async function loadProjectFromFile(
     // 5. Restore Theme
     if (bundle.theme?.activeThemeId) {
       useThemeStore.getState().setTheme(bundle.theme.activeThemeId);
+    }
+
+    // 6. Restore Corporate Brand Kit
+    if (bundle.brandKit) {
+      useBrandKitStore.getState().setBrandKit(bundle.brandKit);
     }
 
     // Switch to Lens view

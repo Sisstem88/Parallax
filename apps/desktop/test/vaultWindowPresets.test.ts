@@ -55,3 +55,4 @@ describe('Vault 1-Click Window Function Presets', () => {
     assert.ok(running.sqlExpression?.includes("SUM(SUM(burn_rate)) OVER (ORDER BY created_at ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)"));
   });
 });
+

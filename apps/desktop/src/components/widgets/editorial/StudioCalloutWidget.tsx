@@ -1,0 +1,180 @@
+import React, { useState } from 'react';
+import {
+  Info,
+  AlertTriangle,
+  CheckCircle2,
+  Sparkles,
+  Edit2,
+  Check,
+} from 'lucide-react';
+import type { WidgetBounds } from '../../canvas/canvasTypes';
+import { useCanvasStore } from '../../../store/canvasStore';
+
+interface StudioCalloutWidgetProps {
+  widget: WidgetBounds;
+  onOpenConfig?: (widget: WidgetBounds) => void;
+}
+
+type CalloutType = 'info' | 'warning' | 'success' | 'note';
+
+const CALLOUT_THEMES: Record<
+  CalloutType,
+  {
+    label: string;
+    icon: React.FC<{ className?: string }>;
+    borderColor: string;
+    bgColor: string;
+    iconColor: string;
+    textColor: string;
+    glow: string;
+  }
+> = {
+  info: {
+    label: 'Information',
+    icon: Info,
+    borderColor: 'border-sky-500/50',
+    bgColor: 'bg-sky-500/10',
+    iconColor: 'text-sky-400',
+    textColor: 'text-sky-200',
+    glow: '0 0 15px -3px rgba(56, 189, 248, 0.25)',
+  },
+  warning: {
+    label: 'Attention Required',
+    icon: AlertTriangle,
+    borderColor: 'border-amber-500/50',
+    bgColor: 'bg-amber-500/10',
+    iconColor: 'text-amber-400',
+    textColor: 'text-amber-200',
+    glow: '0 0 15px -3px rgba(245, 158, 11, 0.25)',
+  },
+  success: {
+    label: 'Key Achievement',
+    icon: CheckCircle2,
+    borderColor: 'border-emerald-500/50',
+    bgColor: 'bg-emerald-500/10',
+    iconColor: 'text-emerald-400',
+    textColor: 'text-emerald-200',
+    glow: '0 0 15px -3px rgba(16, 185, 129, 0.25)',
+  },
+  note: {
+    label: 'Executive Note',
+    icon: Sparkles,
+    borderColor: 'border-indigo-500/50',
+    bgColor: 'bg-indigo-500/10',
+    iconColor: 'text-indigo-400',
+    textColor: 'text-indigo-200',
+    glow: '0 0 15px -3px rgba(99, 102, 241, 0.25)',
+  },
+};
+
+export const StudioCalloutWidget: React.FC<StudioCalloutWidgetProps> = ({ widget }) => {
+  const { updateWidgetConfig, updateWidgetTitle } = useCanvasStore();
+  const [isEditing, setIsEditing] = useState(false);
+
+  const calloutType: CalloutType = widget.config?.calloutType || 'info';
+  const theme = CALLOUT_THEMES[calloutType] || CALLOUT_THEMES.info;
+  const Icon = theme.icon;
+
+  const title = widget.title || theme.label;
+  const message =
+    widget.config?.textContent ||
+    'Target SLA thresholds maintained at 99.8% across all primary endpoints throughout the cycle.';
+
+  const handleTypeChange = (type: CalloutType) => {
+    updateWidgetConfig(widget.id, { calloutType: type });
+  };
+
+  const handleTitleChange = (newTitle: string) => {
+    updateWidgetTitle(widget.id, newTitle);
+  };
+
+  const handleMessageChange = (newMessage: string) => {
+    updateWidgetConfig(widget.id, { textContent: newMessage });
+  };
+
+  return (
+    <div
+      className={`w-full h-full p-4 flex flex-col justify-between rounded-xl border ${theme.borderColor} ${theme.bgColor} transition-all duration-200`}
+      style={{ boxShadow: theme.glow }}
+    >
+      {/* Header Bar */}
+      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--plx-border)]/30">
+        <div className="flex items-center gap-2">
+          <Icon className={`w-4 h-4 ${theme.iconColor} shrink-0`} />
+          {isEditing ? (
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => handleTitleChange(e.target.value)}
+              placeholder="Callout Title..."
+              className="px-2 py-0.5 rounded bg-[var(--plx-bg)] border border-[var(--plx-border-hover)] text-xs text-[var(--plx-text)] font-semibold focus:outline-none focus:ring-1 focus:ring-[var(--prism-primary)]"
+            />
+          ) : (
+            <span className={`text-xs font-semibold ${theme.textColor} font-display`}>
+              {title}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {/* Type Selector Pills */}
+          <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[var(--plx-bg)]/60 border border-[var(--plx-border)]/50">
+            {(['info', 'warning', 'success', 'note'] as CalloutType[]).map((t) => (
+              <button
+                key={t}
+                onClick={() => handleTypeChange(t)}
+                title={`Switch to ${t}`}
+                className={`px-1.5 py-0.5 rounded text-[9px] font-mono capitalize transition-all ${
+                  calloutType === t
+                    ? 'bg-[var(--plx-card)] text-[var(--plx-text)] shadow-sm font-bold border border-[var(--plx-border)]'
+                    : 'text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          <button
+            onClick={() => setIsEditing(!isEditing)}
+            title={isEditing ? 'Save Callout' : 'Edit Callout Text'}
+            className={`p-1 rounded transition-colors ${
+              isEditing
+                ? 'bg-[var(--prism-primary)] text-black'
+                : 'hover:bg-[var(--plx-card)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
+            }`}
+          >
+            {isEditing ? <Check className="w-3.5 h-3.5" /> : <Edit2 className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Message Body */}
+      <div className="flex-1 overflow-y-auto custom-scrollbar my-1">
+        {isEditing ? (
+          <textarea
+            value={message}
+            onChange={(e) => handleMessageChange(e.target.value)}
+            placeholder="Callout narrative message..."
+            rows={3}
+            className="w-full h-full p-2 rounded bg-[var(--plx-bg)]/80 border border-[var(--plx-border-hover)] text-xs text-[var(--plx-text)] font-sans resize-none focus:outline-none focus:ring-1 focus:ring-[var(--prism-primary)] leading-relaxed"
+          />
+        ) : (
+          <p
+            onDoubleClick={() => setIsEditing(true)}
+            className="text-xs text-[var(--plx-text)]/90 leading-relaxed cursor-text"
+            title="Double-click to edit message"
+          >
+            {message}
+          </p>
+        )}
+      </div>
+
+      {/* Footer Tag */}
+      <div className="pt-2 border-t border-[var(--plx-border)]/20 flex items-center justify-between text-[10px] text-[var(--plx-text-muted)] font-mono">
+        <span>STATUS: ACTIVE OBSERVATION</span>
+        <span className="uppercase">{theme.label}</span>
+      </div>
+    </div>
+  );
+};

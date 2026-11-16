@@ -5,6 +5,7 @@ import { useCanvasStore } from '../store/canvasStore';
 import { useCatalogStore } from '../store/catalogStore';
 import { useThemeStore } from '../store/themeStore';
 import { useFilterStore } from '../store/filterStore';
+import { useBrandKitStore } from '../store/brandKitStore';
 import { ParallaxEngine } from '@parallax/query-client';
 import { generateStandaloneHtml } from './standaloneHtmlExportService';
 
@@ -159,14 +160,16 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
 
       if (onProgress) onProgress({ current: 2, total: 3, message: 'Generating interactive standalone HTML bundle...' });
 
+      const brandKit = useBrandKitStore.getState().brandKit;
       const htmlContent = await generateStandaloneHtml({
         projectName: cleanProj,
-        dashboardTitle: rawTitle,
-        subtitle: subtitle?.trim(),
+        dashboardTitle: brandKit.reportTitle || rawTitle,
+        subtitle: brandKit.reportSubtitle || subtitle?.trim(),
         pages: exportPages,
         tables,
-        themeMode,
+        themeMode: brandKit.backgroundStyle === 'light' ? 'light' : themeMode,
         includeHeader,
+        brandKit,
       });
 
       const filename = `${cleanProj}_Standalone_${timestamp}.html`;

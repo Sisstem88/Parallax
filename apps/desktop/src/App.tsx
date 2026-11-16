@@ -3,6 +3,7 @@ import { WindowHeader } from './components/WindowHeader';
 import { LensWorkspace } from './components/workspaces/LensWorkspace';
 import { ForgeWorkspace } from './components/workspaces/ForgeWorkspace';
 import { ConstellationWorkspace } from './components/workspaces/ConstellationWorkspace';
+import { StudioWorkspace } from './components/workspaces/StudioWorkspace';
 import { ThemeStudioModal } from './components/ThemeStudioModal';
 import { MeasureCatalogDrawer } from './components/vault/MeasureCatalogDrawer';
 import { MeasureEditorModal } from './components/vault/MeasureEditorModal';
@@ -49,6 +50,9 @@ export const App: React.FC = () => {
         </div>
         <div className={`w-full h-full ${activeWorkspace === 'constellation' ? 'block' : 'hidden'}`}>
           <ConstellationWorkspace />
+        </div>
+        <div className={`w-full h-full ${activeWorkspace === 'studio' ? 'block' : 'hidden'}`}>
+          <StudioWorkspace />
         </div>
       </main>
 

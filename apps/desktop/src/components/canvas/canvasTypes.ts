@@ -9,8 +9,25 @@ export type ChartType =
   | 'slicer_date'
   | 'slicer_category'
   | 'pivot_matrix'
-  | 'slider_parameter';
+  | 'slider_parameter'
+  | 'annotation_text'
+  | 'annotation_callout'
+  | 'annotation_divider';
 export type DateTruncInterval = 'YEAR' | 'QUARTER' | 'MONTH' | 'WEEK' | 'DAY';
+
+export interface BrandKitConfig {
+  logoBase64?: string;          // Offline base64 data URI (PNG/SVG/WebP)
+  logoFileName?: string;
+  clientName?: string;          // e.g. "Acme Corp"
+  reportTitle?: string;         // e.g. "Executive Analytics & Operations Dossier"
+  reportSubtitle?: string;      // e.g. "Board of Directors • Confidential"
+  primaryColor?: string;        // e.g. "#38bdf8"
+  accentColor?: string;         // e.g. "#818cf8"
+  backgroundStyle?: 'midnight' | 'dark' | 'light' | 'custom';
+  customBgColor?: string;
+  footerDisclaimer?: string;    // e.g. "Confidential & Proprietary • Prepared for Acme Corp"
+  showParallaxBadge?: boolean;  // default true
+}
 
 export interface WidgetConfig {
   chartType: ChartType;
@@ -43,6 +60,14 @@ export interface WidgetConfig {
   paramStep?: number;           // Step increment (default: 0.05 or 1)
   paramDefault?: number;        // Default reset value (default: 1.0)
   paramUnit?: string;           // Display suffix/prefix e.g. "x", "%", "$"
+
+  // Editorial & Annotation fields (Studio Deliverable Designer)
+  textContent?: string;
+  calloutType?: 'info' | 'warning' | 'success' | 'note';
+  dividerTitle?: string;
+  dividerSubtitle?: string;
+  fontSize?: 'sm' | 'base' | 'lg' | 'xl';
+  textAlignment?: 'left' | 'center' | 'right';
 }
 
 export interface WidgetBounds {

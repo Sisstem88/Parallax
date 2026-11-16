@@ -294,6 +294,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
     { id: 'forge', label: 'Forge', icon: Database },
     { id: 'constellation', label: 'Constellation', icon: GitFork },
     { id: 'lens', label: 'Lens', icon: LayoutDashboard },
+    { id: 'studio', label: 'Studio', icon: Palette },
   ];
 
   return (

@@ -1,4 +1,4 @@
-import type { CanvasPage } from '../components/canvas/canvasTypes.ts';
+import type { CanvasPage, BrandKitConfig } from '../components/canvas/canvasTypes.ts';
 import type { TableSummary } from '../store/catalogStore.ts';
 import { ParallaxEngine } from '../../../../packages/query-client/src/index.ts';
 
@@ -11,6 +11,7 @@ export interface StandaloneExportOptions {
   preloadedData?: Record<string, any[]>;
   themeMode?: 'dark' | 'light';
   includeHeader?: boolean;
+  brandKit?: BrandKitConfig;
 }
 
 /**
@@ -29,9 +30,15 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     preloadedData,
     themeMode = 'dark',
     includeHeader = true,
+    brandKit,
   } = options;
 
-  const displayTitle = (dashboardTitle || projectName).replace(/_/g, ' ').trim() || 'Executive Analytics';
+  const displayTitle = (brandKit?.reportTitle || dashboardTitle || projectName).replace(/_/g, ' ').trim() || 'Executive Analytics';
+  const displaySubtitle = brandKit?.reportSubtitle || subtitle;
+  const primaryColor = brandKit?.primaryColor || '#38bdf8';
+  const secondaryColor = brandKit?.accentColor || '#818cf8';
+  const isLightMode = themeMode === 'light' || brandKit?.backgroundStyle === 'light';
+  const customBg = isLightMode ? '#f8fafc' : (brandKit?.customBgColor || (brandKit?.backgroundStyle === 'dark' ? '#12141a' : '#0b0c10'));
 
   // Extract all table rows from DuckDB engine (or use preloaded data)
   const engine = ParallaxEngine.getInstance();
@@ -51,7 +58,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
   const exportPayload = {
     projectName,
     dashboardTitle: displayTitle,
-    subtitle: subtitle || undefined,
+    subtitle: displaySubtitle || undefined,
     generatedAt: new Date().toISOString(),
     pages,
     tables: tables.map((t) => ({
@@ -60,35 +67,36 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       rowCount: tablesData[t.name]?.length || t.rowCount,
     })),
     data: tablesData,
-    themeMode,
+    themeMode: isLightMode ? 'light' : 'dark',
+    brandKit: brandKit || undefined,
   };
 
   const payloadJson = JSON.stringify(exportPayload).replace(/<\/script>/gi, '<\\/script>');
 
   return `<!DOCTYPE html>
-<html lang="en" class="${themeMode}">
+<html lang="en" class="${isLightMode ? 'light' : 'dark'}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${escapeHtml(displayTitle)}${subtitle ? ' — ' + escapeHtml(subtitle) : ''}</title>
+  <title>${escapeHtml(displayTitle)}${displaySubtitle ? ' — ' + escapeHtml(displaySubtitle) : ''}</title>
   <style>
     :root {
-      --bg: #0b0c10;
-      --surface: #12141a;
-      --card: #181b22;
-      --card-hover: #1f232c;
-      --border: #262a35;
-      --text: #f0f2f5;
-      --text-muted: #8b949e;
-      --primary: #38bdf8;
-      --secondary: #818cf8;
-      --prism-primary: #38bdf8;
-      --prism-secondary: #818cf8;
+      --bg: ${customBg};
+      --surface: ${isLightMode ? '#ffffff' : '#12141a'};
+      --card: ${isLightMode ? '#f1f5f9' : '#181b22'};
+      --card-hover: ${isLightMode ? '#e2e8f0' : '#1f232c'};
+      --border: ${isLightMode ? '#cbd5e1' : '#262a35'};
+      --text: ${isLightMode ? '#0f172a' : '#f0f2f5'};
+      --text-muted: ${isLightMode ? '#64748b' : '#8b949e'};
+      --primary: ${primaryColor};
+      --secondary: ${secondaryColor};
+      --prism-primary: ${primaryColor};
+      --prism-secondary: ${secondaryColor};
       --prism-tertiary: #c084fc;
       --prism-warning: #fbbf24;
       --prism-success: #34d399;
       --prism-danger: #f87171;
-      --primary-glow: rgba(56, 189, 248, 0.15);
+      --primary-glow: ${primaryColor}26;
       --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
@@ -101,15 +109,15 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       --border: #cbd5e1;
       --text: #0f172a;
       --text-muted: #64748b;
-      --primary: #0284c7;
-      --secondary: #6366f1;
-      --prism-primary: #0284c7;
-      --prism-secondary: #6366f1;
+      --primary: ${primaryColor};
+      --secondary: ${secondaryColor};
+      --prism-primary: ${primaryColor};
+      --prism-secondary: ${secondaryColor};
       --prism-tertiary: #9333ea;
       --prism-warning: #d97706;
       --prism-success: #16a34a;
       --prism-danger: #dc2626;
-      --primary-glow: rgba(2, 132, 199, 0.15);
+      --primary-glow: ${primaryColor}26;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1297,6 +1305,147 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       border-color: var(--primary);
       color: var(--text);
     }
+
+    .client-brand-pill {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      padding: 2px 8px;
+      border-radius: 9999px;
+      background: var(--primary-glow);
+      border: 1px solid var(--primary);
+      color: var(--primary);
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    /* Editorial & Annotation Widgets */
+    .widget-card.type-annotation_divider {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .widget-card.type-annotation_divider .widget-header {
+      display: none !important;
+    }
+    .annotation-divider-wrap {
+      width: 100%;
+      padding: 10px 4px;
+    }
+    .annotation-divider-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.2px;
+      margin-bottom: 2px;
+    }
+    .annotation-divider-subtitle {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .annotation-divider-line {
+      width: 100%;
+      height: 2px;
+      background: linear-gradient(90deg, var(--primary), var(--secondary), transparent);
+      opacity: 0.8;
+    }
+
+    .widget-card.type-annotation_callout {
+      padding: 0 !important;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .callout-box {
+      width: 100%;
+      height: 100%;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-radius: 12px;
+      box-sizing: border-box;
+    }
+    .callout-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    .callout-body {
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--text);
+      flex: 1;
+    }
+    .callout-footer {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .widget-card.type-annotation_text .widget-body {
+      padding: 4px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--text);
+      overflow-y: auto;
+    }
+    .annotation-text-heading {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 8px 0 4px 0;
+    }
+    .annotation-text-subheading {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--primary);
+      margin: 6px 0 2px 0;
+    }
+    .annotation-text-bullet {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin: 3px 0;
+    }
+    .annotation-text-bullet-dot {
+      color: var(--primary);
+      font-weight: 700;
+      margin-top: 1px;
+    }
+
+    /* Branded Report Footer */
+    .report-footer {
+      margin-top: auto;
+      padding: 14px 32px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    .footer-brand {
+      color: var(--primary);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
   </style>
 </head>
 <body>
@@ -1305,45 +1454,54 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       ? `
   <header>
     <div class="brand">
-      <div class="logo-badge" title="Parallax Analytics">
-        <svg width="20" height="20" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; overflow: visible;">
-          <defs>
-            <filter id="prism-core-glow" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="2" result="blur" />
-              <feComposite in="SourceGraphic" in2="blur" operator="over" />
-            </filter>
-          </defs>
-          <polygon
-            points="32,7 57,50.4 7,50.4"
-            stroke="var(--prism-primary, #38bdf8)"
-            stroke-width="3.2"
-            stroke-linejoin="round"
-            opacity="0.45"
-          />
-          <polygon
-            points="32,16.5 49,45.8 15,45.8"
-            stroke="var(--prism-secondary, #818cf8)"
-            stroke-width="3.6"
-            stroke-linejoin="round"
-            opacity="0.85"
-            transform="rotate(14 32 35)"
-          />
-          <polygon
-            points="32,24.5 42,41.8 22,41.8"
-            stroke="var(--prism-primary, #38bdf8)"
-            stroke-width="4.2"
-            stroke-linejoin="round"
-            fill="var(--prism-primary, #38bdf8)"
-            fill-opacity="0.22"
-            transform="rotate(28 32 35)"
-            filter="url(#prism-core-glow)"
-          />
-          <circle cx="32" cy="35" r="3.2" fill="var(--prism-primary, #38bdf8)" />
-        </svg>
-      </div>
+      ${
+        brandKit?.logoBase64
+          ? `<div class="logo-badge" title="${escapeHtml(brandKit?.clientName || 'Corporate Logo')}" style="padding: 2px;">
+              <img src="${escapeHtml(brandKit.logoBase64)}" alt="Logo" style="max-height: 28px; max-width: 100%; object-fit: contain;" />
+            </div>`
+          : `<div class="logo-badge" title="Parallax Analytics">
+              <svg width="20" height="20" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block; overflow: visible;">
+                <defs>
+                  <filter id="prism-core-glow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feGaussianBlur stdDeviation="2" result="blur" />
+                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                  </filter>
+                </defs>
+                <polygon
+                  points="32,7 57,50.4 7,50.4"
+                  stroke="var(--prism-primary, #38bdf8)"
+                  stroke-width="3.2"
+                  stroke-linejoin="round"
+                  opacity="0.45"
+                />
+                <polygon
+                  points="32,16.5 49,45.8 15,45.8"
+                  stroke="var(--prism-secondary, #818cf8)"
+                  stroke-width="3.6"
+                  stroke-linejoin="round"
+                  opacity="0.85"
+                  transform="rotate(14 32 35)"
+                />
+                <polygon
+                  points="32,24.5 42,41.8 22,41.8"
+                  stroke="var(--prism-primary, #38bdf8)"
+                  stroke-width="4.2"
+                  stroke-linejoin="round"
+                  fill="var(--prism-primary, #38bdf8)"
+                  fill-opacity="0.22"
+                  transform="rotate(28 32 35)"
+                  filter="url(#prism-core-glow)"
+                />
+                <circle cx="32" cy="35" r="3.2" fill="var(--prism-primary, #38bdf8)" />
+              </svg>
+            </div>`
+      }
       <div class="title-group">
-        <h1 class="dashboard-title">${escapeHtml(displayTitle)}</h1>
-        ${subtitle ? `<span class="dashboard-subtitle">${escapeHtml(subtitle)}</span>` : ''}
+        <div style="display:flex; align-items:center; gap:8px;">
+          <h1 class="dashboard-title">${escapeHtml(displayTitle)}</h1>
+          ${brandKit?.clientName ? `<span class="client-brand-pill">${escapeHtml(brandKit.clientName)}</span>` : ''}
+        </div>
+        ${displaySubtitle ? `<span class="dashboard-subtitle">${escapeHtml(displaySubtitle)}</span>` : ''}
       </div>
     </div>
     <div class="header-meta">
@@ -1374,6 +1532,13 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
 
   <nav class="tab-bar" id="tab-bar"></nav>
   <main class="canvas" id="canvas-container"></main>
+  <footer class="report-footer">
+    <div class="footer-disclaimer">${escapeHtml(brandKit?.footerDisclaimer || 'Confidential & Proprietary • Parallax Analytics Platform')}</div>
+    <div style="display:flex; align-items:center; gap:16px;">
+      <span>Generated ${escapeHtml(new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }))}</span>
+      ${brandKit?.showParallaxBadge !== false ? '<span class="footer-brand">⚡ Powered by Parallax</span>' : ''}
+    </div>
+  </footer>
   <div id="chart-tooltip"></div>
 
   <!-- Drag & Drop Fullscreen Overlay -->
@@ -1770,6 +1935,9 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         if (chartType === 'table' || chartType === 'pivot_matrix') return { colSpan: 7, height: 390 };
       }
 
+      if (chartType === 'annotation_divider') return { colSpan: 12, height: 85 };
+      if (chartType === 'annotation_callout') return { colSpan: 6, height: 180 };
+      if (chartType === 'annotation_text') return { colSpan: 6, height: 230 };
       if (chartType === 'kpi') return { colSpan: 4, height: 230 };
       if (chartType === 'slider_parameter') return { colSpan: 4, height: 180 };
       if (chartType.includes('slicer')) return { colSpan: 4, height: 160 };
@@ -1814,7 +1982,10 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
           '</div>' +
           '<div class="widget-sub">' + (widget.config?.table ? escapeHtml(widget.config.table) : '') + '</div>' +
         '</div>';
-        card.appendChild(header);
+        
+        if (chartType !== 'annotation_divider') {
+          card.appendChild(header);
+        }
 
         const body = document.createElement('div');
         body.className = 'widget-body';
@@ -1835,6 +2006,15 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       const rows = applyFilters(rawRows, tableName);
 
       switch (chartType) {
+        case 'annotation_text':
+          renderAnnotationText(widget, container);
+          break;
+        case 'annotation_callout':
+          renderAnnotationCallout(widget, container);
+          break;
+        case 'annotation_divider':
+          renderAnnotationDivider(widget, container);
+          break;
         case 'kpi':
           renderKpi(widget, rows, container, tableName);
           break;
@@ -1887,6 +2067,71 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         }
         return true;
       });
+    }
+
+    // 0. EDITORIAL & ANNOTATION WIDGETS
+    function renderAnnotationText(widget, container) {
+      const text = widget.config?.textContent || 'Executive Takeaways: Key observations and analytical insights.';
+      const lines = text.split('\\n');
+      let html = '<div class="annotation-text-content" style="text-align:' + (widget.config?.textAlignment || 'left') + ';">';
+      
+      lines.forEach(line => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          html += '<div style="height:8px;"></div>';
+        } else if (trimmed.startsWith('# ')) {
+          html += '<div class="annotation-text-heading">' + escapeHtml(trimmed.slice(2)) + '</div>';
+        } else if (trimmed.startsWith('## ')) {
+          html += '<div class="annotation-text-subheading">' + escapeHtml(trimmed.slice(3)) + '</div>';
+        } else if (trimmed.startsWith('• ') || trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+          html += '<div class="annotation-text-bullet"><span class="annotation-text-bullet-dot">•</span><span>' + escapeHtml(trimmed.slice(2)) + '</span></div>';
+        } else {
+          html += '<p style="margin:4px 0;">' + escapeHtml(line) + '</p>';
+        }
+      });
+      html += '</div>';
+      container.innerHTML = html;
+    }
+
+    function renderAnnotationCallout(widget, container) {
+      const type = widget.config?.calloutType || 'info';
+      const title = widget.title || (type === 'warning' ? 'Attention Required' : type === 'success' ? 'Key Achievement' : type === 'note' ? 'Executive Note' : 'Information');
+      const text = widget.config?.textContent || '';
+      
+      const themeColors = {
+        info: { border: '#0284c7', bg: 'rgba(56, 189, 248, 0.08)', text: '#38bdf8', icon: 'ℹ️' },
+        warning: { border: '#f59e0b', bg: 'rgba(245, 158, 11, 0.08)', text: '#fbbf24', icon: '⚠️' },
+        success: { border: '#10b981', bg: 'rgba(16, 185, 129, 0.08)', text: '#34d399', icon: '✅' },
+        note: { border: '#6366f1', bg: 'rgba(99, 102, 241, 0.08)', text: '#818cf8', icon: '✨' },
+      };
+      const theme = themeColors[type] || themeColors.info;
+
+      container.innerHTML = 
+        '<div class="callout-box" style="border-left: 3px solid ' + theme.border + '; background: ' + theme.bg + ';">' +
+          '<div>' +
+            '<div class="callout-header" style="color:' + theme.text + ';">' +
+              '<span>' + theme.icon + '</span>' +
+              '<span>' + escapeHtml(title) + '</span>' +
+            '</div>' +
+            '<div class="callout-body">' + escapeHtml(text) + '</div>' +
+          '</div>' +
+          '<div class="callout-footer">' +
+            '<span>STATUS: ACTIVE OBSERVATION</span>' +
+            '<span style="text-transform:uppercase;">' + escapeHtml(type) + '</span>' +
+          '</div>' +
+        '</div>';
+    }
+
+    function renderAnnotationDivider(widget, container) {
+      const title = widget.config?.dividerTitle || widget.title || '01. Section Chapter';
+      const subtitle = widget.config?.dividerSubtitle || '';
+
+      container.innerHTML = 
+        '<div class="annotation-divider-wrap">' +
+          '<div class="annotation-divider-title">' + escapeHtml(title) + '</div>' +
+          (subtitle ? '<div class="annotation-divider-subtitle">' + escapeHtml(subtitle) + '</div>' : '') +
+          '<div class="annotation-divider-line"></div>' +
+        '</div>';
     }
 
     // 1. KPI WIDGET with SVG SPARKLINE
@@ -2707,7 +2952,11 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         .replace(/'/g, '&#039;');
     }
 
-    window.onload = init;
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
   </script>
 </body>
 </html>`;
