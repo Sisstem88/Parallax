@@ -42,6 +42,7 @@ export const StudioWorkspace: React.FC = () => {
       y,
       width: 500,
       height: 220,
+      badge: undefined,
       config: {
         chartType: 'annotation_text',
         table: 'fact_tasks',
@@ -67,6 +68,7 @@ export const StudioWorkspace: React.FC = () => {
       y,
       width: 380,
       height: 180,
+      badge: undefined,
       config: {
         chartType: 'annotation_callout',
         table: 'fact_tasks',
@@ -89,6 +91,7 @@ export const StudioWorkspace: React.FC = () => {
       y,
       width: 840,
       height: 90,
+      badge: undefined,
       config: {
         chartType: 'annotation_divider',
         table: 'fact_tasks',

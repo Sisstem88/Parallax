@@ -358,7 +358,12 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
         y: preset?.y ?? (100 + (index % 5) * 40),
         width: preset?.width ?? 440,
         height: preset?.height ?? 240,
-        badge: preset?.badge ?? 'DYNAMIC',
+        badge:
+          preset?.badge !== undefined
+            ? preset.badge
+            : preset?.config?.chartType?.startsWith('annotation_')
+            ? undefined
+            : 'DYNAMIC',
         badgeColor: preset?.badgeColor ?? 'var(--prism-secondary)',
         config: preset?.config || {
           chartType: 'bar',

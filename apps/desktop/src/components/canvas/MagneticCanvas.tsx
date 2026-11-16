@@ -16,6 +16,9 @@ import {
   X,
   Compass,
   Calendar,
+  Bookmark,
+  FileText,
+  AlertTriangle,
 } from 'lucide-react';
 import { OrbitalRadarWidget } from '../widgets/OrbitalRadarWidget';
 import { VirtualDataTable } from '../widgets/VirtualDataTable';
@@ -369,6 +372,9 @@ export const MagneticCanvas: React.FC = () => {
   const getWidgetIcon = (id: string) => {
     const w = widgets.find((item) => item.id === id);
     const chartType = w?.config?.chartType;
+    if (chartType === 'annotation_divider') return Bookmark;
+    if (chartType === 'annotation_callout') return AlertTriangle;
+    if (chartType === 'annotation_text') return FileText;
     if (chartType === 'pivot_matrix') return Table;
     if (chartType === 'slicer_date') return Calendar;
     if (chartType === 'slicer_category') return Filter;

@@ -10,6 +10,7 @@ import {
   Maximize2,
   Sliders,
   Sparkles,
+  FileEdit,
 } from 'lucide-react';
 import { WidgetBounds } from './canvasTypes';
 
@@ -56,6 +57,13 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
   const [isHovered, setIsHovered] = useState(false);
   const [isMetricDragOver, setIsMetricDragOver] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const isEditorial =
+    widget.config?.chartType === 'annotation_text' ||
+    widget.config?.chartType === 'annotation_callout' ||
+    widget.config?.chartType === 'annotation_divider' ||
+    widget.config?.chartType?.startsWith('annotation_');
+  const isDivider = widget.config?.chartType === 'annotation_divider';
 
   const handleCardDragOver = (e: React.DragEvent) => {
     if (
@@ -312,10 +320,16 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
               </button>
             )}
             {Icon && <Icon className="w-4 h-4 text-[var(--prism-primary)]" />}
-            <span className="font-display font-medium text-xs tracking-wide text-[var(--plx-text)]">
-              {widget.title}
-            </span>
-            {widget.badge && (
+            {isDivider ? (
+              <span className="font-mono text-[11px] text-[var(--plx-text-muted)] tracking-wider uppercase font-semibold">
+                Section Divider
+              </span>
+            ) : (
+              <span className="font-display font-medium text-xs tracking-wide text-[var(--plx-text)]">
+                {widget.title}
+              </span>
+            )}
+            {widget.badge && !isEditorial && (
               <span
                 className="px-1.5 py-0.5 text-[9px] font-mono tracking-wider font-semibold rounded bg-[var(--plx-surface)] text-[var(--plx-text-muted)] border border-[var(--plx-border)]"
                 style={{ color: widget.badgeColor }}
@@ -336,10 +350,14 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
                 e.stopPropagation();
                 onConfigure?.(widget.id);
               }}
-              title="Configure Chart Dimensions & Metrics"
+              title={isEditorial ? "Configure Text & Styling" : "Configure Chart Dimensions & Metrics"}
               className="p-1 rounded hover:bg-[var(--plx-surface)] text-[var(--plx-text-muted)] hover:text-[var(--prism-primary)] transition-colors"
             >
-              <Sliders className="w-3.5 h-3.5" />
+              {isEditorial ? (
+                <FileEdit className="w-3.5 h-3.5" />
+              ) : (
+                <Sliders className="w-3.5 h-3.5" />
+              )}
             </button>
 
             <button
@@ -353,7 +371,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
             </button>
 
             {isMenuOpen && (
-              <div className="absolute right-0 top-7 w-44 rounded-lg border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl py-1 z-50 text-xs">
+              <div className="absolute right-0 top-7 w-48 rounded-lg border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl py-1 z-50 text-xs">
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -362,8 +380,17 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
                   }}
                   className="w-full px-3 py-1.5 text-left text-[var(--plx-text)] hover:bg-[var(--plx-card)] flex items-center gap-2"
                 >
-                  <Sliders className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
-                  Configure Chart
+                  {isEditorial ? (
+                    <>
+                      <FileEdit className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
+                      Configure Text & Styling
+                    </>
+                  ) : (
+                    <>
+                      <Sliders className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
+                      Configure Chart
+                    </>
+                  )}
                 </button>
                 <button
                   onClick={(e) => {

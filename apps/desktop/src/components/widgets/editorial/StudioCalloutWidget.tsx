@@ -6,9 +6,11 @@ import {
   Sparkles,
   Edit2,
   Check,
+  Sliders,
 } from 'lucide-react';
 import type { WidgetBounds } from '../../canvas/canvasTypes';
 import { useCanvasStore } from '../../../store/canvasStore';
+import { RichTextEditor, RichTextRenderer } from './RichTextEditor';
 
 interface StudioCalloutWidgetProps {
   widget: WidgetBounds;
@@ -67,7 +69,10 @@ const CALLOUT_THEMES: Record<
   },
 };
 
-export const StudioCalloutWidget: React.FC<StudioCalloutWidgetProps> = ({ widget }) => {
+export const StudioCalloutWidget: React.FC<StudioCalloutWidgetProps> = ({
+  widget,
+  onOpenConfig,
+}) => {
   const { updateWidgetConfig, updateWidgetTitle } = useCanvasStore();
   const [isEditing, setIsEditing] = useState(false);
 
@@ -107,7 +112,11 @@ export const StudioCalloutWidget: React.FC<StudioCalloutWidgetProps> = ({ widget
               value={title}
               onChange={(e) => handleTitleChange(e.target.value)}
               placeholder="Callout Title..."
-              className="px-2 py-0.5 rounded bg-[var(--plx-bg)] border border-[var(--plx-border-hover)] text-xs text-[var(--plx-text)] font-semibold focus:outline-none focus:ring-1 focus:ring-[var(--prism-primary)]"
+              style={{
+                backgroundColor: 'var(--plx-surface, #12141a)',
+                color: 'var(--plx-text, #f0f2f5)',
+              }}
+              className="px-2 py-0.5 rounded border border-[var(--plx-border)] text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[var(--prism-primary)]"
             />
           ) : (
             <span className={`text-xs font-semibold ${theme.textColor} font-display`}>
@@ -118,7 +127,10 @@ export const StudioCalloutWidget: React.FC<StudioCalloutWidgetProps> = ({ widget
 
         <div className="flex items-center gap-1.5">
           {/* Type Selector Pills */}
-          <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[var(--plx-bg)]/60 border border-[var(--plx-border)]/50">
+          <div
+            className="flex items-center gap-0.5 p-0.5 rounded-lg border border-[var(--plx-border)]/50"
+            style={{ backgroundColor: 'var(--plx-surface, #12141a)' }}
+          >
             {(['info', 'warning', 'success', 'note'] as CalloutType[]).map((t) => (
               <button
                 key={t}
@@ -134,6 +146,16 @@ export const StudioCalloutWidget: React.FC<StudioCalloutWidgetProps> = ({ widget
               </button>
             ))}
           </div>
+
+          {onOpenConfig && (
+            <button
+              onClick={() => onOpenConfig(widget)}
+              title="Open Editorial Settings"
+              className="p-1 rounded hover:bg-[var(--plx-card)] text-[var(--plx-text-muted)] hover:text-[var(--prism-primary)] transition-colors"
+            >
+              <Sliders className="w-3.5 h-3.5" />
+            </button>
+          )}
 
           <button
             onClick={() => setIsEditing(!isEditing)}
@@ -152,21 +174,22 @@ export const StudioCalloutWidget: React.FC<StudioCalloutWidgetProps> = ({ widget
       {/* Message Body */}
       <div className="flex-1 overflow-y-auto custom-scrollbar my-1">
         {isEditing ? (
-          <textarea
+          <RichTextEditor
             value={message}
-            onChange={(e) => handleMessageChange(e.target.value)}
+            onChange={handleMessageChange}
             placeholder="Callout narrative message..."
-            rows={3}
-            className="w-full h-full p-2 rounded bg-[var(--plx-bg)]/80 border border-[var(--plx-border-hover)] text-xs text-[var(--plx-text)] font-sans resize-none focus:outline-none focus:ring-1 focus:ring-[var(--prism-primary)] leading-relaxed"
+            minRows={3}
+            compact={true}
+            className="h-full"
           />
         ) : (
-          <p
+          <div
             onDoubleClick={() => setIsEditing(true)}
             className="text-xs text-[var(--plx-text)]/90 leading-relaxed cursor-text"
             title="Double-click to edit message"
           >
-            {message}
-          </p>
+            <RichTextRenderer content={message} placeholder="Callout message..." />
+          </div>
         )}
       </div>
 

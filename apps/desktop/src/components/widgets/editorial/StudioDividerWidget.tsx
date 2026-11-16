@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bookmark, Edit2, Check } from 'lucide-react';
+import { Bookmark, Edit2, Check, Sliders } from 'lucide-react';
 import type { WidgetBounds } from '../../canvas/canvasTypes';
 import { useCanvasStore } from '../../../store/canvasStore';
 
@@ -8,7 +8,10 @@ interface StudioDividerWidgetProps {
   onOpenConfig?: (widget: WidgetBounds) => void;
 }
 
-export const StudioDividerWidget: React.FC<StudioDividerWidgetProps> = ({ widget }) => {
+export const StudioDividerWidget: React.FC<StudioDividerWidgetProps> = ({
+  widget,
+  onOpenConfig,
+}) => {
   const { updateWidgetConfig, updateWidgetTitle } = useCanvasStore();
   const [isEditing, setIsEditing] = useState(false);
 
@@ -40,14 +43,22 @@ export const StudioDividerWidget: React.FC<StudioDividerWidgetProps> = ({ widget
                 value={title}
                 onChange={(e) => handleTitleChange(e.target.value)}
                 placeholder="Section Title (e.g., 01. Operational Telemetry)..."
-                className="px-2 py-1 rounded bg-[var(--plx-bg)] border border-[var(--plx-border-hover)] text-sm font-bold text-[var(--plx-text)] font-display focus:outline-none focus:ring-1 focus:ring-[var(--prism-primary)]"
+                style={{
+                  backgroundColor: 'var(--plx-surface, #12141a)',
+                  color: 'var(--plx-text, #f0f2f5)',
+                }}
+                className="px-2 py-1 rounded border border-[var(--plx-border)] text-sm font-bold font-display focus:outline-none focus:ring-1 focus:ring-[var(--prism-primary)]"
               />
               <input
                 type="text"
                 value={subtitle}
                 onChange={(e) => handleSubtitleChange(e.target.value)}
                 placeholder="Section Subtitle / Context..."
-                className="px-2 py-0.5 rounded bg-[var(--plx-bg)] border border-[var(--plx-border-hover)] text-xs text-[var(--plx-text-muted)] font-mono focus:outline-none focus:ring-1 focus:ring-[var(--prism-primary)]"
+                style={{
+                  backgroundColor: 'var(--plx-surface, #12141a)',
+                  color: 'var(--plx-text-muted, #94a3b8)',
+                }}
+                className="px-2 py-0.5 rounded border border-[var(--plx-border)] text-xs font-mono focus:outline-none focus:ring-1 focus:ring-[var(--prism-primary)]"
               />
             </div>
           ) : (
@@ -64,17 +75,28 @@ export const StudioDividerWidget: React.FC<StudioDividerWidgetProps> = ({ widget
           )}
         </div>
 
-        <button
-          onClick={() => setIsEditing(!isEditing)}
-          title={isEditing ? 'Save Section Header' : 'Edit Section Header'}
-          className={`p-1.5 rounded transition-colors shrink-0 ${
-            isEditing
-              ? 'bg-[var(--prism-primary)] text-black'
-              : 'hover:bg-[var(--plx-card)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
-          }`}
-        >
-          {isEditing ? <Check className="w-3.5 h-3.5" /> : <Edit2 className="w-3.5 h-3.5" />}
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          {onOpenConfig && (
+            <button
+              onClick={() => onOpenConfig(widget)}
+              title="Open Section Settings"
+              className="p-1.5 rounded hover:bg-[var(--plx-card)] text-[var(--plx-text-muted)] hover:text-[var(--prism-primary)] transition-colors"
+            >
+              <Sliders className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <button
+            onClick={() => setIsEditing(!isEditing)}
+            title={isEditing ? 'Save Section Header' : 'Edit Section Header'}
+            className={`p-1.5 rounded transition-colors ${
+              isEditing
+                ? 'bg-[var(--prism-primary)] text-black'
+                : 'hover:bg-[var(--plx-card)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
+            }`}
+          >
+            {isEditing ? <Check className="w-3.5 h-3.5" /> : <Edit2 className="w-3.5 h-3.5" />}
+          </button>
+        </div>
       </div>
 
       {/* Decorative Gradient Divider Line */}

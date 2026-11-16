@@ -176,3 +176,4 @@ describe('Studio Deliverable Designer & Corporate Brand Kit', () => {
     assert.ok(html.includes('⚡ Powered by Parallax'), 'Subtle Parallax watermark badge rendered');
   });
 });
+

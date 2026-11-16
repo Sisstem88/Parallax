@@ -2070,6 +2070,19 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     }
 
     // 0. EDITORIAL & ANNOTATION WIDGETS
+    function formatInlineMarkdown(raw) {
+      if (!raw) return '';
+      var s = escapeHtml(raw);
+      s = s.replace(/\\*\\*(.*?)\\*\\*/g, '<strong>$1</strong>');
+      s = s.replace(/__(.*?)__/g, '<strong>$1</strong>');
+      s = s.replace(/\\*(.*?)\\*/g, '<em>$1</em>');
+      s = s.replace(/_(.*?)_/g, '<em>$1</em>');
+      s = s.replace(/&lt;u&gt;(.*?)&lt;\\/u&gt;/gi, '<u style="text-decoration: underline; text-underline-offset: 2px;">$1</u>');
+      s = s.replace(/==(.*?)==/g, '<mark style="padding: 2px 6px; border-radius: 4px; background: rgba(56, 189, 248, 0.2); color: var(--prism-primary, #38bdf8); border: 1px solid rgba(56, 189, 248, 0.35); font-weight: 600;">$1</mark>');
+      s = s.replace(/\\x60([^\\x60]+)\\x60/g, '<code style="padding: 2px 6px; border-radius: 4px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); color: #fbbf24; font-family: monospace; font-size: 11px;">$1</code>');
+      return s;
+    }
+
     function renderAnnotationText(widget, container) {
       const text = widget.config?.textContent || 'Executive Takeaways: Key observations and analytical insights.';
       const lines = text.split('\\n');
@@ -2080,13 +2093,17 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         if (!trimmed) {
           html += '<div style="height:8px;"></div>';
         } else if (trimmed.startsWith('# ')) {
-          html += '<div class="annotation-text-heading">' + escapeHtml(trimmed.slice(2)) + '</div>';
+          html += '<div class="annotation-text-heading">' + formatInlineMarkdown(trimmed.slice(2)) + '</div>';
         } else if (trimmed.startsWith('## ')) {
-          html += '<div class="annotation-text-subheading">' + escapeHtml(trimmed.slice(3)) + '</div>';
+          html += '<div class="annotation-text-subheading">' + formatInlineMarkdown(trimmed.slice(3)) + '</div>';
+        } else if (trimmed.startsWith('### ')) {
+          html += '<div style="font-size:13px; font-weight:600; margin: 4px 0; color: var(--text-color);">' + formatInlineMarkdown(trimmed.slice(4)) + '</div>';
+        } else if (trimmed.startsWith('> ')) {
+          html += '<blockquote style="border-left: 3px solid var(--prism-primary); padding-left: 10px; margin: 6px 0; font-style: italic; color: #94a3b8; background: rgba(56, 189, 248, 0.05);">' + formatInlineMarkdown(trimmed.slice(2)) + '</blockquote>';
         } else if (trimmed.startsWith('• ') || trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-          html += '<div class="annotation-text-bullet"><span class="annotation-text-bullet-dot">•</span><span>' + escapeHtml(trimmed.slice(2)) + '</span></div>';
+          html += '<div class="annotation-text-bullet"><span class="annotation-text-bullet-dot">•</span><span>' + formatInlineMarkdown(trimmed.slice(2)) + '</span></div>';
         } else {
-          html += '<p style="margin:4px 0;">' + escapeHtml(line) + '</p>';
+          html += '<p style="margin:4px 0;">' + formatInlineMarkdown(line) + '</p>';
         }
       });
       html += '</div>';
@@ -2113,7 +2130,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
               '<span>' + theme.icon + '</span>' +
               '<span>' + escapeHtml(title) + '</span>' +
             '</div>' +
-            '<div class="callout-body">' + escapeHtml(text) + '</div>' +
+            '<div class="callout-body">' + formatInlineMarkdown(text) + '</div>' +
           '</div>' +
           '<div class="callout-footer">' +
             '<span>STATUS: ACTIVE OBSERVATION</span>' +
