@@ -9,7 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { MagneticCanvas } from '../canvas/MagneticCanvas';
-import { StudioBrandKitDrawer } from '../studio/StudioBrandKitDrawer';
+import { StudioBrandKitModal } from '../studio/StudioBrandKitModal';
 import { ExportReportModal } from '../export/ExportReportModal';
 import { useBrandKitStore } from '../../store/brandKitStore';
 import { useCanvasStore } from '../../store/canvasStore';
@@ -262,8 +262,8 @@ export const StudioWorkspace: React.FC = () => {
         </div>
       </div>
 
-      {/* Brand Kit Drawer */}
-      <StudioBrandKitDrawer />
+      {/* Brand Kit Popout Studio Modal */}
+      <StudioBrandKitModal />
 
       {/* Export Deliverable Modal */}
       <ExportReportModal

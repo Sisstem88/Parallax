@@ -153,10 +153,10 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
   <style>
     :root {
       --bg: ${customBg};
-      --surface: ${isLightMode ? '#ffffff' : '#12141a'};
-      --card: ${isLightMode ? '#f1f5f9' : '#181b22'};
+      --surface: ${brandKit?.cardBgColor || (isLightMode ? '#ffffff' : '#12141a')};
+      --card: ${brandKit?.cardBgColor || (isLightMode ? '#f1f5f9' : '#181b22')};
       --card-hover: ${isLightMode ? '#e2e8f0' : '#1f232c'};
-      --border: ${isLightMode ? '#cbd5e1' : '#262a35'};
+      --border: ${brandKit?.cardBorderColor || (isLightMode ? '#cbd5e1' : '#262a35')};
       --text: ${isLightMode ? '#0f172a' : '#f0f2f5'};
       --text-muted: ${isLightMode ? '#64748b' : '#8b949e'};
       --primary: ${primaryColor};

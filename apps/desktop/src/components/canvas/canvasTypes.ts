@@ -25,6 +25,8 @@ export interface BrandKitConfig {
   accentColor?: string;         // e.g. "#818cf8"
   backgroundStyle?: 'midnight' | 'dark' | 'light' | 'custom';
   customBgColor?: string;
+  cardBgColor?: string;
+  cardBorderColor?: string;
   footerDisclaimer?: string;    // e.g. "Confidential & Proprietary • Prepared for Acme Corp"
   showParallaxBadge?: boolean;  // default true
 }

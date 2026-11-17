@@ -24,10 +24,17 @@ describe('Studio Deliverable Designer & Corporate Brand Kit', () => {
     },
   ];
 
-  test('brand kit presets provide 6 distinctive palettes', () => {
-    assert.strictEqual(BRAND_PRESETS.length, 6);
+  test('brand kit presets provide comprehensive corporate, omarchy, and sensory palettes', () => {
+    assert.ok(BRAND_PRESETS.length >= 6);
     const presetIds = BRAND_PRESETS.map((p) => p.id);
-    assert.deepStrictEqual(presetIds, ['cosmic', 'emerald', 'royal', 'crimson', 'gold', 'minimal']);
+    assert.ok(presetIds.includes('cosmic'));
+    assert.ok(presetIds.includes('emerald'));
+    assert.ok(presetIds.includes('royal'));
+    assert.ok(presetIds.includes('crimson'));
+    assert.ok(presetIds.includes('gold'));
+    assert.ok(presetIds.includes('minimal'));
+    assert.ok(presetIds.includes('ristretto'));
+    assert.ok(presetIds.includes('nord'));
 
     const cosmic = BRAND_PRESETS.find((p) => p.id === 'cosmic');
     assert.strictEqual(cosmic?.primaryColor, '#38bdf8');
