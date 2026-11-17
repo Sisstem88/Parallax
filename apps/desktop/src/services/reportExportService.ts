@@ -75,6 +75,74 @@ function downloadStringAsFile(content: string, filename: string, mimeType: strin
 }
 
 /**
+ * Spatially clusters and sorts widgets by visual reading order:
+ * Top-to-bottom (Y rows) and Left-to-right (X columns).
+ */
+export function sortWidgetsSpatially<T extends { x?: number; y?: number; width?: number; height?: number }>(
+  widgets: T[]
+): T[] {
+  if (!widgets || widgets.length <= 1) return widgets ? [...widgets] : [];
+
+  const list = [...widgets].sort((a, b) => (a.y ?? 0) - (b.y ?? 0));
+  const rows: { y: number; height: number; items: T[] }[] = [];
+
+  for (const item of list) {
+    const iy = item.y ?? 0;
+    const ih = item.height ?? 200;
+    const ix = item.x ?? 0;
+    const iw = item.width ?? 400;
+
+    let matchedRow: { y: number; height: number; items: T[] } | null = null;
+    let minDistance = Infinity;
+
+    for (const r of rows) {
+      const overlap = Math.min(iy + ih, r.y + r.height) - Math.max(iy, r.y);
+      const minH = Math.min(ih, r.height);
+      const yDiff = Math.abs(iy - r.y);
+
+      // Check if this item horizontally overlaps heavily with an existing item in the row (indicating vertical stacking)
+      const hasHorizConflict = r.items.some((existing) => {
+        const ex = existing.x ?? 0;
+        const ew = existing.width ?? 400;
+        const overlapX = Math.min(ix + iw, ex + ew) - Math.max(ix, ex);
+        return overlapX > 0.4 * Math.min(iw, ew);
+      });
+
+      if (!hasHorizConflict && (overlap > minH * 0.3 || yDiff < 75)) {
+        if (yDiff < minDistance) {
+          minDistance = yDiff;
+          matchedRow = r;
+        }
+      }
+    }
+
+    if (matchedRow) {
+      matchedRow.items.push(item);
+      const minY = Math.min(matchedRow.y, iy);
+      const maxY = Math.max(matchedRow.y + matchedRow.height, iy + ih);
+      matchedRow.y = minY;
+      matchedRow.height = maxY - minY;
+    } else {
+      rows.push({
+        y: iy,
+        height: ih,
+        items: [item],
+      });
+    }
+  }
+
+  rows.sort((a, b) => a.y - b.y);
+
+  const result: T[] = [];
+  for (const r of rows) {
+    r.items.sort((a, b) => (a.x ?? 0) - (b.x ?? 0));
+    result.push(...r.items);
+  }
+
+  return result;
+}
+
+/**
  * Main Report Export Service orchestrating PDF, High-Res PNG, and Excel data generation.
  */
 export async function exportExecutiveReport(options: ExportReportOptions): Promise<{
@@ -149,10 +217,14 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
       const { pages, activePageId, widgets } = useCanvasStore.getState();
       const { tables } = useCatalogStore.getState();
 
-      // Ensure active page is strictly synchronized with current live widgets in memory
-      const syncedPages = pages.map((p) =>
-        p.id === activePageId ? { ...p, widgets: [...widgets] } : p
-      );
+      // Ensure active page is strictly synchronized and spatially sorted with current live canvas layout
+      const syncedPages = pages.map((p) => {
+        const rawWidgets = p.id === activePageId ? [...widgets] : (p.widgets || []);
+        return {
+          ...p,
+          widgets: sortWidgetsSpatially(rawWidgets),
+        };
+      });
 
       const exportPages = scope === 'all_pages'
         ? syncedPages

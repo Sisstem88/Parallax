@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
-import { generateStandaloneHtml } from '../src/services/standaloneHtmlExportService.ts';
+import { generateStandaloneHtml, sortWidgetsSpatially } from '../src/services/standaloneHtmlExportService.ts';
 import { BRAND_PRESETS, DEFAULT_BRAND_KIT, useBrandKitStore } from '../src/store/brandKitStore.ts';
 import type { CanvasPage, BrandKitConfig, WidgetBounds } from '../src/components/canvas/canvasTypes.ts';
 import type { TableSummary } from '../src/store/catalogStore.ts';
@@ -174,6 +174,60 @@ describe('Studio Deliverable Designer & Corporate Brand Kit', () => {
     // 5. Verify branded footer disclaimer
     assert.ok(html.includes('Confidential &amp; Proprietary • Prepared for Apex Financial'), 'Confidential footer disclaimer embedded');
     assert.ok(html.includes('⚡ Powered by Parallax'), 'Subtle Parallax watermark badge rendered');
+  });
+
+  test('sortWidgetsSpatially orders canvas widgets into visual reading rows regardless of creation order', async () => {
+    // Mimic the exact scenario from the user:
+    // Creation order:
+    // 0: KPI (x: -34, y: 48)
+    // 1: Bar chart (x: 474, y: 43)
+    // 2: Table (x: -34, y: 356)
+    // 3: Section Divider added in Studio (x: -34, y: -184)
+    // 4: Callout added in Studio (x: 568, y: -186)
+    const userWidgets: WidgetBounds[] = [
+      { id: 'kpi-1', title: 'Total Amount', x: -34, y: 48, width: 490, height: 260, config: { chartType: 'kpi' } },
+      { id: 'bar-1', title: 'Order Id Breakdown', x: 474, y: 43, width: 580, height: 260, config: { chartType: 'bar' } },
+      { id: 'table-1', title: 'dim_order_dates', x: -34, y: 356, width: 1050, height: 380, config: { chartType: 'table' } },
+      { id: 'divider-1', title: '01. Executive Overview & Metrics', x: -34, y: -184, width: 580, height: 180, config: { chartType: 'annotation_divider' } },
+      { id: 'callout-1', title: 'Attention Required', x: 568, y: -186, width: 480, height: 180, config: { chartType: 'annotation_callout' } },
+    ];
+
+    const sorted = sortWidgetsSpatially(userWidgets);
+    const sortedIds = sorted.map((w) => w.id);
+
+    // Row 1 (top): Divider on left, Callout on right
+    assert.strictEqual(sortedIds[0], 'divider-1', 'Divider at top-left is 1st');
+    assert.strictEqual(sortedIds[1], 'callout-1', 'Callout at top-right is 2nd');
+
+    // Row 2 (middle): KPI on left, Bar chart on right
+    assert.strictEqual(sortedIds[2], 'kpi-1', 'KPI in middle-left is 3rd');
+    assert.strictEqual(sortedIds[3], 'bar-1', 'Bar chart in middle-right is 4th');
+
+    // Row 3 (bottom): Table is 5th
+    assert.strictEqual(sortedIds[4], 'table-1', 'Table at bottom is 5th');
+
+    // Also verify HTML export embeds them in the sorted spatial order and includes computePageRowLayouts
+    const html = await generateStandaloneHtml({
+      projectName: 'Spatial_Export_Test',
+      pages: [
+        {
+          id: 'p1',
+          title: 'Executive View',
+          widgets: userWidgets,
+          pan: { x: 0, y: 0 },
+          zoom: 1,
+        },
+      ],
+      tables: dummyTables,
+    });
+
+    assert.ok(html.includes('computePageRowLayouts'), 'computePageRowLayouts included in standalone HTML script');
+    // Ensure the embedded payload has widgets spatially sorted
+    const payloadMatch = html.match(/window\.__PARALLAX_DATA__\s*=\s*({[\s\S]*?});/);
+    assert.ok(payloadMatch, 'Payload JSON found in HTML');
+    const parsed = JSON.parse(payloadMatch[1]);
+    const exportedIds = parsed.pages[0].widgets.map((w: any) => w.id);
+    assert.deepStrictEqual(exportedIds, ['divider-1', 'callout-1', 'kpi-1', 'bar-1', 'table-1']);
   });
 });
 

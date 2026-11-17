@@ -15,6 +15,74 @@ export interface StandaloneExportOptions {
 }
 
 /**
+ * Spatially clusters and sorts widgets by visual reading order:
+ * Top-to-bottom (Y rows) and Left-to-right (X columns).
+ */
+export function sortWidgetsSpatially<T extends { x?: number; y?: number; width?: number; height?: number }>(
+  widgets: T[]
+): T[] {
+  if (!widgets || widgets.length <= 1) return widgets ? [...widgets] : [];
+
+  const list = [...widgets].sort((a, b) => (a.y ?? 0) - (b.y ?? 0));
+  const rows: { y: number; height: number; items: T[] }[] = [];
+
+  for (const item of list) {
+    const iy = item.y ?? 0;
+    const ih = item.height ?? 200;
+    const ix = item.x ?? 0;
+    const iw = item.width ?? 400;
+
+    let matchedRow: { y: number; height: number; items: T[] } | null = null;
+    let minDistance = Infinity;
+
+    for (const r of rows) {
+      const overlap = Math.min(iy + ih, r.y + r.height) - Math.max(iy, r.y);
+      const minH = Math.min(ih, r.height);
+      const yDiff = Math.abs(iy - r.y);
+
+      // Check if this item horizontally overlaps heavily with an existing item in the row (indicating vertical stacking)
+      const hasHorizConflict = r.items.some((existing) => {
+        const ex = existing.x ?? 0;
+        const ew = existing.width ?? 400;
+        const overlapX = Math.min(ix + iw, ex + ew) - Math.max(ix, ex);
+        return overlapX > 0.4 * Math.min(iw, ew);
+      });
+
+      if (!hasHorizConflict && (overlap > minH * 0.3 || yDiff < 75)) {
+        if (yDiff < minDistance) {
+          minDistance = yDiff;
+          matchedRow = r;
+        }
+      }
+    }
+
+    if (matchedRow) {
+      matchedRow.items.push(item);
+      const minY = Math.min(matchedRow.y, iy);
+      const maxY = Math.max(matchedRow.y + matchedRow.height, iy + ih);
+      matchedRow.y = minY;
+      matchedRow.height = maxY - minY;
+    } else {
+      rows.push({
+        y: iy,
+        height: ih,
+        items: [item],
+      });
+    }
+  }
+
+  rows.sort((a, b) => a.y - b.y);
+
+  const result: T[] = [];
+  for (const r of rows) {
+    r.items.sort((a, b) => (a.x ?? 0) - (b.x ?? 0));
+    result.push(...r.items);
+  }
+
+  return result;
+}
+
+/**
  * Generates a self-contained, 100% offline interactive HTML dashboard.
  * Contains embedded dataset, query evaluator, star-schema relational join resolver,
  * multi-page canvas, orbital radar, sparkline KPIs, and bi-directional cross-filtering.
@@ -60,7 +128,10 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     dashboardTitle: displayTitle,
     subtitle: displaySubtitle || undefined,
     generatedAt: new Date().toISOString(),
-    pages,
+    pages: pages.map((p) => ({
+      ...p,
+      widgets: sortWidgetsSpatially(p.widgets || []),
+    })),
     tables: tables.map((t) => ({
       name: t.name,
       columns: t.columns,
@@ -1921,31 +1992,126 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       return row[field] ?? row[targetCol];
     }
 
-    // Determine balanced responsive card size based on widget type and canvas composition
-    function getCardLayout(widget, totalWidgets) {
-      const chartType = widget.config?.chartType || (widget.id.startsWith('kpi') ? 'kpi' : widget.id.startsWith('radar') ? 'radar' : widget.id.startsWith('table') || widget.id === 'grid' ? 'table' : 'bar');
-      
-      if (totalWidgets === 3) {
-        return { colSpan: 4, height: chartType === 'kpi' ? 240 : 310 };
-      }
-      if (totalWidgets === 4) {
-        if (chartType === 'kpi') return { colSpan: 5, height: 240 };
-        if (chartType === 'bar' || chartType === 'line' || chartType === 'area') return { colSpan: 7, height: 260 };
-        if (chartType === 'radar') return { colSpan: 5, height: 390 };
-        if (chartType === 'table' || chartType === 'pivot_matrix') return { colSpan: 7, height: 390 };
+    // Clusters widgets into visual reading rows and computes proportional 12-column grid spans
+    function computePageRowLayouts(widgets) {
+      if (!widgets || widgets.length === 0) return [];
+
+      // 1. Initial sort by Y
+      const list = widgets.slice().sort((a, b) => (a.y || 0) - (b.y || 0));
+      const rows = [];
+
+      for (const item of list) {
+        const iy = item.y || 0;
+        const ih = item.height || 200;
+        const ix = item.x || 0;
+        const iw = item.width || 400;
+
+        let matchedRow = null;
+        let minDistance = Infinity;
+
+        for (const r of rows) {
+          const overlap = Math.min(iy + ih, r.y + r.height) - Math.max(iy, r.y);
+          const minH = Math.min(ih, r.height);
+          const yDiff = Math.abs(iy - r.y);
+
+          // Check if this item horizontally overlaps heavily with an existing item in the row (indicating vertical stacking)
+          const hasHorizConflict = r.items.some(existing => {
+            const ex = existing.x || 0;
+            const ew = existing.width || 400;
+            const overlapX = Math.min(ix + iw, ex + ew) - Math.max(ix, ex);
+            return overlapX > 0.4 * Math.min(iw, ew);
+          });
+
+          if (!hasHorizConflict && (overlap > minH * 0.3 || yDiff < 75)) {
+            if (yDiff < minDistance) {
+              minDistance = yDiff;
+              matchedRow = r;
+            }
+          }
+        }
+
+        if (matchedRow) {
+          matchedRow.items.push(item);
+          const minY = Math.min(matchedRow.y, iy);
+          const maxY = Math.max(matchedRow.y + matchedRow.height, iy + ih);
+          matchedRow.y = minY;
+          matchedRow.height = maxY - minY;
+        } else {
+          rows.push({
+            y: iy,
+            height: ih,
+            items: [item]
+          });
+        }
       }
 
-      if (chartType === 'annotation_divider') return { colSpan: 12, height: 85 };
-      if (chartType === 'annotation_callout') return { colSpan: 6, height: 180 };
-      if (chartType === 'annotation_text') return { colSpan: 6, height: 230 };
-      if (chartType === 'kpi') return { colSpan: 4, height: 230 };
-      if (chartType === 'slider_parameter') return { colSpan: 4, height: 180 };
-      if (chartType.includes('slicer')) return { colSpan: 4, height: 160 };
-      if (chartType === 'radar') return { colSpan: 5, height: 390 };
-      if (chartType === 'table' || chartType === 'pivot_matrix') return { colSpan: 7, height: 390 };
+      // 2. Sort rows top-to-bottom
+      rows.sort((a, b) => a.y - b.y);
 
-      const colSpan = Math.min(12, Math.max(4, Math.round((widget.width || 440) / 110)));
-      return { colSpan, height: Math.max(260, Math.min(420, widget.height || 300)) };
+      // 3. Within each row, sort left-to-right and assign proportional column spans
+      const layoutEntries = [];
+
+      for (const row of rows) {
+        row.items.sort((a, b) => (a.x || 0) - (b.x || 0));
+        const count = row.items.length;
+
+        const getBaseHeight = (w) => {
+          const ct = w.config?.chartType || (w.id.startsWith('kpi') ? 'kpi' : w.id.startsWith('radar') ? 'radar' : w.id.startsWith('table') || w.id === 'grid' ? 'table' : 'bar');
+          if (ct === 'annotation_divider') return Math.max(70, w.height || 95);
+          if (ct === 'annotation_callout') return Math.max(140, w.height || 180);
+          if (ct === 'annotation_text') return Math.max(180, w.height || 240);
+          if (ct === 'kpi') return Math.max(180, w.height || 230);
+          if (ct === 'slider_parameter') return Math.max(120, w.height || 160);
+          if (ct.includes('slicer')) return Math.max(120, w.height || 150);
+          if (ct === 'radar') return Math.max(300, w.height || 390);
+          if (ct === 'table' || ct === 'pivot_matrix') return Math.max(300, w.height || 390);
+          return Math.max(220, Math.min(550, w.height || 280));
+        };
+
+        if (count === 1) {
+          const w = row.items[0];
+          const ct = w.config?.chartType || (w.id.startsWith('kpi') ? 'kpi' : w.id.startsWith('radar') ? 'radar' : w.id.startsWith('table') || w.id === 'grid' ? 'table' : 'bar');
+          const colSpan = (ct === 'kpi' && (w.width && w.width < 380)) ? 4 : 12;
+          layoutEntries.push({ widget: w, colSpan, height: getBaseHeight(w) });
+        } else if (count === 2) {
+          const w1 = row.items[0];
+          const w2 = row.items[1];
+          const width1 = w1.width || 500;
+          const width2 = w2.width || 500;
+          const totalW = width1 + width2;
+          let span1 = Math.round((width1 / totalW) * 12);
+          span1 = Math.max(3, Math.min(9, span1));
+          const span2 = 12 - span1;
+
+          const h1 = getBaseHeight(w1);
+          const h2 = getBaseHeight(w2);
+          const rowH = Math.max(h1, h2);
+
+          layoutEntries.push({ widget: w1, colSpan: span1, height: (w1.config?.chartType === 'annotation_divider') ? h1 : rowH });
+          layoutEntries.push({ widget: w2, colSpan: span2, height: (w2.config?.chartType === 'annotation_divider') ? h2 : rowH });
+        } else if (count === 3) {
+          const widths = row.items.map(w => w.width || 400);
+          const totalW = widths.reduce((a, b) => a + b, 0);
+          let spans = widths.map(w => Math.max(2, Math.min(8, Math.round((w / totalW) * 12))));
+          const sum = spans.reduce((a, b) => a + b, 0);
+          spans[2] += (12 - sum);
+
+          const maxH = Math.max(...row.items.map(getBaseHeight));
+          row.items.forEach((w, idx) => {
+            const h = (w.config?.chartType === 'annotation_divider') ? getBaseHeight(w) : maxH;
+            layoutEntries.push({ widget: w, colSpan: spans[idx], height: h });
+          });
+        } else {
+          const baseSpan = Math.max(2, Math.floor(12 / count));
+          const maxH = Math.max(...row.items.map(getBaseHeight));
+          row.items.forEach((w, idx) => {
+            const span = (idx === count - 1) ? (12 - baseSpan * (count - 1)) : baseSpan;
+            layoutEntries.push({ widget: w, colSpan: Math.max(2, span), height: maxH });
+          });
+        }
+      }
+
+      return layoutEntries;
     }
 
     function renderActivePage() {
@@ -1958,14 +2124,15 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         return;
       }
 
-      page.widgets.forEach(widget => {
+      const layoutEntries = computePageRowLayouts(page.widgets);
+
+      layoutEntries.forEach(({ widget, colSpan, height }) => {
         const chartType = widget.config?.chartType || (widget.id.startsWith('kpi') ? 'kpi' : widget.id.startsWith('radar') ? 'radar' : widget.id.startsWith('table') || widget.id === 'grid' ? 'table' : 'bar');
         const card = document.createElement('div');
         card.className = 'widget-card type-' + chartType;
         
-        const layout = getCardLayout(widget, page.widgets.length);
-        card.style.gridColumn = 'span ' + layout.colSpan;
-        card.style.height = layout.height + 'px';
+        card.style.gridColumn = 'span ' + colSpan;
+        card.style.height = height + 'px';
 
         const header = document.createElement('div');
         header.className = 'widget-header';
