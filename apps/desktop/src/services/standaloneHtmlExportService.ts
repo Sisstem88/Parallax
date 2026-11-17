@@ -1395,37 +1395,81 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       border: none !important;
       box-shadow: none !important;
       padding: 0 !important;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: center !important;
     }
     .widget-card.type-annotation_divider .widget-header,
     .widget-card.type-annotation_callout .widget-header,
     .widget-card.type-annotation_text .widget-header {
       display: none !important;
     }
+    .widget-card.type-annotation_divider .widget-body {
+      width: 100%;
+      height: 100%;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: center !important;
+      padding: 0 !important;
+    }
     .annotation-divider-wrap {
       width: 100%;
-      padding: 10px 4px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 4px 0;
+      box-sizing: border-box;
+    }
+    .annotation-divider-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 5px;
+    }
+    .annotation-divider-icon-box {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: var(--primary);
+    }
+    .annotation-divider-icon {
+      width: 13px;
+      height: 13px;
+      color: var(--primary);
+    }
+    .annotation-divider-text-group {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
     }
     .annotation-divider-title {
-      font-size: 16px;
+      font-size: 14px;
       font-weight: 700;
       color: var(--text);
       letter-spacing: -0.2px;
-      margin-bottom: 2px;
+      line-height: 1.25;
     }
     .annotation-divider-subtitle {
-      font-size: 11px;
+      font-size: 10.5px;
       font-family: var(--font-mono);
       color: var(--text-muted);
-      margin-bottom: 8px;
+      margin-top: 1px;
+      line-height: 1.3;
     }
     .annotation-divider-line {
       width: 100%;
       height: 2px;
       background: linear-gradient(90deg, var(--primary), var(--secondary), transparent);
-      opacity: 0.8;
+      opacity: 0.85;
+      border-radius: 9999px;
+      margin-top: 3px;
     }
 
     .widget-card.type-annotation_callout {
@@ -1445,7 +1489,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     .callout-box {
       width: 100%;
       height: 100%;
-      padding: 16px;
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -1456,23 +1500,24 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     .callout-header {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       font-weight: 600;
-      font-size: 13px;
-      margin-bottom: 8px;
+      font-size: 12px;
+      margin-bottom: 4px;
     }
     .callout-body {
-      font-size: 12px;
-      line-height: 1.6;
+      font-size: 11.5px;
+      line-height: 1.5;
       color: var(--text);
       flex: 1;
+      margin: 2px 0 4px;
     }
     .callout-footer {
-      font-size: 10px;
+      font-size: 9px;
       font-family: var(--font-mono);
       color: var(--text-muted);
-      margin-top: 8px;
-      padding-top: 6px;
+      margin-top: 4px;
+      padding-top: 4px;
       border-top: 1px solid rgba(255, 255, 255, 0.08);
       display: flex;
       justify-content: space-between;
@@ -2069,12 +2114,12 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
 
         const getBaseHeight = (w) => {
           const ct = w.config?.chartType || (w.id.startsWith('kpi') ? 'kpi' : w.id.startsWith('radar') ? 'radar' : w.id.startsWith('table') || w.id === 'grid' ? 'table' : 'bar');
-          if (ct === 'annotation_divider') return Math.max(70, w.height || 95);
-          if (ct === 'annotation_callout') return Math.max(140, w.height || 180);
-          if (ct === 'annotation_text') return Math.max(180, w.height || 240);
-          if (ct === 'kpi') return Math.max(180, w.height || 230);
-          if (ct === 'slider_parameter') return Math.max(120, w.height || 160);
-          if (ct.includes('slicer')) return Math.max(120, w.height || 150);
+          if (ct === 'annotation_divider') return Math.max(65, Math.min(100, w.height || 85));
+          if (ct === 'annotation_callout') return Math.max(85, Math.min(160, w.height || 105));
+          if (ct === 'annotation_text') return Math.max(160, w.height || 220);
+          if (ct === 'kpi') return Math.max(160, w.height || 210);
+          if (ct === 'slider_parameter') return Math.max(110, w.height || 150);
+          if (ct.includes('slicer')) return Math.max(110, w.height || 140);
           if (ct === 'radar') return Math.max(300, w.height || 390);
           if (ct === 'table' || ct === 'pivot_matrix') return Math.max(300, w.height || 390);
           return Math.max(220, Math.min(550, w.height || 280));
@@ -2084,7 +2129,8 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
           const w = row.items[0];
           const ct = w.config?.chartType || (w.id.startsWith('kpi') ? 'kpi' : w.id.startsWith('radar') ? 'radar' : w.id.startsWith('table') || w.id === 'grid' ? 'table' : 'bar');
           const colSpan = (ct === 'kpi' && (w.width && w.width < 380)) ? 4 : 12;
-          layoutEntries.push({ widget: w, colSpan, height: getBaseHeight(w) });
+          const h = (ct === 'annotation_divider') ? 80 : getBaseHeight(w);
+          layoutEntries.push({ widget: w, colSpan, height: h });
         } else if (count === 2) {
           const w1 = row.items[0];
           const w2 = row.items[1];
@@ -2097,10 +2143,11 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
 
           const h1 = getBaseHeight(w1);
           const h2 = getBaseHeight(w2);
-          const rowH = Math.max(h1, h2);
+          const hasDivider = (w1.config?.chartType === 'annotation_divider' || w2.config?.chartType === 'annotation_divider');
+          const rowH = hasDivider ? Math.max(85, Math.min(125, Math.max(h1, h2))) : Math.max(h1, h2);
 
-          layoutEntries.push({ widget: w1, colSpan: span1, height: (w1.config?.chartType === 'annotation_divider') ? h1 : rowH });
-          layoutEntries.push({ widget: w2, colSpan: span2, height: (w2.config?.chartType === 'annotation_divider') ? h2 : rowH });
+          layoutEntries.push({ widget: w1, colSpan: span1, height: rowH });
+          layoutEntries.push({ widget: w2, colSpan: span2, height: rowH });
         } else if (count === 3) {
           const widths = row.items.map(w => w.width || 400);
           const totalW = widths.reduce((a, b) => a + b, 0);
@@ -2108,10 +2155,10 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
           const sum = spans.reduce((a, b) => a + b, 0);
           spans[2] += (12 - sum);
 
-          const maxH = Math.max(...row.items.map(getBaseHeight));
+          const hasDivider = row.items.some(w => w.config?.chartType === 'annotation_divider');
+          const maxH = hasDivider ? Math.max(85, Math.min(130, Math.max(...row.items.map(getBaseHeight)))) : Math.max(...row.items.map(getBaseHeight));
           row.items.forEach((w, idx) => {
-            const h = (w.config?.chartType === 'annotation_divider') ? getBaseHeight(w) : maxH;
-            layoutEntries.push({ widget: w, colSpan: spans[idx], height: h });
+            layoutEntries.push({ widget: w, colSpan: spans[idx], height: maxH });
           });
         } else {
           const baseSpan = Math.max(2, Math.floor(12 / count));
@@ -2326,8 +2373,17 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
 
       container.innerHTML = 
         '<div class="annotation-divider-wrap">' +
-          '<div class="annotation-divider-title">' + escapeHtml(title) + '</div>' +
-          (subtitle ? '<div class="annotation-divider-subtitle">' + escapeHtml(subtitle) + '</div>' : '') +
+          '<div class="annotation-divider-header">' +
+            '<div class="annotation-divider-icon-box">' +
+              '<svg class="annotation-divider-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">' +
+                '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>' +
+              '</svg>' +
+            '</div>' +
+            '<div class="annotation-divider-text-group">' +
+              '<div class="annotation-divider-title">' + escapeHtml(title) + '</div>' +
+              (subtitle ? '<div class="annotation-divider-subtitle">' + escapeHtml(subtitle) + '</div>' : '') +
+            '</div>' +
+          '</div>' +
           '<div class="annotation-divider-line"></div>' +
         '</div>';
     }
