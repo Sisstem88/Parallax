@@ -158,7 +158,7 @@ export const RichTextRenderer: React.FC<{
 
   return (
     <div
-      className={`space-y-1 select-text leading-relaxed ${sizeClass} ${alignClass} ${className}`}
+      className={`space-y-1 select-text leading-relaxed break-words ${sizeClass} ${alignClass} ${className}`}
     >
       {lines.map((line, idx) => {
         const trimmed = line.trim();

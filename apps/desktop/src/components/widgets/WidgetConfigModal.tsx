@@ -38,7 +38,7 @@ export const WidgetConfigModal: React.FC<WidgetConfigModalProps> = ({
   widgetId,
   onClose,
 }) => {
-  const { widgets, updateWidgetConfig, updateWidgetTitle } = useCanvasStore();
+  const { widgets, updateWidgetConfig, updateWidgetTitle, updateWidgetBounds } = useCanvasStore();
   const { tables } = useCatalogStore();
   const { setToast } = useThemeStore();
 
@@ -173,6 +173,20 @@ export const WidgetConfigModal: React.FC<WidgetConfigModalProps> = ({
         textAlignment: editorialType === 'annotation_text' ? textAlignment : undefined,
         textContent,
       });
+      if (editorialType === 'annotation_callout') {
+        const w = activeWidget.width || 380;
+        const charsPerLine = Math.max(18, Math.floor((w - 56) / 7.2));
+        const lines = (textContent || '').split('\n').reduce((acc, l) => acc + Math.max(1, Math.ceil(l.length / charsPerLine)), 0);
+        const naturalHeight = Math.max(100, Math.min(360, 92 + lines * 20));
+        updateWidgetBounds(activeWidget.id, activeWidget.width, naturalHeight, activeWidget.x, activeWidget.y);
+      } else if (editorialType === 'annotation_text') {
+        const w = activeWidget.width || 500;
+        const charsPerLine = Math.max(22, Math.floor((w - 48) / 7.8));
+        const lines = (textContent || '').split('\n').reduce((acc, l) => acc + Math.max(1, Math.ceil(l.length / charsPerLine)), 0);
+        const naturalHeight = Math.max(120, Math.min(500, 84 + lines * 22));
+        updateWidgetBounds(activeWidget.id, activeWidget.width, naturalHeight, activeWidget.x, activeWidget.y);
+      }
+
       setToast(`Updated editorial content for "${cleanTitle}"`);
       onClose();
       return;

@@ -41,7 +41,7 @@ export const StudioWorkspace: React.FC = () => {
       x,
       y,
       width: 500,
-      height: 220,
+      height: 175,
       badge: undefined,
       config: {
         chartType: 'annotation_text',
@@ -55,7 +55,7 @@ export const StudioWorkspace: React.FC = () => {
       },
     };
     addWidget(newWidget);
-    setToast('Added Narrative Text Box to Studio canvas');
+    setToast('Added Narrative Text Box (Auto-Fit) to Studio canvas');
   };
 
   const handleAddCallout = () => {
@@ -67,7 +67,7 @@ export const StudioWorkspace: React.FC = () => {
       x,
       y,
       width: 380,
-      height: 180,
+      height: 125,
       badge: undefined,
       config: {
         chartType: 'annotation_callout',
@@ -78,7 +78,7 @@ export const StudioWorkspace: React.FC = () => {
       },
     };
     addWidget(newWidget);
-    setToast('Added Callout Card to Studio canvas');
+    setToast('Added Callout Card (Auto-Fit) to Studio canvas');
   };
 
   const handleAddDivider = () => {

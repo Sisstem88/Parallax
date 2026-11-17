@@ -1489,10 +1489,11 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     .callout-box {
       width: 100%;
       height: 100%;
-      padding: 12px 14px;
+      padding: 10px 14px;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: flex-start;
+      gap: 5px;
       border-radius: 12px;
       box-sizing: border-box;
       border: 1px solid var(--border);
@@ -1503,24 +1504,29 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       gap: 7px;
       font-weight: 600;
       font-size: 12px;
-      margin-bottom: 4px;
+      margin-bottom: 2px;
+      flex-shrink: 0;
     }
     .callout-body {
       font-size: 11.5px;
-      line-height: 1.5;
+      line-height: 1.45;
       color: var(--text);
       flex: 1;
-      margin: 2px 0 4px;
+      margin: 1px 0 3px;
+      min-height: 0;
+      word-break: break-word;
+      overflow-wrap: break-word;
     }
     .callout-footer {
       font-size: 9px;
       font-family: var(--font-mono);
       color: var(--text-muted);
-      margin-top: 4px;
-      padding-top: 4px;
+      margin-top: auto;
+      padding-top: 3px;
       border-top: 1px solid rgba(255, 255, 255, 0.08);
       display: flex;
       justify-content: space-between;
+      flex-shrink: 0;
     }
 
     .widget-card.type-annotation_text .widget-body {
@@ -1529,6 +1535,8 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       line-height: 1.65;
       color: var(--text);
       overflow-y: auto;
+      word-break: break-word;
+      overflow-wrap: break-word;
     }
     .annotation-text-heading {
       font-size: 15px;
@@ -2114,9 +2122,19 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
 
         const getBaseHeight = (w) => {
           const ct = w.config?.chartType || (w.id.startsWith('kpi') ? 'kpi' : w.id.startsWith('radar') ? 'radar' : w.id.startsWith('table') || w.id === 'grid' ? 'table' : 'bar');
-          if (ct === 'annotation_divider') return Math.max(65, Math.min(100, w.height || 85));
-          if (ct === 'annotation_callout') return Math.max(85, Math.min(160, w.height || 105));
-          if (ct === 'annotation_text') return Math.max(160, w.height || 220);
+          if (ct === 'annotation_divider') return Math.max(65, Math.min(95, w.height || 80));
+          if (ct === 'annotation_callout') {
+            const text = w.config?.textContent || '';
+            const lineEst = Math.ceil((text.length || 1) / 44) || 1;
+            const naturalH = 56 + (lineEst * 18);
+            return Math.max(70, Math.min(260, w.height ? Math.min(w.height, naturalH) : naturalH));
+          }
+          if (ct === 'annotation_text') {
+            const text = w.config?.textContent || '';
+            const lines = text.split(String.fromCharCode(10)).length;
+            const naturalH = 48 + (lines * 22);
+            return Math.max(100, Math.min(450, w.height ? Math.min(w.height, naturalH) : naturalH));
+          }
           if (ct === 'kpi') return Math.max(160, w.height || 210);
           if (ct === 'slider_parameter') return Math.max(110, w.height || 150);
           if (ct.includes('slicer')) return Math.max(110, w.height || 140);

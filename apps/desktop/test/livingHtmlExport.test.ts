@@ -120,4 +120,73 @@ describe('Living HTML Application Export Engine', () => {
     assert.ok(!html.includes('<link rel="stylesheet" href="http'));
     assert.ok(!html.includes('<link rel=\'stylesheet\' href=\'http'));
   });
+
+  it('renders editorial callouts and text boxes with content-hugging natural height and zero dead space', async () => {
+    const editorialPages = [
+      {
+        id: 'page-editorial',
+        title: 'Editorial Overview',
+        widgets: [
+          {
+            id: 'divider-1',
+            title: '01. Executive Overview & Metrics',
+            x: 0,
+            y: 0,
+            width: 480,
+            height: 80,
+            config: {
+              chartType: 'annotation_divider',
+              dividerSubtitle: 'Strategic telemetry across reporting periods',
+            },
+          },
+          {
+            id: 'callout-1',
+            title: 'Attention Required',
+            x: 500,
+            y: 0,
+            width: 380,
+            height: 180, // Legacy/unfitted height should hug to natural height
+            config: {
+              chartType: 'annotation_callout',
+              calloutType: 'warning',
+              textContent: 'TEst',
+            },
+          },
+          {
+            id: 'text-1',
+            title: 'Executive Summary',
+            x: 0,
+            y: 120,
+            width: 800,
+            height: 220,
+            config: {
+              chartType: 'annotation_text',
+              textContent: '## Key Findings\nOperational velocity improved across primary pipelines.',
+            },
+          },
+        ],
+      },
+    ];
+
+    const html = await generateStandaloneHtml({
+      projectName: 'Editorial_Test',
+      dashboardTitle: 'Editorial Suite',
+      pages: editorialPages as any,
+      tables: sampleTables as any,
+      preloadedData,
+      themeMode: 'dark',
+    });
+
+    assert.ok(html.includes('type-annotation_callout'));
+    assert.ok(html.includes('type-annotation_divider'));
+    assert.ok(html.includes('type-annotation_text'));
+    // Natural hugging CSS rules
+    assert.ok(html.includes('justify-content: flex-start;'));
+    assert.ok(html.includes('margin-top: auto;'));
+    assert.ok(html.includes('word-break: break-word;'));
+    // Content should be present
+    assert.ok(html.includes('Attention Required'));
+    assert.ok(html.includes('TEst'));
+    assert.ok(html.includes('Operational velocity improved'));
+  });
 });

@@ -73,7 +73,7 @@ export const StudioCalloutWidget: React.FC<StudioCalloutWidgetProps> = ({
   widget,
   onOpenConfig,
 }) => {
-  const { updateWidgetConfig, updateWidgetTitle } = useCanvasStore();
+  const { updateWidgetConfig, updateWidgetTitle, updateWidgetBounds } = useCanvasStore();
   const [isEditing, setIsEditing] = useState(false);
 
   const calloutType: CalloutType = widget.config?.calloutType || 'info';
@@ -84,6 +84,14 @@ export const StudioCalloutWidget: React.FC<StudioCalloutWidgetProps> = ({
   const message =
     widget.config?.textContent ||
     'Target SLA thresholds maintained at 99.8% across all primary endpoints throughout the cycle.';
+
+  const autoFitCallout = (msgText: string) => {
+    const w = widget.width || 380;
+    const charsPerLine = Math.max(18, Math.floor((w - 56) / 7.2));
+    const lines = msgText.split('\n').reduce((acc, l) => acc + Math.max(1, Math.ceil(l.length / charsPerLine)), 0);
+    const naturalHeight = Math.max(100, Math.min(360, 92 + lines * 20));
+    updateWidgetBounds(widget.id, widget.width, naturalHeight, widget.x, widget.y);
+  };
 
   const handleTypeChange = (type: CalloutType) => {
     updateWidgetConfig(widget.id, { calloutType: type });
@@ -97,13 +105,22 @@ export const StudioCalloutWidget: React.FC<StudioCalloutWidgetProps> = ({
     updateWidgetConfig(widget.id, { textContent: newMessage });
   };
 
+  const handleToggleEditing = () => {
+    if (isEditing) {
+      setIsEditing(false);
+      autoFitCallout(message);
+    } else {
+      setIsEditing(true);
+    }
+  };
+
   return (
     <div
-      className={`w-full h-full p-4 flex flex-col justify-between rounded-xl border ${theme.borderColor} ${theme.bgColor} transition-all duration-200`}
+      className={`w-full h-full p-3.5 flex flex-col rounded-xl border ${theme.borderColor} ${theme.bgColor} transition-all duration-200`}
       style={{ boxShadow: theme.glow }}
     >
       {/* Header Bar */}
-      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--plx-border)]/30">
+      <div className="flex items-center justify-between pb-1.5 mb-1 border-b border-[var(--plx-border)]/30 shrink-0">
         <div className="flex items-center gap-2">
           <Icon className={`w-4 h-4 ${theme.iconColor} shrink-0`} />
           {isEditing ? (
@@ -158,8 +175,8 @@ export const StudioCalloutWidget: React.FC<StudioCalloutWidgetProps> = ({
           )}
 
           <button
-            onClick={() => setIsEditing(!isEditing)}
-            title={isEditing ? 'Save Callout' : 'Edit Callout Text'}
+            onClick={handleToggleEditing}
+            title={isEditing ? 'Save Callout (Auto-Fit Height)' : 'Edit Callout Text'}
             className={`p-1 rounded transition-colors ${
               isEditing
                 ? 'bg-[var(--prism-primary)] text-black'
@@ -172,7 +189,7 @@ export const StudioCalloutWidget: React.FC<StudioCalloutWidgetProps> = ({
       </div>
 
       {/* Message Body */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar my-1">
+      <div className="flex-1 overflow-y-auto custom-scrollbar my-1 min-h-0">
         {isEditing ? (
           <RichTextEditor
             value={message}
@@ -194,7 +211,7 @@ export const StudioCalloutWidget: React.FC<StudioCalloutWidgetProps> = ({
       </div>
 
       {/* Footer Tag */}
-      <div className="pt-2 border-t border-[var(--plx-border)]/20 flex items-center justify-between text-[10px] text-[var(--plx-text-muted)] font-mono">
+      <div className="pt-1.5 mt-auto border-t border-[var(--plx-border)]/20 flex items-center justify-between text-[10px] text-[var(--plx-text-muted)] font-mono shrink-0">
         <span>STATUS: ACTIVE OBSERVATION</span>
         <span className="uppercase">{theme.label}</span>
       </div>

@@ -8,6 +8,7 @@ import {
   Copy,
   Trash2,
   Maximize2,
+  Minimize2,
   Sliders,
   Sparkles,
   FileEdit,
@@ -197,6 +198,40 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
     { dir: 'w', cursor: 'ew-resize', className: 'top-1/2 left-0 -translate-x-1/2 -translate-y-1/2' },
   ];
 
+  const handleAutoFit = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (widget.locked) return;
+
+    const chartType = widget.config?.chartType;
+    let targetH = widget.height;
+
+    if (chartType === 'annotation_callout') {
+      const text = widget.config?.textContent || '';
+      const w = widget.width || 380;
+      const charsPerLine = Math.max(18, Math.floor((w - 56) / 7.2));
+      const lines = text.split('\n').reduce((acc, l) => acc + Math.max(1, Math.ceil(l.length / charsPerLine)), 0);
+      targetH = Math.max(100, Math.min(360, 92 + lines * 20));
+    } else if (chartType === 'annotation_text') {
+      const text = widget.config?.textContent || '';
+      const w = widget.width || 500;
+      const charsPerLine = Math.max(22, Math.floor((w - 48) / 7.8));
+      const lines = text.split('\n').reduce((acc, l) => acc + Math.max(1, Math.ceil(l.length / charsPerLine)), 0);
+      targetH = Math.max(120, Math.min(500, 84 + lines * 22));
+    } else if (chartType === 'annotation_divider') {
+      targetH = 80;
+    } else {
+      const contentEl = containerRef.current?.querySelector('.flex-1');
+      if (contentEl) {
+        const measured = contentEl.scrollHeight + 56;
+        targetH = Math.max(120, Math.min(600, measured));
+      }
+    }
+
+    if (targetH && targetH !== widget.height) {
+      onResize?.(widget.id, widget.width, targetH, widget.x, widget.y);
+    }
+  };
+
   return (
     <div
       ref={containerRef}
@@ -218,6 +253,15 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
       {(isHovered || isSelected) && (
         <div className="absolute -top-10 right-1 pt-2 pb-2 z-40">
           <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--plx-surface)]/95 backdrop-blur-md border border-[var(--plx-border)] shadow-xl text-xs font-mono animate-in fade-in duration-100">
+            {/* Auto-Fit Height to Content */}
+            <button
+              onClick={handleAutoFit}
+              title="Auto-Fit Height to Content (or double-click bottom resize handle)"
+              className="p-1 rounded text-[var(--plx-text-muted)] hover:text-[var(--prism-primary)] hover:bg-[var(--plx-card)] transition-colors cursor-pointer"
+            >
+              <Minimize2 className="w-3.5 h-3.5" />
+            </button>
+
             {/* Lock / Unlock Toggle */}
             <button
               onClick={(e) => {
@@ -467,6 +511,12 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
               key={dir}
               style={{ cursor }}
               onPointerDown={(e) => handleResizeStart(e, dir)}
+              onDoubleClick={(e) => {
+                if (dir === 's' || dir === 'se' || dir === 'sw' || dir === 'n') {
+                  handleAutoFit(e);
+                }
+              }}
+              title="Drag to resize, or double-click to Auto-Fit Height to Content"
               className={`absolute w-3.5 h-3.5 rounded-full bg-[var(--prism-primary)] border-2 border-[var(--plx-surface)] shadow-lg z-50 transition-transform hover:scale-130 active:scale-95 ${className}`}
             />
           ))}

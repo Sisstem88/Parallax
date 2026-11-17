@@ -21,7 +21,7 @@ export const StudioTextBoxWidget: React.FC<StudioTextBoxWidgetProps> = ({
   widget,
   onOpenConfig,
 }) => {
-  const { updateWidgetConfig } = useCanvasStore();
+  const { updateWidgetConfig, updateWidgetBounds } = useCanvasStore();
   const [isEditing, setIsEditing] = useState(false);
 
   const rawText =
@@ -34,8 +34,25 @@ export const StudioTextBoxWidget: React.FC<StudioTextBoxWidgetProps> = ({
   const fontSize = widget.config?.fontSize || 'base';
   const textAlignment = widget.config?.textAlignment || 'left';
 
+  const autoFitTextBox = (content: string) => {
+    const w = widget.width || 500;
+    const charsPerLine = Math.max(22, Math.floor((w - 48) / 7.8));
+    const lines = content.split('\n').reduce((acc, l) => acc + Math.max(1, Math.ceil(l.length / charsPerLine)), 0);
+    const naturalHeight = Math.max(120, Math.min(500, 84 + lines * 22));
+    updateWidgetBounds(widget.id, widget.width, naturalHeight, widget.x, widget.y);
+  };
+
   const handleSave = (newText: string) => {
     updateWidgetConfig(widget.id, { textContent: newText });
+  };
+
+  const handleToggleEditing = () => {
+    if (isEditing) {
+      setIsEditing(false);
+      autoFitTextBox(rawText);
+    } else {
+      setIsEditing(true);
+    }
   };
 
   const cycleFontSize = () => {
@@ -94,8 +111,8 @@ export const StudioTextBoxWidget: React.FC<StudioTextBoxWidgetProps> = ({
             )}
           </button>
           <button
-            onClick={() => setIsEditing(!isEditing)}
-            title={isEditing ? 'Save formatted text' : 'Edit narrative text'}
+            onClick={handleToggleEditing}
+            title={isEditing ? 'Save formatted text (Auto-Fit Height)' : 'Edit narrative text'}
             className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium transition-all ${
               isEditing
                 ? 'bg-[var(--prism-primary)] text-black font-semibold shadow-sm'
