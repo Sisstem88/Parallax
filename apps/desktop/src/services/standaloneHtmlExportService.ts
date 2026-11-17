@@ -1399,7 +1399,9 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       flex-direction: column;
       justify-content: center;
     }
-    .widget-card.type-annotation_divider .widget-header {
+    .widget-card.type-annotation_divider .widget-header,
+    .widget-card.type-annotation_callout .widget-header,
+    .widget-card.type-annotation_text .widget-header {
       display: none !important;
     }
     .annotation-divider-wrap {
@@ -1430,6 +1432,15 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       padding: 0 !important;
       border-radius: 12px;
       overflow: hidden;
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+    }
+    .widget-card.type-annotation_callout .widget-body {
+      width: 100%;
+      height: 100%;
+      padding: 0 !important;
+      margin: 0 !important;
     }
     .callout-box {
       width: 100%;
@@ -1440,6 +1451,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       justify-content: space-between;
       border-radius: 12px;
       box-sizing: border-box;
+      border: 1px solid var(--border);
     }
     .callout-header {
       display: flex;
@@ -2128,6 +2140,8 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
 
       layoutEntries.forEach(({ widget, colSpan, height }) => {
         const chartType = widget.config?.chartType || (widget.id.startsWith('kpi') ? 'kpi' : widget.id.startsWith('radar') ? 'radar' : widget.id.startsWith('table') || widget.id === 'grid' ? 'table' : 'bar');
+        const isEditorial = chartType.startsWith('annotation_') || widget.id.startsWith('callout-') || widget.id.startsWith('text-') || widget.id.startsWith('divider-');
+
         const card = document.createElement('div');
         card.className = 'widget-card type-' + chartType;
         
@@ -2137,7 +2151,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         const header = document.createElement('div');
         header.className = 'widget-header';
         
-        const badgeHtml = widget.badge
+        const badgeHtml = (widget.badge && !isEditorial)
           ? '<span class="widget-badge" style="color:' + (widget.badgeColor || 'var(--primary)') + '; background:' + (widget.badgeColor ? 'rgba(56,189,248,0.08)' : 'transparent') + '">' + escapeHtml(widget.badge) + '</span>'
           : '';
 
@@ -2147,10 +2161,10 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
             '<span class="widget-title">' + escapeHtml(widget.title || chartType) + '</span>' +
             badgeHtml +
           '</div>' +
-          '<div class="widget-sub">' + (widget.config?.table ? escapeHtml(widget.config.table) : '') + '</div>' +
+          '<div class="widget-sub">' + (!isEditorial && widget.config?.table ? escapeHtml(widget.config.table) : '') + '</div>' +
         '</div>';
         
-        if (chartType !== 'annotation_divider') {
+        if (!isEditorial) {
           card.appendChild(header);
         }
 
@@ -2291,7 +2305,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       const theme = themeColors[type] || themeColors.info;
 
       container.innerHTML = 
-        '<div class="callout-box" style="border-left: 3px solid ' + theme.border + '; background: ' + theme.bg + ';">' +
+        '<div class="callout-box" style="border: 1px solid ' + theme.border + '44; border-left: 4px solid ' + theme.border + '; background: ' + theme.bg + ';">' +
           '<div>' +
             '<div class="callout-header" style="color:' + theme.text + ';">' +
               '<span>' + theme.icon + '</span>' +

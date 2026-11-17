@@ -165,6 +165,7 @@ export const WidgetConfigModal: React.FC<WidgetConfigModalProps> = ({
       updateWidgetTitle(activeWidget.id, cleanTitle);
       updateWidgetConfig(activeWidget.id, {
         chartType: editorialType,
+        table: '',
         dividerTitle: editorialType === 'annotation_divider' ? cleanTitle : undefined,
         dividerSubtitle: editorialType === 'annotation_divider' ? dividerSubtitle : undefined,
         calloutType: editorialType === 'annotation_callout' ? calloutType : undefined,

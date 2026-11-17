@@ -45,7 +45,7 @@ export const StudioWorkspace: React.FC = () => {
       badge: undefined,
       config: {
         chartType: 'annotation_text',
-        table: 'fact_tasks',
+        table: '',
         textContent: `## Executive Summary & Findings
 • Operational velocity expanded 24% following the rollout of core optimizations.
 • Resource allocation remains disciplined with minimal variance against baseline benchmarks.
@@ -71,7 +71,7 @@ export const StudioWorkspace: React.FC = () => {
       badge: undefined,
       config: {
         chartType: 'annotation_callout',
-        table: 'fact_tasks',
+        table: '',
         calloutType: 'warning',
         textContent:
           'Cadence variance detected in cluster secondary workflows. Immediate telemetry review recommended.',
@@ -94,7 +94,7 @@ export const StudioWorkspace: React.FC = () => {
       badge: undefined,
       config: {
         chartType: 'annotation_divider',
-        table: 'fact_tasks',
+        table: '',
         dividerTitle: '01. Executive Overview & Metrics',
         dividerSubtitle:
           'Strategic telemetry and operational KPI performance across reporting periods',
