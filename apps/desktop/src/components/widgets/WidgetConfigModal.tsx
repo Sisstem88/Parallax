@@ -71,6 +71,7 @@ export const WidgetConfigModal: React.FC<WidgetConfigModalProps> = ({
   const [fontSize, setFontSize] = useState<'sm' | 'base' | 'lg' | 'xl'>('base');
   const [textAlignment, setTextAlignment] = useState<'left' | 'center' | 'right'>('left');
   const [textContent, setTextContent] = useState('');
+  const [autoFitBounds, setAutoFitBounds] = useState(false);
 
   // Pivot Matrix visual state
   const [primaryRowField, setPrimaryRowField] = useState('');
@@ -105,6 +106,7 @@ export const WidgetConfigModal: React.FC<WidgetConfigModalProps> = ({
       setFontSize(cfg.fontSize || 'base');
       setTextAlignment(cfg.textAlignment || 'left');
       setTextContent(cfg.textContent || '');
+      setAutoFitBounds(false);
       return;
     }
 
@@ -173,18 +175,20 @@ export const WidgetConfigModal: React.FC<WidgetConfigModalProps> = ({
         textAlignment: editorialType === 'annotation_text' ? textAlignment : undefined,
         textContent,
       });
-      if (editorialType === 'annotation_callout') {
-        const w = activeWidget.width || 380;
-        const charsPerLine = Math.max(18, Math.floor((w - 56) / 7.2));
-        const lines = (textContent || '').split('\n').reduce((acc, l) => acc + Math.max(1, Math.ceil(l.length / charsPerLine)), 0);
-        const naturalHeight = Math.max(100, Math.min(360, 92 + lines * 20));
-        updateWidgetBounds(activeWidget.id, activeWidget.width, naturalHeight, activeWidget.x, activeWidget.y);
-      } else if (editorialType === 'annotation_text') {
-        const w = activeWidget.width || 500;
-        const charsPerLine = Math.max(22, Math.floor((w - 48) / 7.8));
-        const lines = (textContent || '').split('\n').reduce((acc, l) => acc + Math.max(1, Math.ceil(l.length / charsPerLine)), 0);
-        const naturalHeight = Math.max(120, Math.min(500, 84 + lines * 22));
-        updateWidgetBounds(activeWidget.id, activeWidget.width, naturalHeight, activeWidget.x, activeWidget.y);
+      if (autoFitBounds) {
+        if (editorialType === 'annotation_callout') {
+          const w = activeWidget.width || 380;
+          const charsPerLine = Math.max(18, Math.floor((w - 56) / 7.2));
+          const lines = (textContent || '').split('\n').reduce((acc, l) => acc + Math.max(1, Math.ceil(l.length / charsPerLine)), 0);
+          const naturalHeight = Math.max(100, Math.min(360, 92 + lines * 20));
+          updateWidgetBounds(activeWidget.id, activeWidget.width, naturalHeight, activeWidget.x, activeWidget.y);
+        } else if (editorialType === 'annotation_text') {
+          const w = activeWidget.width || 500;
+          const charsPerLine = Math.max(22, Math.floor((w - 48) / 7.8));
+          const lines = (textContent || '').split('\n').reduce((acc, l) => acc + Math.max(1, Math.ceil(l.length / charsPerLine)), 0);
+          const naturalHeight = Math.max(120, Math.min(500, 84 + lines * 22));
+          updateWidgetBounds(activeWidget.id, activeWidget.width, naturalHeight, activeWidget.x, activeWidget.y);
+        }
       }
 
       setToast(`Updated editorial content for "${cleanTitle}"`);
@@ -482,22 +486,37 @@ export const WidgetConfigModal: React.FC<WidgetConfigModalProps> = ({
           </div>
 
           {/* Footer */}
-          <div className="p-4 border-t border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-end gap-2.5">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-[var(--plx-border)] text-xs text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleApply}
-              className="px-4 py-2 rounded-xl bg-[var(--prism-primary)] text-[var(--plx-bg)] font-semibold text-xs hover:opacity-90 active:scale-95 transition-all shadow-md flex items-center gap-1.5"
-            >
-              <Check className="w-4 h-4 stroke-[2.5]" />
-              Apply Changes
-            </button>
+          <div className="p-4 border-t border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between gap-2.5">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-mono text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors select-none">
+              <input
+                type="checkbox"
+                checked={autoFitBounds}
+                onChange={(e) => setAutoFitBounds(e.target.checked)}
+                className="rounded border-[var(--plx-border)] text-[var(--prism-primary)] focus:ring-0 cursor-pointer"
+              />
+              <span>Auto-fit card height to content</span>
+              <span className="text-[10px] text-[var(--plx-text-muted)] hidden sm:inline">
+                (Unchecked preserves your exact canvas card shape)
+              </span>
+            </label>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-xl border border-[var(--plx-border)] text-xs text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleApply}
+                className="px-4 py-2 rounded-xl bg-[var(--prism-primary)] text-[var(--plx-bg)] font-semibold text-xs hover:opacity-90 active:scale-95 transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+              >
+                <Check className="w-4 h-4 stroke-[2.5]" />
+                Apply Changes
+              </button>
+            </div>
           </div>
         </div>
       </div>

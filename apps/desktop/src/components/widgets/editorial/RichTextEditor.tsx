@@ -19,6 +19,7 @@ import {
 interface RichTextEditorProps {
   value: string;
   onChange: (value: string) => void;
+  onSave?: () => void;
   placeholder?: string;
   minRows?: number;
   compact?: boolean;
@@ -249,6 +250,7 @@ export const RichTextRenderer: React.FC<{
 export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   value,
   onChange,
+  onSave,
   placeholder = 'Type rich executive narrative (# heading, **bold**, • bullets, > quote)...',
   minRows = 4,
   compact = false,
@@ -303,6 +305,11 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.ctrlKey || e.metaKey) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        onSave?.();
+        return;
+      }
       if (e.key.toLowerCase() === 'b') {
         e.preventDefault();
         applyFormatting('**', '**', 'bold');
@@ -546,7 +553,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         style={{ backgroundColor: 'var(--plx-card, #171922)' }}
       >
         <span className="flex items-center gap-2">
-          <span>Shortcuts: **bold**, *italic*, ==highlight==, # title, • bullet</span>
+          <span>Shortcuts: **bold**, *italic*, ==highlight==, # title, • bullet, Ctrl+Enter to save</span>
         </span>
         <span>{value.length} chars</span>
       </div>
