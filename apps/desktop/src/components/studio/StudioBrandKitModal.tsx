@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   X,
   Palette,
@@ -26,9 +26,169 @@ import {
   BrandPresetCategory,
   isColorDark,
 } from '../../store/brandKitStore';
+import { useCanvasStore } from '../../store/canvasStore';
+import { UniversalChartRenderer } from '../widgets/UniversalChartRenderer';
 import { useThemeStore } from '../../store/themeStore';
 import { PrismLogo } from '../PrismLogo';
-import type { BrandKitConfig } from '../canvas/canvasTypes';
+import type { BrandKitConfig, WidgetBounds } from '../canvas/canvasTypes';
+
+interface LayoutRow {
+  y: number;
+  height: number;
+  items: { widget: WidgetBounds; colSpan: number; height: number }[];
+}
+
+function computePageRowLayouts(widgets: WidgetBounds[]): LayoutRow[] {
+  if (!widgets || widgets.length === 0) return [];
+
+  // 1. Initial sort by Y
+  const list = widgets.slice().sort((a, b) => (a.y || 0) - (b.y || 0));
+  const rawRows: { y: number; height: number; items: WidgetBounds[] }[] = [];
+
+  for (const item of list) {
+    const iy = item.y || 0;
+    const ih = item.height || 200;
+    const ix = item.x || 0;
+    const iw = item.width || 400;
+
+    let matchedRow: { y: number; height: number; items: WidgetBounds[] } | null = null;
+    let minDistance = Infinity;
+
+    for (const r of rawRows) {
+      const overlap = Math.min(iy + ih, r.y + r.height) - Math.max(iy, r.y);
+      const minH = Math.min(ih, r.height);
+      const yDiff = Math.abs(iy - r.y);
+
+      // Check if this item horizontally overlaps heavily with an existing item in the row
+      const hasHorizConflict = r.items.some((existing) => {
+        const ex = existing.x || 0;
+        const ew = existing.width || 400;
+        const overlapX = Math.min(ix + iw, ex + ew) - Math.max(ix, ex);
+        return overlapX > 0.4 * Math.min(iw, ew);
+      });
+
+      if (!hasHorizConflict && (overlap > minH * 0.3 || yDiff < 75)) {
+        if (yDiff < minDistance) {
+          minDistance = yDiff;
+          matchedRow = r;
+        }
+      }
+    }
+
+    if (matchedRow) {
+      matchedRow.items.push(item);
+      const minY = Math.min(matchedRow.y, iy);
+      const maxY = Math.max(matchedRow.y + matchedRow.height, iy + ih);
+      matchedRow.y = minY;
+      matchedRow.height = maxY - minY;
+    } else {
+      rawRows.push({
+        y: iy,
+        height: ih,
+        items: [item],
+      });
+    }
+  }
+
+  // 2. Sort rows top-to-bottom
+  rawRows.sort((a, b) => a.y - b.y);
+
+  // 3. Within each row, sort left-to-right and assign proportional column spans
+  const formattedRows: LayoutRow[] = [];
+
+  for (const row of rawRows) {
+    row.items.sort((a, b) => (a.x || 0) - (b.x || 0));
+    const count = row.items.length;
+
+    const getBaseHeight = (w: WidgetBounds) => {
+      const ct = w.config?.chartType || (w.id.startsWith('kpi') ? 'kpi' : w.id.startsWith('radar') ? 'radar' : w.id.startsWith('table') || w.id === 'grid' ? 'table' : 'bar');
+      if (ct === 'annotation_divider') return 65;
+      if (ct === 'annotation_callout') {
+        const text = w.config?.textContent || '';
+        const lineEst = Math.ceil((text.length || 1) / 44) || 1;
+        return Math.max(80, Math.min(220, 56 + lineEst * 18));
+      }
+      if (ct === 'annotation_text') {
+        const text = w.config?.textContent || '';
+        const lines = text.split('\n').length;
+        return Math.max(120, Math.min(300, 50 + lines * 20));
+      }
+      if (ct === 'kpi') return 165;
+      if (ct === 'table') return 195;
+      if (ct === 'radar') return 240;
+      return 185; // bar, line, area, donut
+    };
+
+    if (count === 1) {
+      const w = row.items[0];
+      const ct = w.config?.chartType || (w.id.startsWith('kpi') ? 'kpi' : w.id.startsWith('radar') ? 'radar' : w.id.startsWith('table') || w.id === 'grid' ? 'table' : 'bar');
+      const colSpan = (ct === 'kpi' && (w.width && w.width < 380)) ? 5 : 12;
+      const h = (ct === 'annotation_divider') ? 65 : getBaseHeight(w);
+      formattedRows.push({
+        y: row.y,
+        height: h,
+        items: [{ widget: w, colSpan, height: h }],
+      });
+    } else if (count === 2) {
+      const w1 = row.items[0];
+      const w2 = row.items[1];
+      const width1 = w1.width || 500;
+      const width2 = w2.width || 500;
+      const totalW = width1 + width2;
+      let span1 = Math.round((width1 / totalW) * 12);
+      span1 = Math.max(3, Math.min(9, span1));
+      const span2 = 12 - span1;
+
+      const h1 = getBaseHeight(w1);
+      const h2 = getBaseHeight(w2);
+      const hasDivider = (w1.config?.chartType === 'annotation_divider' || w2.config?.chartType === 'annotation_divider');
+      const rowH = hasDivider ? Math.max(70, Math.min(125, Math.max(h1, h2))) : Math.max(h1, h2);
+
+      formattedRows.push({
+        y: row.y,
+        height: rowH,
+        items: [
+          { widget: w1, colSpan: span1, height: rowH },
+          { widget: w2, colSpan: span2, height: rowH },
+        ],
+      });
+    } else if (count === 3) {
+      const widths = row.items.map((w) => w.width || 400);
+      const totalW = widths.reduce((a, b) => a + b, 0);
+      const spans = widths.map((w) => Math.max(2, Math.min(8, Math.round((w / totalW) * 12))));
+      const sum = spans.reduce((a, b) => a + b, 0);
+      spans[2] += (12 - sum);
+
+      const maxH = Math.max(...row.items.map(getBaseHeight));
+      formattedRows.push({
+        y: row.y,
+        height: maxH,
+        items: row.items.map((w, idx) => ({
+          widget: w,
+          colSpan: spans[idx],
+          height: maxH,
+        })),
+      });
+    } else {
+      const baseSpan = Math.max(2, Math.floor(12 / count));
+      const maxH = Math.max(...row.items.map(getBaseHeight));
+      formattedRows.push({
+        y: row.y,
+        height: maxH,
+        items: row.items.map((w, idx) => {
+          const span = (idx === count - 1) ? (12 - baseSpan * (count - 1)) : baseSpan;
+          return {
+            widget: w,
+            colSpan: Math.max(2, span),
+            height: maxH,
+          };
+        }),
+      });
+    }
+  }
+
+  return formattedRows;
+}
 
 export const StudioBrandKitModal: React.FC = () => {
   const {
@@ -48,6 +208,10 @@ export const StudioBrandKitModal: React.FC = () => {
   const [previewThemeToggle, setPreviewThemeToggle] = useState<'dark' | 'light'>('dark');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Read actual live canvas widgets from useCanvasStore
+  const { widgets: canvasWidgets } = useCanvasStore();
+  const layoutRows = useMemo(() => computePageRowLayouts(canvasWidgets), [canvasWidgets]);
 
   // Synchronize draft when modal opens
   useEffect(() => {
@@ -711,6 +875,14 @@ export const StudioBrandKitModal: React.FC = () => {
                   borderColor: previewCardBorder,
                   transform: previewScaleMode === 'fit' ? 'scale(0.92)' : 'none',
                   transformOrigin: 'top center',
+                  ['--prism-primary' as any]: primaryCol,
+                  ['--prism-secondary' as any]: accentCol,
+                  ['--plx-bg' as any]: previewBg,
+                  ['--plx-surface' as any]: previewCardBg,
+                  ['--plx-card' as any]: previewCardBg,
+                  ['--plx-border' as any]: previewCardBorder,
+                  ['--plx-text' as any]: previewText,
+                  ['--plx-text-muted' as any]: previewTextMuted,
                 }}
                 className="w-full max-w-[700px] rounded-xl border shadow-2xl overflow-hidden flex flex-col transition-all duration-200"
               >
@@ -796,182 +968,212 @@ export const StudioBrandKitModal: React.FC = () => {
                   </span>
                 </div>
 
-                {/* Simulated Canvas Layout with Draft Styling */}
+                {/* Dynamic Deliverable Canvas Layout based on ACTUAL Canvas Widgets */}
                 <div className="p-3.5 space-y-3">
-                  {/* Row 1: Section Divider & Callout */}
-                  <div className="grid grid-cols-12 gap-2.5">
-                    {/* Section Divider Box */}
-                    <div className="col-span-7 flex flex-col justify-center py-1">
-                      <div className="flex items-center gap-1 text-[11px] font-bold font-display" style={{ color: previewText }}>
-                        <Bookmark className="w-3 h-3 shrink-0" style={{ color: primaryCol }} />
-                        <span>01. Executive Overview & Metrics</span>
-                      </div>
-                      <p style={{ color: previewTextMuted }} className="text-[9px] font-mono mt-0.5">
-                        Strategic telemetry and operational KPI performance across reporting periods
-                      </p>
+                  {layoutRows.length === 0 ? (
+                    <div className="p-8 text-center text-xs font-mono" style={{ color: previewTextMuted }}>
                       <div
-                        style={{
-                          background: `linear-gradient(90deg, ${primaryCol}, ${accentCol}, transparent)`,
-                        }}
-                        className="h-[2px] w-full mt-1.5 rounded-full opacity-80"
-                      />
+                        className="w-10 h-10 rounded-full mx-auto mb-2.5 flex items-center justify-center border"
+                        style={{ borderColor: previewCardBorder, backgroundColor: previewCardBg }}
+                      >
+                        <Sparkles className="w-5 h-5" style={{ color: primaryCol }} />
+                      </div>
+                      <p className="font-semibold" style={{ color: previewText }}>No Widgets on Active Canvas</p>
+                      <p className="text-[10px] mt-1 opacity-70">Add cards in Lens or Studio to preview your live deliverable.</p>
                     </div>
+                  ) : (
+                    layoutRows.map((row, rowIdx) => (
+                      <div key={rowIdx} className="grid grid-cols-12 gap-2.5">
+                        {row.items.map(({ widget, colSpan, height }) => {
+                          const chartType =
+                            widget.config?.chartType ||
+                            (widget.id.startsWith('kpi')
+                              ? 'kpi'
+                              : widget.id.startsWith('radar')
+                              ? 'radar'
+                              : widget.id.startsWith('table') || widget.id === 'grid'
+                              ? 'table'
+                              : 'bar');
 
-                    {/* Callout Card */}
-                    <div
-                      style={{
-                        backgroundColor: isLightPreview ? '#fef3c7' : 'rgba(245, 158, 11, 0.08)',
-                        borderColor: isLightPreview ? '#f59e0b' : 'rgba(245, 158, 11, 0.35)',
-                      }}
-                      className="col-span-5 p-2 rounded-lg border flex flex-col justify-between text-[9px]"
-                    >
-                      <div className={`flex items-center gap-1 font-semibold ${isLightPreview ? 'text-amber-800' : 'text-amber-400'}`}>
-                        <AlertTriangle className="w-3 h-3 shrink-0" />
-                        <span>Attention Required</span>
-                      </div>
-                      <p className={`text-[8px] my-1 leading-snug line-clamp-2 ${isLightPreview ? 'text-amber-950/90' : 'text-amber-200/90'}`}>
-                        Target SLA thresholds maintained at 99.8% across primary endpoints.
-                      </p>
-                      <div className={`flex justify-between text-[7px] font-mono ${isLightPreview ? 'text-amber-800/80' : 'opacity-70'}`}>
-                        <span>ACTIVE OBSERVATION</span>
-                        <span>WARNING</span>
-                      </div>
-                    </div>
-                  </div>
+                          if (chartType === 'annotation_divider') {
+                            return (
+                              <div
+                                key={widget.id}
+                                style={{ gridColumn: `span ${colSpan}` }}
+                                className="flex flex-col justify-center py-1"
+                              >
+                                <div className="flex items-center gap-1.5 text-xs font-bold font-display" style={{ color: previewText }}>
+                                  <Bookmark className="w-3.5 h-3.5 shrink-0" style={{ color: primaryCol }} />
+                                  <span>{widget.config?.dividerTitle || widget.title || '01. Section Chapter'}</span>
+                                </div>
+                                {widget.config?.dividerSubtitle && (
+                                  <p style={{ color: previewTextMuted }} className="text-[9px] font-mono mt-0.5">
+                                    {widget.config.dividerSubtitle}
+                                  </p>
+                                )}
+                                <div
+                                  style={{ background: `linear-gradient(90deg, ${primaryCol}, ${accentCol}, transparent)` }}
+                                  className="h-[2px] w-full mt-1.5 rounded-full opacity-80"
+                                />
+                              </div>
+                            );
+                          }
 
-                  {/* Row 2: KPI & Bar Chart */}
-                  <div className="grid grid-cols-12 gap-2.5">
-                    {/* KPI Metric Card */}
-                    <div
-                      style={{
-                        backgroundColor: previewCardBg,
-                        borderColor: previewCardBorder,
-                        boxShadow: previewCardShadow,
-                      }}
-                      className="col-span-5 p-2.5 rounded-xl border flex flex-col justify-between h-28"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between">
-                          <span style={{ color: previewTextMuted }} className="text-[9px] font-mono uppercase">
-                            Total Amount
-                          </span>
-                          <span
-                            style={{ color: primaryCol, backgroundColor: `${primaryCol}15`, borderColor: `${primaryCol}30` }}
-                            className="text-[8px] font-mono px-1 py-0.2 rounded border"
-                          >
-                            KPI
-                          </span>
-                        </div>
-                        <div className="text-xl font-display font-bold mt-1" style={{ color: previewText }}>
-                          $22,930
-                        </div>
-                      </div>
+                          if (chartType === 'annotation_callout') {
+                            const type = widget.config?.calloutType || 'info';
+                            const title =
+                              widget.title ||
+                              (type === 'warning'
+                                ? 'Attention Required'
+                                : type === 'success'
+                                ? 'Key Achievement'
+                                : type === 'note'
+                                ? 'Executive Note'
+                                : 'Information');
+                            const text = widget.config?.textContent || '';
+                            const isWarning = type === 'warning';
+                            const isSuccess = type === 'success';
+                            const isNote = type === 'note';
 
-                      {/* Sparkline in Primary Color */}
-                      <div className="h-8 w-full mt-1">
-                        <svg className="w-full h-full overflow-visible" viewBox="0 0 100 24" preserveAspectRatio="none">
-                          <defs>
-                            <linearGradient id="kpi-spark-grad" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor={primaryCol} stopOpacity={isLightPreview ? 0.25 : 0.4} />
-                              <stop offset="100%" stopColor={primaryCol} stopOpacity="0.0" />
-                            </linearGradient>
-                          </defs>
-                          <path
-                            d="M 0 20 Q 25 18 50 12 T 100 4 L 100 24 L 0 24 Z"
-                            fill="url(#kpi-spark-grad)"
-                          />
-                          <path
-                            d="M 0 20 Q 25 18 50 12 T 100 4"
-                            fill="none"
-                            stroke={primaryCol}
-                            strokeWidth="2"
-                          />
-                        </svg>
-                      </div>
-                    </div>
+                            const calloutBg = isLightPreview
+                              ? isWarning ? '#fef3c7' : isSuccess ? '#f0fdf4' : isNote ? '#eef2ff' : '#f0f9ff'
+                              : isWarning ? 'rgba(245, 158, 11, 0.08)' : isSuccess ? 'rgba(16, 185, 129, 0.08)' : isNote ? 'rgba(99, 102, 241, 0.08)' : 'rgba(56, 189, 248, 0.08)';
+                            const calloutBorder = isLightPreview
+                              ? isWarning ? '#f59e0b' : isSuccess ? '#10b981' : isNote ? '#6366f1' : '#0284c7'
+                              : isWarning ? 'rgba(245, 158, 11, 0.35)' : isSuccess ? 'rgba(16, 185, 129, 0.35)' : isNote ? 'rgba(99, 102, 241, 0.35)' : 'rgba(56, 189, 248, 0.35)';
+                            const calloutText = isLightPreview
+                              ? isWarning ? 'text-amber-800' : isSuccess ? 'text-emerald-800' : isNote ? 'text-indigo-800' : 'text-sky-800'
+                              : isWarning ? 'text-amber-400' : isSuccess ? 'text-emerald-400' : isNote ? 'text-indigo-400' : 'text-sky-400';
+                            const calloutBody = isLightPreview
+                              ? isWarning ? 'text-amber-950/90' : isSuccess ? 'text-emerald-950/90' : isNote ? 'text-indigo-950/90' : 'text-sky-950/90'
+                              : isWarning ? 'text-amber-200/90' : isSuccess ? 'text-emerald-200/90' : isNote ? 'text-indigo-200/90' : 'text-sky-200/90';
 
-                    {/* Bar Chart Card */}
-                    <div
-                      style={{
-                        backgroundColor: previewCardBg,
-                        borderColor: previewCardBorder,
-                        boxShadow: previewCardShadow,
-                      }}
-                      className="col-span-7 p-2.5 rounded-xl border flex flex-col justify-between h-28"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span style={{ color: previewTextMuted }} className="text-[9px] font-mono uppercase">
-                          Order Breakdown
-                        </span>
-                        <span style={{ color: accentCol }} className="text-[8px] font-mono">
-                          5 series
-                        </span>
-                      </div>
+                            return (
+                              <div
+                                key={widget.id}
+                                style={{
+                                  gridColumn: `span ${colSpan}`,
+                                  backgroundColor: calloutBg,
+                                  borderColor: calloutBorder,
+                                  borderLeftWidth: '4px',
+                                }}
+                                className="p-2.5 rounded-xl border flex flex-col justify-between text-[9px] shadow-xs"
+                              >
+                                <div>
+                                  <div className={`flex items-center gap-1.5 font-semibold text-[10px] ${calloutText}`}>
+                                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                    <span>{title}</span>
+                                  </div>
+                                  <p className={`text-[8.5px] my-1 leading-snug line-clamp-3 font-mono ${calloutBody}`}>
+                                    {text}
+                                  </p>
+                                </div>
+                                <div
+                                  className={`flex justify-between text-[7px] font-mono pt-1 border-t opacity-70 ${calloutText}`}
+                                  style={{ borderColor: isLightPreview ? '#e2e8f0' : 'rgba(255, 255, 255, 0.1)' }}
+                                >
+                                  <span>STATUS: ACTIVE OBSERVATION</span>
+                                  <span className="uppercase">{type}</span>
+                                </div>
+                              </div>
+                            );
+                          }
 
-                      {/* Mini Bars */}
-                      <div className="flex items-end justify-between gap-1.5 h-14 mt-1 px-1">
-                        {[40, 65, 55, 95, 25, 80, 50].map((h, i) => (
-                          <div key={i} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+                          if (chartType === 'annotation_text') {
+                            const text = widget.config?.textContent || '';
+                            const lines = text.split('\n');
+                            return (
+                              <div
+                                key={widget.id}
+                                style={{
+                                  gridColumn: `span ${colSpan}`,
+                                  backgroundColor: previewCardBg,
+                                  borderColor: previewCardBorder,
+                                  boxShadow: previewCardShadow,
+                                  minHeight: `${height}px`,
+                                }}
+                                className="p-3 rounded-xl border flex flex-col justify-between text-[9px] font-mono overflow-hidden"
+                              >
+                                <div>
+                                  <div className="flex items-center gap-1.5 mb-1.5 font-bold text-[10.5px] font-display" style={{ color: previewText }}>
+                                    <FileText className="w-3.5 h-3.5 shrink-0" style={{ color: primaryCol }} />
+                                    <span>{widget.title || 'Executive Summary'}</span>
+                                  </div>
+                                  <div className="space-y-1 text-[8.5px] leading-relaxed overflow-y-auto max-h-[220px]" style={{ color: previewText }}>
+                                    {lines.map((line, idx) => {
+                                      const trimmed = line.trim();
+                                      if (!trimmed) return <div key={idx} className="h-1" />;
+                                      if (trimmed.startsWith('# ')) {
+                                        return <div key={idx} className="font-bold text-[10.5px] mt-1" style={{ color: previewText }}>{trimmed.slice(2)}</div>;
+                                      }
+                                      if (trimmed.startsWith('## ') || trimmed.startsWith('### ')) {
+                                        return <div key={idx} className="font-semibold text-[9.5px] mt-1" style={{ color: previewText }}>{trimmed.replace(/^#+\s*/, '')}</div>;
+                                      }
+                                      if (trimmed.startsWith('• ') || trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+                                        return (
+                                          <div key={idx} className="flex items-start gap-1 pl-1">
+                                            <span className="shrink-0" style={{ color: primaryCol }}>•</span>
+                                            <span>{trimmed.slice(2)}</span>
+                                          </div>
+                                        );
+                                      }
+                                      return <p key={idx}>{line}</p>;
+                                    })}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          }
+
+                          return (
                             <div
+                              key={widget.id}
                               style={{
-                                height: `${h}%`,
-                                backgroundColor: i % 2 === 0 ? primaryCol : accentCol,
+                                gridColumn: `span ${colSpan}`,
+                                backgroundColor: previewCardBg,
+                                borderColor: previewCardBorder,
+                                boxShadow: previewCardShadow,
+                                height: `${height}px`,
                               }}
-                              className="w-full rounded-xs transition-all duration-300 opacity-90 hover:opacity-100"
-                            />
-                            <span style={{ color: previewTextMuted }} className="text-[7px] font-mono">
-                              {1001 + i}
-                            </span>
-                          </div>
-                        ))}
+                              className="p-2.5 rounded-xl border flex flex-col justify-between overflow-hidden"
+                            >
+                              <div
+                                className="flex items-center justify-between pb-1 mb-1 border-b shrink-0 select-none"
+                                style={{ borderColor: isLightPreview ? '#f1f5f9' : `${previewCardBorder}60` }}
+                              >
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="text-[9px] font-mono tracking-tighter opacity-50 select-none">:::</span>
+                                  <span className="font-semibold text-[10px] truncate" style={{ color: previewText }}>
+                                    {widget.title}
+                                  </span>
+                                  {widget.badge && (
+                                    <span
+                                      className="px-1.5 py-0.2 rounded text-[7px] font-mono uppercase font-bold border shrink-0"
+                                      style={{
+                                        color: primaryCol,
+                                        borderColor: `${primaryCol}40`,
+                                        backgroundColor: `${primaryCol}14`,
+                                      }}
+                                    >
+                                      {widget.badge}
+                                    </span>
+                                  )}
+                                </div>
+                                {widget.config?.table && (
+                                  <span className="text-[7.5px] font-mono shrink-0" style={{ color: previewTextMuted }}>
+                                    {widget.config.table}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex-1 min-h-0 w-full overflow-hidden">
+                                <UniversalChartRenderer widget={widget} />
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
-                    </div>
-                  </div>
-
-                  {/* Row 3: Data Table Miniature */}
-                  <div
-                    style={{
-                      backgroundColor: previewCardBg,
-                      borderColor: previewCardBorder,
-                      boxShadow: previewCardShadow,
-                    }}
-                    className="p-2.5 rounded-xl border text-[9px] font-mono"
-                  >
-                    <div className="flex items-center justify-between pb-1.5 border-b" style={{ borderColor: isLightPreview ? '#f1f5f9' : previewCardBorder }}>
-                      <span className="font-semibold" style={{ color: previewText }}>dim_order_dates Data Stream</span>
-                      <span style={{ color: previewTextMuted }} className="text-[8px]">
-                        DuckDB OLAP Table
-                      </span>
-                    </div>
-
-                    <div className="mt-1 space-y-1">
-                      <div className="flex justify-between font-bold text-[8px]" style={{ color: previewTextMuted }}>
-                        <span>ORDER ID</span>
-                        <span>DATE</span>
-                        <span>QUANTITY</span>
-                        <span>TOTAL</span>
-                      </div>
-                      {[
-                        { id: 1001, d: 'Jan 14', q: 5, t: '$980' },
-                        { id: 1002, d: 'Jan 15', q: 10, t: '$1,260' },
-                        { id: 1003, d: 'Jan 16', q: 2, t: '$1,360' },
-                      ].map((r) => (
-                        <div
-                          key={r.id}
-                          className="flex justify-between text-[8px] border-t pt-0.5"
-                          style={{
-                            color: previewText,
-                            borderColor: isLightPreview ? '#f1f5f9' : `${previewCardBorder}40`
-                          }}
-                        >
-                          <span>{r.id}</span>
-                          <span>{r.d}</span>
-                          <span>{r.q}</span>
-                          <span style={{ color: primaryCol }} className="font-semibold">{r.t}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                    ))
+                  )}
                 </div>
 
                 {/* Branded Deliverable Footer */}
