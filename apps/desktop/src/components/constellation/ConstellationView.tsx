@@ -93,6 +93,11 @@ export const ConstellationView: React.FC = () => {
   const { activeWorkspace } = useWorkspaceStore();
   const lastAutoDetectedKeyRef = useRef<string>('');
 
+  // Ensure relationship settings popover is closed on load/mount so the schema is visible unobstructed
+  useEffect(() => {
+    setSelectedEdgeId(null);
+  }, [setSelectedEdgeId]);
+
   // Ensure all loaded catalog tables exist in relationship nodes, prune orphaned relationships,
   // and automatically detect star-schema relationships on load if none exist or if new tables were added
   useEffect(() => {

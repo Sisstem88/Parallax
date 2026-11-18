@@ -31,7 +31,7 @@ export interface RelationshipState {
   selectedEdgeId: string | null;
 
   // Actions
-  addRelationship: (rel: Omit<SchemaRelationship, 'id'>) => SchemaRelationship;
+  addRelationship: (rel: Omit<SchemaRelationship, 'id'>, selectEdge?: boolean) => SchemaRelationship;
   removeRelationship: (id: string) => void;
   updateNodePosition: (tableName: string, x: number, y: number) => void;
   updateJoinType: (id: string, joinType: 'LEFT' | 'INNER') => void;
@@ -109,7 +109,7 @@ export const useRelationshipStore = create<RelationshipState>()(
         }));
       },
 
-      addRelationship: (rel) => {
+      addRelationship: (rel, selectEdge = false) => {
         // Prevent duplicate relationship between same columns (allow role-playing dimensions on different columns)
         const existing = get().relationships.find(
           (r) =>
@@ -132,7 +132,10 @@ export const useRelationshipStore = create<RelationshipState>()(
                 }
               : r
           );
-          set({ relationships: updated, selectedEdgeId: existing.id });
+          set((state) => ({
+            relationships: updated,
+            selectedEdgeId: selectEdge ? existing.id : state.selectedEdgeId,
+          }));
           get().syncToRustCompiler().catch(console.error);
           return {
             ...existing,
@@ -152,7 +155,7 @@ export const useRelationshipStore = create<RelationshipState>()(
 
         set((state) => ({
           relationships: [...state.relationships, newRel],
-          selectedEdgeId: newRel.id,
+          selectedEdgeId: selectEdge ? newRel.id : state.selectedEdgeId,
         }));
 
         get().syncToRustCompiler().catch(console.error);
