@@ -47,16 +47,41 @@ async function captureElementToCanvas(
 }
 
 /**
- * Downloads a canvas as a PNG image file.
+ * Downloads a canvas as a PNG image file using native binary Blob.
  */
-function downloadCanvasAsPng(canvas: HTMLCanvasElement, filename: string): void {
-  const url = canvas.toDataURL('image/png');
+function downloadCanvasAsPng(canvas: HTMLCanvasElement, filename: string): Promise<void> {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        // Fallback to dataURL if toBlob is unsupported
+        const url = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        resolve();
+        return;
+      }
+      downloadBlob(blob, filename);
+      resolve();
+    }, 'image/png');
+  });
+}
+
+/**
+ * Downloads a Blob as a file in the browser.
+ */
+function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
 /**
@@ -256,9 +281,16 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
   }
 
   // 3. VISUAL CANVAS EXPORT (PNG & PDF)
-  const canvasElement = document.getElementById('parallax-canvas-container');
-  if (!canvasElement) {
-    return { success: false, error: 'Canvas stage element (#parallax-canvas-container) was not found in DOM.' };
+  const allContainers = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '#parallax-canvas-container, [data-export-container="true"], .parallax-canvas-container'
+    )
+  );
+  const canvasElement =
+    allContainers.find((el) => el.offsetWidth > 0 && el.offsetHeight > 0) || allContainers[0];
+
+  if (!canvasElement || canvasElement.offsetWidth === 0 || canvasElement.offsetHeight === 0) {
+    return { success: false, error: 'Active canvas stage element was not found in DOM.' };
   }
 
   const canvasStore = useCanvasStore.getState();
@@ -275,9 +307,11 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
 
   const originalPan = canvasStore.pan;
   const originalZoom = canvasStore.zoom;
+  const originalSelectedId = canvasStore.selectedId;
 
   try {
-    // Reset pan & zoom to ensure unclipped 1:1 crisp render
+    // Deselect active widget and reset pan & zoom to ensure unclipped 1:1 crisp render
+    canvasStore.setSelectedId(null);
     canvasStore.setPan({ x: 0, y: 0 });
     canvasStore.setZoom(1.0);
     await new Promise((resolve) => setTimeout(resolve, 80));
@@ -286,10 +320,13 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
     if (format === 'png') {
       if (onProgress) onProgress({ current: 1, total: 1, message: 'Rasterizing high-resolution canvas...' });
       const renderedCanvas = await captureElementToCanvas(canvasElement, resolutionScale, bgColor);
+      if (!renderedCanvas || renderedCanvas.width === 0 || renderedCanvas.height === 0) {
+        throw new Error('Canvas rasterization failed or returned empty image dimensions.');
+      }
       const activePage = pagesToExport[0];
       const pageTitle = (activePage?.title || 'Canvas').replace(/[^a-zA-Z0-9_-]/g, '_');
       const filename = `${cleanProj}_${pageTitle}_${timestamp}.png`;
-      downloadCanvasAsPng(renderedCanvas, filename);
+      await downloadCanvasAsPng(renderedCanvas, filename);
       return { success: true, filename };
     }
 
@@ -312,6 +349,7 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
     const filterStore = useFilterStore.getState();
     const activeFilters = filterStore.activeFilters;
     const activeFilterCount = Object.keys(activeFilters).length;
+    const brandKit = useBrandKitStore.getState().brandKit;
 
     for (let i = 0; i < pagesToExport.length; i++) {
       const page = pagesToExport[i];
@@ -327,13 +365,22 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
       // Switch to target page if multi-page export
       if (scope === 'all_pages' && page.id !== useCanvasStore.getState().activePageId) {
         useCanvasStore.getState().setActivePage(page.id);
+        useCanvasStore.getState().setPan({ x: 0, y: 0 });
+        useCanvasStore.getState().setZoom(1.0);
         // Wait for React re-render & chart layouts
         await new Promise((resolve) => setTimeout(resolve, 200));
       }
 
       // Rasterize the canvas
       const renderedCanvas = await captureElementToCanvas(canvasElement, resolutionScale, bgColor);
+      if (!renderedCanvas || renderedCanvas.width === 0 || renderedCanvas.height === 0) {
+        throw new Error(`Page ${i + 1} render produced invalid empty dimensions.`);
+      }
+
       const imgData = renderedCanvas.toDataURL('image/png');
+      if (!imgData || imgData.length < 50 || imgData === 'data:,') {
+        throw new Error(`Page ${i + 1} canvas image data is invalid.`);
+      }
 
       if (i > 0) {
         pdf.addPage('a4', 'landscape');
@@ -345,17 +392,22 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
 
       // Draw Executive Header
       if (includeHeader) {
+        const brandTitle = brandKit.reportTitle || dashboardTitle || projectName.replace(/_/g, ' ') || 'Executive Analytics';
+        const brandClient = brandKit.clientName;
+        const brandSubtitle = brandKit.reportSubtitle || subtitle || page.title;
+
         // Brand Title
         pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(13);
+        pdf.setFontSize(12);
         pdf.setTextColor(textColor);
-        pdf.text('PARALLAX', margin, 12);
+        pdf.text(brandTitle.toUpperCase(), margin, 9);
 
         // Subtitle / Page Title
         pdf.setFont('helvetica', 'normal');
-        pdf.setFontSize(10);
+        pdf.setFontSize(8);
         pdf.setTextColor(mutedColor);
-        pdf.text(`|  ${projectName}  •  ${page.title}`, margin + 30, 12);
+        const subText = brandClient ? `${brandClient}  •  ${brandSubtitle}` : `${brandSubtitle}`;
+        pdf.text(subText, margin, 14);
 
         // Right side: Timestamp & Filter Status
         const dateStr = new Date().toLocaleDateString(undefined, {
@@ -368,12 +420,12 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
         const filterStr = activeFilterCount > 0 ? `(${activeFilterCount} active filters)` : '';
         const rightMeta = `${dateStr}  ${filterStr}  |  Page ${i + 1} of ${pagesToExport.length}`;
         pdf.setFontSize(8);
-        pdf.text(rightMeta, pdfWidth - margin, 12, { align: 'right' });
+        pdf.text(rightMeta, pdfWidth - margin, 11, { align: 'right' });
 
         // Subtle separator line
         pdf.setDrawColor(mutedColor);
         pdf.setLineWidth(0.2);
-        pdf.line(margin, 15, pdfWidth - margin, 15);
+        pdf.line(margin, 17, pdfWidth - margin, 17);
       }
 
       // Calculate aspect-ratio fitted image dimensions
@@ -399,6 +451,16 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
 
       // Insert image
       pdf.addImage(imgData, 'PNG', offsetX, offsetY, drawW, drawH, undefined, 'FAST');
+
+      // Draw footer disclaimer
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(7);
+      pdf.setTextColor(mutedColor);
+      const footerDisclaimer = brandKit.footerDisclaimer || 'Confidential & Proprietary • Parallax Analytics Platform';
+      pdf.text(footerDisclaimer, margin, pdfHeight - 4);
+      if (brandKit.showParallaxBadge !== false) {
+        pdf.text('POWERED BY PARALLAX', pdfWidth - margin, pdfHeight - 4, { align: 'right' });
+      }
     }
 
     // Restore original active page
@@ -407,7 +469,12 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
     }
 
     const filename = `${cleanProj}_Executive_Report_${timestamp}.pdf`;
-    pdf.save(filename);
+    try {
+      const pdfBlob = pdf.output('blob');
+      downloadBlob(pdfBlob, filename);
+    } catch {
+      pdf.save(filename);
+    }
 
     if (onProgress) onProgress({ current: pagesToExport.length, total: pagesToExport.length, message: 'Done!' });
     return { success: true, filename };
@@ -415,9 +482,12 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
     console.error('Visual export failed:', err);
     return { success: false, error: err.message || 'Visual export failed' };
   } finally {
-    // Restore original pan, zoom, and active page
+    // Restore original pan, zoom, selection, and active page
     canvasStore.setPan(originalPan);
     canvasStore.setZoom(originalZoom);
+    if (originalSelectedId) {
+      canvasStore.setSelectedId(originalSelectedId);
+    }
     if (scope === 'all_pages' && originalPageId !== useCanvasStore.getState().activePageId) {
       useCanvasStore.getState().setActivePage(originalPageId);
     }

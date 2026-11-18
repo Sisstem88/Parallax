@@ -243,7 +243,7 @@ export const StudioWorkspace: React.FC = () => {
 
       {/* 3. Interactive Magnetic Canvas Viewport */}
       <div className="flex-1 overflow-hidden relative">
-        <MagneticCanvas />
+        <MagneticCanvas containerId="parallax-studio-canvas" />
       </div>
 
       {/* 4. Branded Deliverable Footer Bar Preview */}

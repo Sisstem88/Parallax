@@ -37,7 +37,13 @@ import { useCanvasStore, DEFAULT_WIDGETS } from '../../store/canvasStore';
 import { useFilterStore } from '../../store/filterStore';
 import { useMeasureStore } from '../../store/measureStore';
 
-export const MagneticCanvas: React.FC = () => {
+export interface MagneticCanvasProps {
+  containerId?: string;
+}
+
+export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
+  containerId = 'parallax-canvas-container',
+}) => {
   const { setToast } = useThemeStore();
   const { activeFilters, clearFilter, clearAllFilters } = useFilterStore();
   const { measures } = useMeasureStore();
@@ -391,14 +397,14 @@ export const MagneticCanvas: React.FC = () => {
 
   return (
     <div
-      id="parallax-canvas-container"
+      id={containerId}
       data-export-container="true"
       ref={containerRef}
       onPointerDown={handlePointerDown}
       onWheel={handleWheel}
       onDragOver={handleCanvasDragOver}
       onDrop={handleCanvasDrop}
-      className={`relative w-full h-[calc(100vh-3.5rem)] overflow-hidden bg-[var(--plx-bg)] select-none ${
+      className={`parallax-canvas-container relative w-full h-[calc(100vh-3.5rem)] overflow-hidden bg-[var(--plx-bg)] select-none ${
         isPanning ? 'cursor-grabbing' : isSpacePressed ? 'cursor-grab' : 'cursor-default'
       }`}
       style={{
