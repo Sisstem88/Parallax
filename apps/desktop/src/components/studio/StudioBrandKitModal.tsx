@@ -24,6 +24,7 @@ import {
   DEFAULT_BRAND_KIT,
   BrandPreset,
   BrandPresetCategory,
+  isColorDark,
 } from '../../store/brandKitStore';
 import { useThemeStore } from '../../store/themeStore';
 import { PrismLogo } from '../PrismLogo';
@@ -142,12 +143,30 @@ export const StudioBrandKitModal: React.FC = () => {
 
   const primaryCol = draftKit.primaryColor || '#38bdf8';
   const accentCol = draftKit.accentColor || '#818cf8';
-  const isLightPreview = previewThemeToggle === 'light' || draftKit.backgroundStyle === 'light';
+
+  // Explicit user preview mode toggle ('light' vs 'dark')
+  const isLightPreview = previewThemeToggle === 'light';
+
+  // Adapt background: in light preview, ensure background is light; in dark preview, ensure background is dark
   const previewBg = isLightPreview
-    ? '#f8fafc'
-    : draftKit.customBgColor || (draftKit.backgroundStyle === 'dark' ? '#12141a' : '#0b0c10');
-  const previewCardBg = draftKit.cardBgColor || (isLightPreview ? '#ffffff' : '#181b22');
-  const previewCardBorder = draftKit.cardBorderColor || (isLightPreview ? '#e2e8f0' : 'rgba(255, 255, 255, 0.08)');
+    ? (!isColorDark(draftKit.customBgColor) ? draftKit.customBgColor : '#f8fafc')
+    : (isColorDark(draftKit.customBgColor) ? draftKit.customBgColor : '#0b0c10');
+
+  // Adapt card surface: in light preview, cards MUST be light so dark text is readable!
+  // In dark preview, cards MUST be dark so light text is readable!
+  const previewCardBg = isLightPreview
+    ? (!isColorDark(draftKit.cardBgColor) ? draftKit.cardBgColor : '#ffffff')
+    : (isColorDark(draftKit.cardBgColor) ? draftKit.cardBgColor : '#181b22');
+
+  // Adapt card border: clean border tone suited to the light or dark surface
+  const previewCardBorder = isLightPreview
+    ? (!isColorDark(draftKit.cardBorderColor) ? draftKit.cardBorderColor : '#e2e8f0')
+    : (isColorDark(draftKit.cardBorderColor) ? draftKit.cardBorderColor : 'rgba(255, 255, 255, 0.08)');
+
+  const previewCardShadow = isLightPreview
+    ? '0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03)'
+    : '0 4px 16px rgba(0, 0, 0, 0.25)';
+
   const previewText = isLightPreview ? '#0f172a' : '#f0f2f5';
   const previewTextMuted = isLightPreview ? '#64748b' : '#94a3b8';
 
@@ -400,11 +419,18 @@ export const StudioBrandKitModal: React.FC = () => {
                         <button
                           key={mode.id}
                           onClick={() => {
+                            const isLight = mode.id === 'light';
                             updateDraft({
                               backgroundStyle: mode.id as any,
                               customBgColor: mode.hex,
+                              cardBgColor: isLight
+                                ? (!isColorDark(draftKit.cardBgColor) ? draftKit.cardBgColor : '#ffffff')
+                                : (isColorDark(draftKit.cardBgColor) ? draftKit.cardBgColor : (mode.id === 'midnight' ? '#12141a' : '#181b22')),
+                              cardBorderColor: isLight
+                                ? (!isColorDark(draftKit.cardBorderColor) ? draftKit.cardBorderColor : '#e2e8f0')
+                                : (isColorDark(draftKit.cardBorderColor) ? draftKit.cardBorderColor : (mode.id === 'midnight' ? 'rgba(56, 189, 248, 0.25)' : 'rgba(255, 255, 255, 0.08)')),
                             });
-                            setPreviewThemeToggle(mode.id === 'light' ? 'light' : 'dark');
+                            setPreviewThemeToggle(isLight ? 'light' : 'dark');
                           }}
                           className={`py-2 px-1 rounded-xl text-[10px] font-medium border text-center transition-all cursor-pointer ${
                             draftKit.backgroundStyle === mode.id
@@ -710,7 +736,7 @@ export const StudioBrandKitModal: React.FC = () => {
                 {/* Branded Header */}
                 <div
                   style={{
-                    borderBottomColor: `${primaryCol}30`,
+                    borderBottomColor: isLightPreview ? '#e2e8f0' : `${primaryCol}30`,
                     backgroundColor: isLightPreview ? '#ffffff' : 'rgba(255, 255, 255, 0.02)',
                   }}
                   className="px-4 py-2.5 border-b flex items-center justify-between transition-colors"
@@ -735,7 +761,7 @@ export const StudioBrandKitModal: React.FC = () => {
 
                     <div className="flex flex-col min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-display font-bold text-xs truncate">
+                        <span className="font-display font-bold text-xs truncate" style={{ color: previewText }}>
                           {draftKit.reportTitle || 'Executive Analytics & Operations Dossier'}
                         </span>
                         {draftKit.clientName && (
@@ -763,7 +789,7 @@ export const StudioBrandKitModal: React.FC = () => {
                   </div>
 
                   <span
-                    style={{ borderColor: previewCardBorder, color: previewTextMuted }}
+                    style={{ borderColor: isLightPreview ? '#cbd5e1' : previewCardBorder, color: previewTextMuted }}
                     className="text-[8px] font-mono px-1.5 py-0.5 rounded border shrink-0 hidden sm:inline"
                   >
                     CONFIDENTIAL
@@ -776,8 +802,8 @@ export const StudioBrandKitModal: React.FC = () => {
                   <div className="grid grid-cols-12 gap-2.5">
                     {/* Section Divider Box */}
                     <div className="col-span-7 flex flex-col justify-center py-1">
-                      <div className="flex items-center gap-1 text-[11px] font-bold font-display">
-                        <Bookmark className="w-3 h-3 text-[var(--prism-primary)] shrink-0" style={{ color: primaryCol }} />
+                      <div className="flex items-center gap-1 text-[11px] font-bold font-display" style={{ color: previewText }}>
+                        <Bookmark className="w-3 h-3 shrink-0" style={{ color: primaryCol }} />
                         <span>01. Executive Overview & Metrics</span>
                       </div>
                       <p style={{ color: previewTextMuted }} className="text-[9px] font-mono mt-0.5">
@@ -799,14 +825,14 @@ export const StudioBrandKitModal: React.FC = () => {
                       }}
                       className="col-span-5 p-2 rounded-lg border flex flex-col justify-between text-[9px]"
                     >
-                      <div className="flex items-center gap-1 font-semibold text-amber-400">
+                      <div className={`flex items-center gap-1 font-semibold ${isLightPreview ? 'text-amber-800' : 'text-amber-400'}`}>
                         <AlertTriangle className="w-3 h-3 shrink-0" />
                         <span>Attention Required</span>
                       </div>
-                      <p className="text-[8px] my-1 leading-snug line-clamp-2 opacity-90">
+                      <p className={`text-[8px] my-1 leading-snug line-clamp-2 ${isLightPreview ? 'text-amber-950/90' : 'text-amber-200/90'}`}>
                         Target SLA thresholds maintained at 99.8% across primary endpoints.
                       </p>
-                      <div className="flex justify-between text-[7px] font-mono opacity-70">
+                      <div className={`flex justify-between text-[7px] font-mono ${isLightPreview ? 'text-amber-800/80' : 'opacity-70'}`}>
                         <span>ACTIVE OBSERVATION</span>
                         <span>WARNING</span>
                       </div>
@@ -820,8 +846,9 @@ export const StudioBrandKitModal: React.FC = () => {
                       style={{
                         backgroundColor: previewCardBg,
                         borderColor: previewCardBorder,
+                        boxShadow: previewCardShadow,
                       }}
-                      className="col-span-5 p-2.5 rounded-xl border flex flex-col justify-between h-28 shadow-xs"
+                      className="col-span-5 p-2.5 rounded-xl border flex flex-col justify-between h-28"
                     >
                       <div>
                         <div className="flex items-center justify-between">
@@ -835,7 +862,7 @@ export const StudioBrandKitModal: React.FC = () => {
                             KPI
                           </span>
                         </div>
-                        <div className="text-xl font-display font-bold mt-1">
+                        <div className="text-xl font-display font-bold mt-1" style={{ color: previewText }}>
                           $22,930
                         </div>
                       </div>
@@ -845,7 +872,7 @@ export const StudioBrandKitModal: React.FC = () => {
                         <svg className="w-full h-full overflow-visible" viewBox="0 0 100 24" preserveAspectRatio="none">
                           <defs>
                             <linearGradient id="kpi-spark-grad" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor={primaryCol} stopOpacity="0.4" />
+                              <stop offset="0%" stopColor={primaryCol} stopOpacity={isLightPreview ? 0.25 : 0.4} />
                               <stop offset="100%" stopColor={primaryCol} stopOpacity="0.0" />
                             </linearGradient>
                           </defs>
@@ -868,8 +895,9 @@ export const StudioBrandKitModal: React.FC = () => {
                       style={{
                         backgroundColor: previewCardBg,
                         borderColor: previewCardBorder,
+                        boxShadow: previewCardShadow,
                       }}
-                      className="col-span-7 p-2.5 rounded-xl border flex flex-col justify-between h-28 shadow-xs"
+                      className="col-span-7 p-2.5 rounded-xl border flex flex-col justify-between h-28"
                     >
                       <div className="flex items-center justify-between">
                         <span style={{ color: previewTextMuted }} className="text-[9px] font-mono uppercase">
@@ -905,11 +933,12 @@ export const StudioBrandKitModal: React.FC = () => {
                     style={{
                       backgroundColor: previewCardBg,
                       borderColor: previewCardBorder,
+                      boxShadow: previewCardShadow,
                     }}
-                    className="p-2.5 rounded-xl border text-[9px] font-mono shadow-xs"
+                    className="p-2.5 rounded-xl border text-[9px] font-mono"
                   >
-                    <div className="flex items-center justify-between pb-1.5 border-b" style={{ borderColor: previewCardBorder }}>
-                      <span className="font-semibold">dim_order_dates Data Stream</span>
+                    <div className="flex items-center justify-between pb-1.5 border-b" style={{ borderColor: isLightPreview ? '#f1f5f9' : previewCardBorder }}>
+                      <span className="font-semibold" style={{ color: previewText }}>dim_order_dates Data Stream</span>
                       <span style={{ color: previewTextMuted }} className="text-[8px]">
                         DuckDB OLAP Table
                       </span>
@@ -927,7 +956,14 @@ export const StudioBrandKitModal: React.FC = () => {
                         { id: 1002, d: 'Jan 15', q: 10, t: '$1,260' },
                         { id: 1003, d: 'Jan 16', q: 2, t: '$1,360' },
                       ].map((r) => (
-                        <div key={r.id} className="flex justify-between text-[8px] opacity-80 border-t pt-0.5" style={{ borderColor: `${previewCardBorder}40` }}>
+                        <div
+                          key={r.id}
+                          className="flex justify-between text-[8px] border-t pt-0.5"
+                          style={{
+                            color: previewText,
+                            borderColor: isLightPreview ? '#f1f5f9' : `${previewCardBorder}40`
+                          }}
+                        >
                           <span>{r.id}</span>
                           <span>{r.d}</span>
                           <span>{r.q}</span>
@@ -942,7 +978,7 @@ export const StudioBrandKitModal: React.FC = () => {
                 <div
                   style={{
                     backgroundColor: isLightPreview ? '#ffffff' : 'rgba(255, 255, 255, 0.02)',
-                    borderTopColor: previewCardBorder,
+                    borderTopColor: isLightPreview ? '#e2e8f0' : previewCardBorder,
                     color: previewTextMuted,
                   }}
                   className="px-4 py-1.5 border-t flex items-center justify-between text-[8px] font-mono"

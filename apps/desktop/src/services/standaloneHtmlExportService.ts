@@ -1,5 +1,6 @@
 import type { CanvasPage, BrandKitConfig } from '../components/canvas/canvasTypes.ts';
 import type { TableSummary } from '../store/catalogStore.ts';
+import { isColorDark } from '../store/brandKitStore.ts';
 import { ParallaxEngine } from '../../../../packages/query-client/src/index.ts';
 
 export interface StandaloneExportOptions {
@@ -106,7 +107,31 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
   const primaryColor = brandKit?.primaryColor || '#38bdf8';
   const secondaryColor = brandKit?.accentColor || '#818cf8';
   const isLightMode = themeMode === 'light' || brandKit?.backgroundStyle === 'light';
-  const customBg = isLightMode ? '#f8fafc' : (brandKit?.customBgColor || (brandKit?.backgroundStyle === 'dark' ? '#12141a' : '#0b0c10'));
+
+  // Compute adaptive color schemes for dark and light modes
+  const darkBg = (brandKit?.customBgColor && isColorDark(brandKit.customBgColor))
+    ? brandKit.customBgColor
+    : (brandKit?.backgroundStyle === 'dark' ? '#12141a' : '#0b0c10');
+  const darkCard = (brandKit?.cardBgColor && isColorDark(brandKit.cardBgColor))
+    ? brandKit.cardBgColor
+    : '#181b22';
+  const darkSurface = (brandKit?.cardBgColor && isColorDark(brandKit.cardBgColor))
+    ? brandKit.cardBgColor
+    : '#12141a';
+  const darkBorder = (brandKit?.cardBorderColor && isColorDark(brandKit.cardBorderColor))
+    ? brandKit.cardBorderColor
+    : 'rgba(255, 255, 255, 0.08)';
+
+  const lightBg = (brandKit?.customBgColor && !isColorDark(brandKit.customBgColor))
+    ? brandKit.customBgColor
+    : '#f8fafc';
+  const lightCard = (brandKit?.cardBgColor && !isColorDark(brandKit.cardBgColor))
+    ? brandKit.cardBgColor
+    : '#ffffff';
+  const lightSurface = '#ffffff';
+  const lightBorder = (brandKit?.cardBorderColor && !isColorDark(brandKit.cardBorderColor))
+    ? brandKit.cardBorderColor
+    : '#e2e8f0';
 
   // Extract all table rows from DuckDB engine (or use preloaded data)
   const engine = ParallaxEngine.getInstance();
@@ -152,32 +177,32 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
   <title>${escapeHtml(displayTitle)}${displaySubtitle ? ' — ' + escapeHtml(displaySubtitle) : ''}</title>
   <style>
     :root {
-      --bg: ${customBg};
-      --surface: ${brandKit?.cardBgColor || (isLightMode ? '#ffffff' : '#12141a')};
-      --card: ${brandKit?.cardBgColor || (isLightMode ? '#f1f5f9' : '#181b22')};
-      --card-hover: ${isLightMode ? '#e2e8f0' : '#1f232c'};
-      --border: ${brandKit?.cardBorderColor || (isLightMode ? '#cbd5e1' : '#262a35')};
+      --bg: ${isLightMode ? lightBg : darkBg};
+      --surface: ${isLightMode ? lightSurface : darkSurface};
+      --card: ${isLightMode ? lightCard : darkCard};
+      --card-hover: ${isLightMode ? '#f1f5f9' : '#1f232c'};
+      --border: ${isLightMode ? lightBorder : darkBorder};
       --text: ${isLightMode ? '#0f172a' : '#f0f2f5'};
       --text-muted: ${isLightMode ? '#64748b' : '#8b949e'};
       --primary: ${primaryColor};
       --secondary: ${secondaryColor};
       --prism-primary: ${primaryColor};
       --prism-secondary: ${secondaryColor};
-      --prism-tertiary: #c084fc;
-      --prism-warning: #fbbf24;
-      --prism-success: #34d399;
-      --prism-danger: #f87171;
+      --prism-tertiary: ${isLightMode ? '#9333ea' : '#c084fc'};
+      --prism-warning: ${isLightMode ? '#d97706' : '#fbbf24'};
+      --prism-success: ${isLightMode ? '#16a34a' : '#34d399'};
+      --prism-danger: ${isLightMode ? '#dc2626' : '#f87171'};
       --primary-glow: ${primaryColor}26;
       --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
     html.light {
-      --bg: #f8fafc;
-      --surface: #ffffff;
-      --card: #f1f5f9;
-      --card-hover: #e2e8f0;
-      --border: #cbd5e1;
+      --bg: ${lightBg};
+      --surface: ${lightSurface};
+      --card: ${lightCard};
+      --card-hover: #f1f5f9;
+      --border: ${lightBorder};
       --text: #0f172a;
       --text-muted: #64748b;
       --primary: ${primaryColor};
@@ -188,6 +213,25 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       --prism-warning: #d97706;
       --prism-success: #16a34a;
       --prism-danger: #dc2626;
+      --primary-glow: ${primaryColor}26;
+    }
+
+    html.dark {
+      --bg: ${darkBg};
+      --surface: ${darkSurface};
+      --card: ${darkCard};
+      --card-hover: #1f232c;
+      --border: ${darkBorder};
+      --text: #f0f2f5;
+      --text-muted: #8b949e;
+      --primary: ${primaryColor};
+      --secondary: ${secondaryColor};
+      --prism-primary: ${primaryColor};
+      --prism-secondary: ${secondaryColor};
+      --prism-tertiary: #c084fc;
+      --prism-warning: #fbbf24;
+      --prism-success: #34d399;
+      --prism-danger: #f87171;
       --primary-glow: ${primaryColor}26;
     }
 
@@ -409,6 +453,10 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
       box-sizing: border-box;
       overflow: hidden;
+    }
+
+    html.light .widget-card {
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03);
     }
 
     .widget-card:hover {
@@ -835,7 +883,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       overflow: auto;
       border: 1px solid var(--border);
       border-radius: 8px;
-      background: rgba(18, 20, 26, 0.4);
+      background: var(--surface);
     }
 
     table.data-table {
@@ -866,7 +914,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
 
     table.data-table td {
       padding: 7px 12px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid var(--border);
       color: var(--text);
       white-space: nowrap;
     }
@@ -1523,7 +1571,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       color: var(--text-muted);
       margin-top: auto;
       padding-top: 3px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      border-top: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       flex-shrink: 0;
@@ -1972,9 +2020,18 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     }
 
     function toggleReportTheme() {
-      const isLight = document.documentElement.classList.toggle('light');
+      const isCurrentlyLight = document.documentElement.classList.contains('light');
+      if (isCurrentlyLight) {
+        document.documentElement.classList.remove('light');
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.classList.add('light');
+      }
+      const isLight = document.documentElement.classList.contains('light');
       const btn = document.getElementById('theme-toggle-btn');
       if (btn) btn.textContent = isLight ? '☀️ Light' : '🌙 Dark';
+      refreshWidgets();
     }
 
     function renderTabs() {
@@ -2360,17 +2417,38 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       const type = widget.config?.calloutType || 'info';
       const title = widget.title || (type === 'warning' ? 'Attention Required' : type === 'success' ? 'Key Achievement' : type === 'note' ? 'Executive Note' : 'Information');
       const text = widget.config?.textContent || '';
+      const isLight = document.documentElement.classList.contains('light');
       
       const themeColors = {
-        info: { border: '#0284c7', bg: 'rgba(56, 189, 248, 0.08)', text: '#38bdf8', icon: 'ℹ️' },
-        warning: { border: '#f59e0b', bg: 'rgba(245, 158, 11, 0.08)', text: '#fbbf24', icon: '⚠️' },
-        success: { border: '#10b981', bg: 'rgba(16, 185, 129, 0.08)', text: '#34d399', icon: '✅' },
-        note: { border: '#6366f1', bg: 'rgba(99, 102, 241, 0.08)', text: '#818cf8', icon: '✨' },
+        info: {
+          border: '#0284c7',
+          bg: isLight ? '#f0f9ff' : 'rgba(56, 189, 248, 0.08)',
+          text: isLight ? '#0369a1' : '#38bdf8',
+          icon: 'ℹ️'
+        },
+        warning: {
+          border: isLight ? '#d97706' : '#f59e0b',
+          bg: isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.08)',
+          text: isLight ? '#b45309' : '#fbbf24',
+          icon: '⚠️'
+        },
+        success: {
+          border: isLight ? '#16a34a' : '#10b981',
+          bg: isLight ? '#f0fdf4' : 'rgba(16, 185, 129, 0.08)',
+          text: isLight ? '#15803d' : '#34d399',
+          icon: '✅'
+        },
+        note: {
+          border: isLight ? '#4f46e5' : '#6366f1',
+          bg: isLight ? '#eef2ff' : 'rgba(99, 102, 241, 0.08)',
+          text: isLight ? '#4338ca' : '#818cf8',
+          icon: '✨'
+        },
       };
       const theme = themeColors[type] || themeColors.info;
 
       container.innerHTML = 
-        '<div class="callout-box" style="border: 1px solid ' + theme.border + '44; border-left: 4px solid ' + theme.border + '; background: ' + theme.bg + ';">' +
+        '<div class="callout-box" style="border: 1px solid ' + theme.border + (isLight ? '66' : '44') + '; border-left: 4px solid ' + theme.border + '; background: ' + theme.bg + ';">' +
           '<div>' +
             '<div class="callout-header" style="color:' + theme.text + ';">' +
               '<span>' + theme.icon + '</span>' +

@@ -36,6 +36,32 @@ export interface BrandPreset {
   description: string;
 }
 
+export function isColorDark(color?: string): boolean {
+  if (!color) return true;
+  let hex = color.trim().replace(/^#/, '');
+  if (hex.length === 3) {
+    hex = hex.split('').map((c) => c + c).join('');
+  }
+  if (hex.length >= 6) {
+    const r = parseInt(hex.substring(0, 2), 16) || 0;
+    const g = parseInt(hex.substring(2, 4), 16) || 0;
+    const b = parseInt(hex.substring(4, 6), 16) || 0;
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance < 0.55;
+  }
+  if (color.startsWith('rgb')) {
+    const parts = color.match(/\d+/g);
+    if (parts && parts.length >= 3) {
+      const r = parseInt(parts[0], 10) || 0;
+      const g = parseInt(parts[1], 10) || 0;
+      const b = parseInt(parts[2], 10) || 0;
+      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      return luminance < 0.55;
+    }
+  }
+  return true;
+}
+
 export const BRAND_PRESETS: BrandPreset[] = [
   // 1. Corporate & Executive Presets
   {
