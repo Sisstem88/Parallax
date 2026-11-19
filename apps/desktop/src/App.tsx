@@ -5,12 +5,14 @@ import { ForgeWorkspace } from './components/workspaces/ForgeWorkspace';
 import { ConstellationWorkspace } from './components/workspaces/ConstellationWorkspace';
 import { StudioWorkspace } from './components/workspaces/StudioWorkspace';
 import { ThemeStudioModal } from './components/ThemeStudioModal';
+import { McpConnectionModal } from './components/mcp/McpConnectionModal';
 import { MeasureCatalogDrawer } from './components/vault/MeasureCatalogDrawer';
 import { MeasureEditorModal } from './components/vault/MeasureEditorModal';
 import { useWorkspaceStore } from './store/workspaceStore';
 import { useThemeStore } from './store/themeStore';
 import { useCatalogStore, initCatalogPersistence } from './store/catalogStore';
 import { useRelationshipStore } from './store/relationshipStore';
+import { parallaxMcpBridge } from './services/mcpBridge';
 import { Sparkles } from 'lucide-react';
 
 export const App: React.FC = () => {
@@ -18,6 +20,9 @@ export const App: React.FC = () => {
   const { toastMessage } = useThemeStore();
 
   useEffect(() => {
+    // Initialize Parallax MCP Agent Bridge (Port 7979)
+    parallaxMcpBridge.init();
+
     initCatalogPersistence()
       .then(() => {
         const tables = useCatalogStore.getState().tables;
@@ -33,6 +38,10 @@ export const App: React.FC = () => {
       .catch((err) => {
         console.warn('Catalog initialization failed:', err);
       });
+
+    return () => {
+      parallaxMcpBridge.destroy();
+    };
   }, []);
 
   return (
@@ -58,6 +67,9 @@ export const App: React.FC = () => {
 
       {/* Theme Studio Modal */}
       <ThemeStudioModal />
+
+      {/* Model Context Protocol (AI Connection) Modal */}
+      <McpConnectionModal />
 
       {/* Vault: Reusable Measure Catalog Drawer & Editor Modal */}
       <MeasureCatalogDrawer />

@@ -22,12 +22,14 @@ import {
   FileCode,
   RotateCcw,
   Sliders,
+  Bot,
 } from 'lucide-react';
 import { useWorkspaceStore, WorkspaceId } from '../store/workspaceStore';
 import { useThemeStore } from '../store/themeStore';
 import { useMeasureStore } from '../store/measureStore';
 import { useCatalogStore } from '../store/catalogStore';
 import { useCanvasStore } from '../store/canvasStore';
+import { useMcpStore } from '../services/mcpBridge';
 import { pickDataFile, syncApogeeWorkspace } from '../services/desktopBridge';
 import { exportProjectToFile, openProjectFileDialog } from '../services/projectService';
 import { SaveProjectModal } from './project/SaveProjectModal';
@@ -43,6 +45,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
   const { activeWorkspace, setActiveWorkspace } = useWorkspaceStore();
   const { openThemeStudio, activeTokens, setToast } = useThemeStore();
   const { measures, setDrawerOpen } = useMeasureStore();
+  const { isConnected: isMcpConnected, setModalOpen: setMcpModalOpen } = useMcpStore();
   const { registerUploadedFile, tables } = useCatalogStore();
   const {
     applyPresetTemplate,
@@ -561,6 +564,25 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
           </div>
         )}
 
+        {/* AI MCP Bridge Status Pill */}
+        <button
+          onClick={() => setMcpModalOpen(true)}
+          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-mono transition-all cursor-pointer ${
+            isMcpConnected
+              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 shadow-[0_0_10px_rgba(16,185,129,0.15)]'
+              : 'bg-[var(--plx-card)] border-[var(--plx-border)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:border-[var(--plx-border-hover)]'
+          }`}
+          title="Parallax AI Bridge (MCP) - Connect Claude, Antigravity, or Cursor to control Parallax"
+        >
+          <Bot className={`w-3.5 h-3.5 shrink-0 ${isMcpConnected ? 'text-emerald-400' : 'text-[var(--prism-primary)]'}`} />
+          <span className="hidden sm:inline font-sans text-xs font-medium">AI Bridge</span>
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              isMcpConnected ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'
+            }`}
+          />
+        </button>
+
         {/* Unified Project & Workspace Menu (Consolidates Project, Open Data, Vault, Export, Theme) */}
         <div ref={projectMenuRef} className="relative">
           <button
@@ -732,6 +754,32 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                   className="w-3 h-3 rounded-full border border-white/20 shadow-sm"
                   style={{ backgroundColor: activeTokens['--prism-primary'] || activeTokens['--plx-accent'] }}
                 />
+              </button>
+
+              {/* Connect to AI (MCP) */}
+              <button
+                onClick={() => {
+                  setIsProjectMenuOpen(false);
+                  setMcpModalOpen(true);
+                }}
+                className="flex items-center justify-between p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+              >
+                <div className="flex items-center gap-2">
+                  <Bot className="w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
+                  <div>
+                    <div className="font-semibold text-xs text-[var(--plx-text)]">Connect to AI (MCP)</div>
+                    <div className="text-[10px] text-[var(--plx-text-muted)]">Claude, Antigravity, Cursor bridge</div>
+                  </div>
+                </div>
+                <span
+                  className={`text-[9px] font-mono px-1.5 py-0.5 rounded border uppercase font-bold ${
+                    isMcpConnected
+                      ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-400'
+                      : 'bg-[var(--plx-surface)] border-[var(--plx-border)] text-[var(--plx-text-muted)]'
+                  }`}
+                >
+                  {isMcpConnected ? 'Live' : 'Setup'}
+                </span>
               </button>
 
               <div className="my-1 border-t border-[var(--plx-border)]/50" />

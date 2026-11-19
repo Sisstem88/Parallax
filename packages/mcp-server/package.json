@@ -1,0 +1,27 @@
+{
+  "name": "@parallax/mcp-server",
+  "version": "0.1.0",
+  "description": "Model Context Protocol (MCP) server for Parallax local-first BI & analytics",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "parallax-mcp": "./bin/parallax-mcp.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node bin/parallax-mcp.js",
+    "test": "node --experimental-strip-types --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@parallax/query-client": "workspace:*",
+    "ws": "^8.18.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "@types/ws": "^8.5.10",
+    "typescript": "^5.6.3"
+  }
+}
