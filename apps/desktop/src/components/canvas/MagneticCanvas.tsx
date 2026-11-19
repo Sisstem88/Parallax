@@ -249,6 +249,7 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
   const handleZoomToFit = useCallback(() => {
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
+    if (rect.width <= 10 || rect.height <= 10) return;
     zoomToFit(rect.width, rect.height);
     setToast('Zoomed to fit all analytical widgets.');
   }, [zoomToFit, setToast]);
@@ -404,7 +405,7 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
       onWheel={handleWheel}
       onDragOver={handleCanvasDragOver}
       onDrop={handleCanvasDrop}
-      className={`parallax-canvas-container relative w-full h-[calc(100vh-3.5rem)] overflow-hidden bg-[var(--plx-bg)] select-none ${
+      className={`parallax-canvas-container relative w-full h-full overflow-hidden bg-[var(--plx-bg)] select-none ${
         isPanning ? 'cursor-grabbing' : isSpacePressed ? 'cursor-grab' : 'cursor-default'
       }`}
       style={{

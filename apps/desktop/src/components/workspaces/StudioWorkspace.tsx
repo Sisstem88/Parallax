@@ -152,7 +152,7 @@ export const StudioWorkspace: React.FC = () => {
           STUDIO EDITOR COMMAND PANEL (Unified Ribbon directly below main nav)
          ========================================================================= */}
       <div
-        className="h-14 border-b border-[var(--plx-border)] bg-[var(--plx-surface)]/95 backdrop-blur-md px-4 flex items-center justify-between z-20 shrink-0 select-none shadow-xs transition-colors"
+        className="h-14 border-b border-[var(--plx-border)] bg-[var(--plx-surface)]/95 backdrop-blur-md px-4 flex items-center justify-between z-20 shrink-0 select-none shadow-xs transition-colors gap-2 overflow-x-auto custom-scrollbar"
       >
         {/* LEFT CLUSTER: Deliverable Identity & Context */}
         <div className="flex items-center gap-3 min-w-0">
@@ -208,7 +208,7 @@ export const StudioWorkspace: React.FC = () => {
                 <div
                   onClick={() => setIsEditingTitle(true)}
                   title="Click to rename deliverable"
-                  className="group flex items-center gap-1.5 cursor-pointer max-w-[320px]"
+                  className="group flex items-center gap-1.5 cursor-pointer max-w-[160px] sm:max-w-[240px] md:max-w-[320px]"
                 >
                   <span className="font-display font-bold text-xs sm:text-sm text-[var(--plx-text)] tracking-tight truncate group-hover:text-[var(--prism-primary)] transition-colors">
                     {displayTitle}
@@ -221,7 +221,7 @@ export const StudioWorkspace: React.FC = () => {
                 <span
                   onClick={() => setDrawerOpen(true)}
                   title="White-label client name (click to edit in Brand Kit)"
-                  className="text-[9px] px-2 py-0.5 rounded-full font-mono font-medium border truncate max-w-[130px] cursor-pointer hover:brightness-110 transition-all inline-flex items-center gap-1 shrink-0"
+                  className="text-[9px] px-2 py-0.5 rounded-full font-mono font-medium border truncate max-w-[110px] sm:max-w-[130px] cursor-pointer hover:brightness-110 transition-all inline-flex items-center gap-1 shrink-0"
                   style={{
                     backgroundColor: `${primaryColor}15`,
                     borderColor: `${primaryColor}40`,
@@ -235,7 +235,7 @@ export const StudioWorkspace: React.FC = () => {
             </div>
 
             {displaySubtitle && (
-              <span className="text-[10px] text-[var(--plx-text-muted)] font-mono truncate max-w-[320px]">
+              <span className="text-[10px] text-[var(--plx-text-muted)] font-mono truncate max-w-[160px] sm:max-w-[240px] md:max-w-[320px]">
                 {displaySubtitle}
               </span>
             )}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Palette,
@@ -213,6 +214,44 @@ export const StudioBrandKitModal: React.FC = () => {
   const { widgets: canvasWidgets } = useCanvasStore();
   const layoutRows = useMemo(() => computePageRowLayouts(canvasWidgets), [canvasWidgets]);
 
+  // Dynamic Fit-to-Screen Calculation for Deliverable Preview
+  const previewContainerRef = useRef<HTMLDivElement>(null);
+  const deliverableCardRef = useRef<HTMLDivElement>(null);
+  const [fitScale, setFitScale] = useState(1);
+  const [measuredCardHeight, setMeasuredCardHeight] = useState(720);
+
+  useEffect(() => {
+    if (!previewContainerRef.current) return;
+
+    const computeFitScale = () => {
+      const container = previewContainerRef.current;
+      const card = deliverableCardRef.current;
+      if (!container) return;
+
+      const availW = container.clientWidth - 24;
+      const availH = container.clientHeight - 24;
+      const cardW = 680;
+      const cardH = card?.scrollHeight || measuredCardHeight;
+
+      if (card && card.scrollHeight && card.scrollHeight !== measuredCardHeight) {
+        setMeasuredCardHeight(card.scrollHeight);
+      }
+
+      if (availW > 40 && availH > 40 && cardW > 40 && cardH > 40) {
+        const sX = availW / cardW;
+        const sY = availH / cardH;
+        const targetScale = Math.min(1.0, Math.min(sX, sY));
+        setFitScale(Math.max(0.2, parseFloat(targetScale.toFixed(3))));
+      }
+    };
+
+    computeFitScale();
+    const ro = new ResizeObserver(() => computeFitScale());
+    ro.observe(previewContainerRef.current);
+    if (deliverableCardRef.current) ro.observe(deliverableCardRef.current);
+    return () => ro.disconnect();
+  }, [canvasWidgets, draftKit, activeTab, previewThemeToggle, measuredCardHeight]);
+
   // Synchronize draft when modal opens
   useEffect(() => {
     if (isDrawerOpen) {
@@ -334,48 +373,48 @@ export const StudioBrandKitModal: React.FC = () => {
   const previewText = isLightPreview ? '#0f172a' : '#f0f2f5';
   const previewTextMuted = isLightPreview ? '#64748b' : '#94a3b8';
 
-  return (
+  return createPortal(
     <div
       onClick={handleDiscard}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-in fade-in duration-150 select-none font-sans"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150 select-none font-sans overflow-y-auto"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-6xl h-[92vh] max-h-[860px] flex flex-col rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl overflow-hidden text-[var(--plx-text)]"
+        className="relative w-full max-w-6xl h-[95vh] sm:h-[92vh] max-h-[860px] my-auto flex flex-col rounded-xl sm:rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl overflow-hidden text-[var(--plx-text)]"
       >
         {/* 1. Modal Header */}
-        <div className="h-14 px-5 border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between shrink-0 select-none">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-[var(--prism-primary)]/15 border border-[var(--prism-primary)]/30 flex items-center justify-center text-[var(--prism-primary)] shadow-xs">
-              <Palette className="w-4 h-4" />
+        <div className="h-11 sm:h-13 px-3 sm:px-5 border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between shrink-0 select-none">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-7 h-7 sm:w-8 h-8 rounded-lg sm:rounded-xl bg-[var(--prism-primary)]/15 border border-[var(--prism-primary)]/30 flex items-center justify-center text-[var(--prism-primary)] shadow-xs shrink-0">
+              <Palette className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold text-[var(--plx-text)] tracking-tight font-display">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <h2 className="text-xs sm:text-sm font-bold text-[var(--plx-text)] tracking-tight font-display truncate">
                   Corporate Brand Kit & Theme Studio
                 </h2>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--prism-primary)]/15 text-[var(--prism-primary)] border border-[var(--prism-primary)]/30 font-medium">
+                <span className="text-[9px] sm:text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--prism-primary)]/15 text-[var(--prism-primary)] border border-[var(--prism-primary)]/30 font-medium shrink-0">
                   {activePreset ? activePreset.name : 'Custom Tuning'}
                 </span>
                 {draftKit.clientName && (
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--plx-card)] text-[var(--plx-text-muted)] border border-[var(--plx-border)] hidden md:inline">
+                  <span className="text-[9px] sm:text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--plx-card)] text-[var(--plx-text-muted)] border border-[var(--plx-border)] hidden md:inline shrink-0">
                     {draftKit.clientName}
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-[var(--plx-text-muted)] font-mono">
+              <p className="text-[10px] sm:text-[11px] text-[var(--plx-text-muted)] font-mono truncate hidden xs:block">
                 Corporate White-Labeling, Omarchy Presets, Fine-Tuning & Live Deliverable Preview
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={handleDiscard}
               title="Close without saving (Esc)"
-              className="p-1.5 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--plx-border)] transition-colors cursor-pointer"
+              className="p-1 sm:p-1.5 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--plx-border)] transition-colors cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
           </div>
         </div>
@@ -820,19 +859,19 @@ export const StudioBrandKitModal: React.FC = () => {
           {/* RIGHT PANE: REAL-TIME LIVE DELIVERABLE PREVIEW */}
           <div className="w-[52%] flex flex-col bg-black/40 min-w-0">
             {/* Live Viewport Top Bar */}
-            <div className="h-10 px-4 border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between shrink-0 select-none">
-              <div className="flex items-center gap-2">
-                <Eye className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
-                <span className="text-xs font-semibold text-[var(--plx-text)] font-display">
+            <div className="h-9 sm:h-10 px-3 sm:px-4 border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between shrink-0 select-none">
+              <div className="flex items-center gap-2 min-w-0">
+                <Eye className="w-3.5 h-3.5 text-[var(--prism-primary)] shrink-0" />
+                <span className="text-xs font-semibold text-[var(--plx-text)] font-display truncate">
                   Live Deliverable View
                 </span>
-                <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[var(--prism-success)]/15 border border-[var(--prism-success)]/30 text-[var(--prism-success)] text-[9px] font-mono">
+                <span className="items-center gap-1 px-1.5 py-0.5 rounded-full bg-[var(--prism-success)]/15 border border-[var(--prism-success)]/30 text-[var(--prism-success)] text-[9px] font-mono hidden sm:inline-flex shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-[var(--prism-success)] animate-pulse" />
                   <span>Real-time</span>
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   onClick={() => setPreviewThemeToggle(isLightPreview ? 'dark' : 'light')}
                   title="Toggle Light / Dark Preview"
@@ -844,16 +883,18 @@ export const StudioBrandKitModal: React.FC = () => {
                 <div className="flex items-center gap-0.5 p-0.5 rounded-md bg-[var(--plx-card)] border border-[var(--plx-border)]">
                   <button
                     onClick={() => setPreviewScaleMode('fit')}
+                    title="Scale deliverable dynamically to fit visible viewport"
                     className={`px-1.5 py-0.5 rounded text-[9px] font-mono transition-all cursor-pointer ${
                       previewScaleMode === 'fit'
                         ? 'bg-[var(--prism-primary)] text-black font-semibold'
                         : 'text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]'
                     }`}
                   >
-                    Fit
+                    Fit {previewScaleMode === 'fit' && fitScale < 0.95 ? `(${Math.round(fitScale * 100)}%)` : ''}
                   </button>
                   <button
                     onClick={() => setPreviewScaleMode('100%')}
+                    title="Render deliverable at 100% full scale"
                     className={`px-1.5 py-0.5 rounded text-[9px] font-mono transition-all cursor-pointer ${
                       previewScaleMode === '100%'
                         ? 'bg-[var(--prism-primary)] text-black font-semibold'
@@ -867,25 +908,38 @@ export const StudioBrandKitModal: React.FC = () => {
             </div>
 
             {/* Live Interactive Deliverable Canvas */}
-            <div className="flex-1 overflow-auto custom-scrollbar p-3.5 flex items-start justify-center bg-[var(--plx-surface)]/30">
+            <div
+              ref={previewContainerRef}
+              className="flex-1 overflow-auto custom-scrollbar p-2 sm:p-3.5 flex items-start justify-center bg-[var(--plx-surface)]/30"
+            >
               <div
                 style={{
-                  backgroundColor: previewBg,
-                  color: previewText,
-                  borderColor: previewCardBorder,
-                  transform: previewScaleMode === 'fit' ? 'scale(0.92)' : 'none',
-                  transformOrigin: 'top center',
-                  ['--prism-primary' as any]: primaryCol,
-                  ['--prism-secondary' as any]: accentCol,
-                  ['--plx-bg' as any]: previewBg,
-                  ['--plx-surface' as any]: previewCardBg,
-                  ['--plx-card' as any]: previewCardBg,
-                  ['--plx-border' as any]: previewCardBorder,
-                  ['--plx-text' as any]: previewText,
-                  ['--plx-text-muted' as any]: previewTextMuted,
+                  width: previewScaleMode === 'fit' ? `${Math.round(680 * fitScale)}px` : '680px',
+                  height: previewScaleMode === 'fit' ? `${Math.round(measuredCardHeight * fitScale)}px` : 'auto',
+                  transition: 'width 0.15s ease, height 0.15s ease',
                 }}
-                className="w-full max-w-[700px] rounded-xl border shadow-2xl overflow-hidden flex flex-col transition-all duration-200"
+                className="flex items-start justify-center shrink-0 origin-top"
               >
+                <div
+                  ref={deliverableCardRef}
+                  style={{
+                    width: '680px',
+                    backgroundColor: previewBg,
+                    color: previewText,
+                    borderColor: previewCardBorder,
+                    transform: previewScaleMode === 'fit' ? `scale(${fitScale})` : 'none',
+                    transformOrigin: 'top center',
+                    ['--prism-primary' as any]: primaryCol,
+                    ['--prism-secondary' as any]: accentCol,
+                    ['--plx-bg' as any]: previewBg,
+                    ['--plx-surface' as any]: previewCardBg,
+                    ['--plx-card' as any]: previewCardBg,
+                    ['--plx-border' as any]: previewCardBorder,
+                    ['--plx-text' as any]: previewText,
+                    ['--plx-text-muted' as any]: previewTextMuted,
+                  }}
+                  className="rounded-xl border shadow-2xl overflow-hidden flex flex-col transition-transform duration-200 shrink-0"
+                >
                 {/* Simulated Browser Chrome Bar */}
                 <div
                   style={{
@@ -1197,18 +1251,20 @@ export const StudioBrandKitModal: React.FC = () => {
                 </div>
               </div>
             </div>
+            </div>
           </div>
         </div>
 
         {/* 3. Modal Footer Actions */}
-        <div className="h-14 px-5 border-t border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between shrink-0 select-none">
+        <div className="h-11 sm:h-13 px-3 sm:px-5 border-t border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between shrink-0 select-none">
           {/* Left: Reset to Default */}
           <button
             onClick={handleResetToDefault}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--plx-border)] hover:bg-[var(--plx-card)] text-xs text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-[var(--plx-border)] hover:bg-[var(--plx-card)] text-xs text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset to Default</span>
+            <span className="hidden sm:inline">Reset to Default</span>
+            <span className="sm:hidden">Reset</span>
           </button>
 
           {/* Center: Esc note */}
@@ -1220,14 +1276,14 @@ export const StudioBrandKitModal: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={handleDiscard}
-              className="px-4 py-1.5 rounded-lg border border-[var(--plx-border)] hover:bg-[var(--plx-card)] text-xs text-[var(--plx-text)] font-medium transition-colors cursor-pointer"
+              className="px-3 sm:px-4 py-1 sm:py-1.5 rounded-lg border border-[var(--plx-border)] hover:bg-[var(--plx-card)] text-xs text-[var(--plx-text)] font-medium transition-colors cursor-pointer"
             >
               Cancel / Discard
             </button>
 
             <button
               onClick={handleApply}
-              className="flex items-center gap-1.5 px-5 py-1.5 rounded-lg bg-[var(--prism-primary)] text-black font-semibold text-xs shadow-md hover:brightness-110 transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 sm:px-5 py-1 sm:py-1.5 rounded-lg bg-[var(--prism-primary)] text-black font-semibold text-xs shadow-md hover:brightness-110 transition-all cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" />
               <span>Apply to Deliverables</span>
@@ -1235,6 +1291,7 @@ export const StudioBrandKitModal: React.FC = () => {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

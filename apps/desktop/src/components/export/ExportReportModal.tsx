@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   FileText,
@@ -100,14 +101,14 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
       <div
-        className="w-full max-w-lg rounded-2xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl overflow-hidden font-display flex flex-col"
+        className="w-full max-w-lg max-h-[95vh] my-auto rounded-2xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl overflow-hidden font-display flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[var(--plx-border)] flex items-center justify-between bg-[var(--plx-card)]/50">
+        <div className="px-5 py-3.5 border-b border-[var(--plx-border)] flex items-center justify-between bg-[var(--plx-card)]/50 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-[var(--prism-primary)]/10 text-[var(--prism-primary)] border border-[var(--prism-primary)]/20">
               <Download className="w-5 h-5" />
@@ -131,7 +132,11 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
         </div>
 
         {/* Modal Form */}
-        <form onSubmit={handleExport} className="p-6 flex flex-col gap-5">
+        <form
+          id="export-report-form"
+          onSubmit={handleExport}
+          className="p-4 sm:p-5 flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-3.5"
+        >
           {/* 1. Format Switcher Tabs */}
           <div>
             <label className="block text-xs font-mono uppercase text-[var(--plx-text-muted)] tracking-wider mb-2">
@@ -489,40 +494,43 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
             </div>
           )}
 
-          {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isExporting}
-              className="px-4 py-2 rounded-xl text-xs font-medium text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] transition-colors cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isExporting || !dashboardTitle.trim()}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--prism-primary)] text-[var(--plx-bg)] text-xs font-bold hover:opacity-95 disabled:opacity-50 transition-all cursor-pointer shadow-md"
-            >
-              {isExporting ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Generating Deliverable...</span>
-                </>
-              ) : (
-                <>
-                  <Download className="w-3.5 h-3.5" />
-                  <span>
-                    Export {format.toUpperCase()}{' '}
-                    {format === 'pdf' && scope === 'all_pages' ? `(${pages.length} Pages)` : ''}
-                  </span>
-                </>
-              )}
-            </button>
-          </div>
         </form>
+
+        {/* Footer Actions */}
+        <div className="flex items-center justify-end gap-3 px-5 py-3 border-t border-[var(--plx-border)] bg-[var(--plx-card)]/30 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isExporting}
+            className="px-4 py-1.5 rounded-lg text-xs font-medium text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            form="export-report-form"
+            type="submit"
+            disabled={isExporting || !dashboardTitle.trim()}
+            className="flex items-center gap-2 px-5 py-2 rounded-lg bg-[var(--prism-primary)] text-[var(--plx-bg)] text-xs font-bold hover:opacity-95 disabled:opacity-50 transition-all cursor-pointer shadow-md"
+          >
+            {isExporting ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Generating Deliverable...</span>
+              </>
+            ) : (
+              <>
+                <Download className="w-3.5 h-3.5" />
+                <span>
+                  Export {format.toUpperCase()}{' '}
+                  {format === 'pdf' && scope === 'all_pages' ? `(${pages.length} Pages)` : ''}
+                </span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
