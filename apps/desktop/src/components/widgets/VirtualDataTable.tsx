@@ -93,7 +93,7 @@ export const VirtualDataTable: React.FC = () => {
       <div
         data-scrollable="true"
         onWheel={(e) => e.stopPropagation()}
-        className="flex-1 overflow-auto overscroll-contain rounded border border-[var(--plx-border)]/50 bg-[var(--plx-surface)]/40"
+        className="flex-1 min-h-0 overflow-auto overscroll-contain rounded border border-[var(--plx-border)]/50 bg-[var(--plx-surface)]/40"
       >
         <table className="w-full text-left text-[11px] border-collapse">
           <thead className="sticky top-0 bg-[var(--plx-surface)] border-b border-[var(--plx-border)] z-10 text-[var(--plx-text-muted)]">
