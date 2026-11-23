@@ -256,6 +256,152 @@ const INITIAL_TABLES: TableSummary[] = [
   generateDimDates(),
 ];
 
+export const generateSampleSales = (): TableSummary => {
+  const categories = ['Enterprise SaaS', 'Cloud Infra', 'Hardware Appliance', 'Support SLA'];
+  const regions = ['Americas', 'EMEA', 'APAC', 'LATAM'];
+  const previewRows: Record<string, any>[] = [];
+
+  for (let i = 1; i <= 60; i++) {
+    const day = (i % 28) + 1;
+    const cat = categories[i % categories.length];
+    const qty = (i % 5) + 1;
+    const unitPrice = [2400, 1850, 4200, 950][i % 4];
+    const total = qty * unitPrice;
+    previewRows.push({
+      order_id: 1000 + i,
+      order_date: `2026-10-${String(day).padStart(2, '0')}`,
+      customer_id: (i % 6) + 1,
+      product_id: 101 + (i % 6),
+      category: cat,
+      quantity: qty,
+      unit_price: unitPrice,
+      total_amount: total,
+      region: regions[i % regions.length],
+    });
+  }
+
+  return {
+    name: 'sample_sales_data',
+    type: 'fact',
+    sourceFile: 'b2b_sales_q4.parquet',
+    format: 'parquet',
+    rowCount: 2450,
+    columnCount: 9,
+    memorySize: '3.6 MB',
+    loadedAt: 'Just now',
+    columns: [
+      { name: 'order_id', type: 'INT', nullPercentage: 0, distinctCount: 2450, isPrimaryKey: true, histogram: [10, 20, 30, 40, 50, 60, 70, 80] },
+      { name: 'order_date', type: 'VARCHAR', nullPercentage: 0, distinctCount: 28, isForeignKey: true, fkTarget: 'dim_order_dates.order_date' },
+      { name: 'customer_id', type: 'INT', nullPercentage: 0, distinctCount: 6, isForeignKey: true, fkTarget: 'dim_customers.customer_id', histogram: [30, 50, 20, 60, 40, 35] },
+      { name: 'product_id', type: 'INT', nullPercentage: 0, distinctCount: 6, isForeignKey: true, fkTarget: 'dim_products.product_id' },
+      { name: 'category', type: 'VARCHAR', nullPercentage: 0, distinctCount: 4 },
+      { name: 'quantity', type: 'INT', nullPercentage: 0, distinctCount: 5, min: 1, max: 5, histogram: [20, 30, 25, 15, 10] },
+      { name: 'unit_price', type: 'FLOAT', nullPercentage: 0, distinctCount: 4, min: 950, max: 4200, mean: 2350 },
+      { name: 'total_amount', type: 'FLOAT', nullPercentage: 0, distinctCount: 18, min: 950, max: 21000, mean: 7150, histogram: [15, 35, 65, 80, 50, 30, 20, 10] },
+      { name: 'region', type: 'VARCHAR', nullPercentage: 0, distinctCount: 4 },
+    ],
+    previewRows,
+  };
+};
+
+export const generateDimOrderDates = (): TableSummary => {
+  const previewRows: Record<string, any>[] = [];
+  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  for (let i = 1; i <= 31; i++) {
+    previewRows.push({
+      order_date: `2026-10-${String(i).padStart(2, '0')}`,
+      year: 2026,
+      quarter: 'Q4',
+      month_name: 'October',
+      day_of_week: days[(i - 1) % 7],
+    });
+  }
+
+  return {
+    name: 'dim_order_dates',
+    type: 'dimension',
+    sourceFile: 'calendar_dates.csv',
+    format: 'csv',
+    rowCount: 365,
+    columnCount: 5,
+    memorySize: '64 KB',
+    loadedAt: 'Just now',
+    columns: [
+      { name: 'order_date', type: 'VARCHAR', nullPercentage: 0, distinctCount: 365, isPrimaryKey: true },
+      { name: 'year', type: 'INT', nullPercentage: 0, distinctCount: 1 },
+      { name: 'quarter', type: 'VARCHAR', nullPercentage: 0, distinctCount: 4 },
+      { name: 'month_name', type: 'VARCHAR', nullPercentage: 0, distinctCount: 12 },
+      { name: 'day_of_week', type: 'VARCHAR', nullPercentage: 0, distinctCount: 7 },
+    ],
+    previewRows,
+  };
+};
+
+export const generateDimProducts = (): TableSummary => {
+  const previewRows = [
+    { product_id: 101, product_name: 'Parallax Studio Enterprise', category: 'Enterprise SaaS', unit_cost: 1200 },
+    { product_id: 102, product_name: 'DuckDB Multi-Node Cluster', category: 'Cloud Infra', unit_cost: 900 },
+    { product_id: 103, product_name: 'Constellation Graph Neural Core', category: 'Hardware Appliance', unit_cost: 2100 },
+    { product_id: 104, product_name: '24/7 Mission Ops Support', category: 'Support SLA', unit_cost: 450 },
+    { product_id: 105, product_name: 'Optical Prism Theme Kit', category: 'Enterprise SaaS', unit_cost: 600 },
+    { product_id: 106, product_name: 'Vault Formula Compiler Pro', category: 'Cloud Infra', unit_cost: 1100 },
+  ];
+
+  return {
+    name: 'dim_products',
+    type: 'dimension',
+    sourceFile: 'products_master.csv',
+    format: 'csv',
+    rowCount: 6,
+    columnCount: 4,
+    memorySize: '32 KB',
+    loadedAt: 'Just now',
+    columns: [
+      { name: 'product_id', type: 'INT', nullPercentage: 0, distinctCount: 6, isPrimaryKey: true },
+      { name: 'product_name', type: 'VARCHAR', nullPercentage: 0, distinctCount: 6 },
+      { name: 'category', type: 'VARCHAR', nullPercentage: 0, distinctCount: 4 },
+      { name: 'unit_cost', type: 'FLOAT', nullPercentage: 0, distinctCount: 6 },
+    ],
+    previewRows,
+  };
+};
+
+export const generateDimCustomers = (): TableSummary => {
+  const previewRows = [
+    { customer_id: 1, customer_name: 'Apex Orbital Dynamics', segment: 'Enterprise', region: 'Americas' },
+    { customer_id: 2, customer_name: 'Caelum Quantum Systems', segment: 'Mid-Market', region: 'EMEA' },
+    { customer_id: 3, customer_name: 'Vanguard Deep Bio', segment: 'Enterprise', region: 'Americas' },
+    { customer_id: 4, customer_name: 'Hyperion Energy Labs', segment: 'Strategic', region: 'APAC' },
+    { customer_id: 5, customer_name: 'Zenith Aerodynamics', segment: 'Mid-Market', region: 'LATAM' },
+    { customer_id: 6, customer_name: 'Terraform Global Networks', segment: 'Strategic', region: 'EMEA' },
+  ];
+
+  return {
+    name: 'dim_customers',
+    type: 'dimension',
+    sourceFile: 'customers_crm.parquet',
+    format: 'parquet',
+    rowCount: 6,
+    columnCount: 4,
+    memorySize: '32 KB',
+    loadedAt: 'Just now',
+    columns: [
+      { name: 'customer_id', type: 'INT', nullPercentage: 0, distinctCount: 6, isPrimaryKey: true },
+      { name: 'customer_name', type: 'VARCHAR', nullPercentage: 0, distinctCount: 6 },
+      { name: 'segment', type: 'VARCHAR', nullPercentage: 0, distinctCount: 3 },
+      { name: 'region', type: 'VARCHAR', nullPercentage: 0, distinctCount: 4 },
+    ],
+    previewRows,
+  };
+};
+
+export const generateSalesDataset = () => ({
+  sales: generateSampleSales(),
+  dates: generateDimOrderDates(),
+  products: generateDimProducts(),
+  customers: generateDimCustomers(),
+});
+
 export interface ExtractDimensionParams {
   sourceTableName: string;
   dimensionTableName: string;
@@ -277,7 +423,8 @@ interface CatalogState {
   selectTable: (name: string) => void;
   setInspectorView: (view: 'data' | 'schema') => void;
   setFilterQuery: (query: string) => void;
-  loadSampleDataset: () => void;
+  loadSampleDataset: (datasetId?: 'apogee' | 'sales') => Promise<void>;
+  castColumnType: (tableName: string, colName: string, newType: string) => Promise<{ success: boolean; error?: string }>;
   unloadTable: (name: string) => void;
   createComputedColumn: (tableName: string, colName: string, expr: string) => Promise<void>;
   extractDimension: (params: ExtractDimensionParams) => Promise<{ success: boolean; newTableName?: string; rowCount?: number; error?: string }>;
@@ -296,27 +443,80 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
   setInspectorView: (view) => set({ activeInspectorView: view }),
   setFilterQuery: (query) => set({ filterQuery: query }),
 
-  loadSampleDataset: async () => {
+  loadSampleDataset: async (datasetId = 'apogee') => {
     const engine = ParallaxEngine.getInstance();
     await engine.init();
-    const fact = generateFactTasks();
-    const dimP = generateDimProjects();
-    const dimD = generateDimDates();
 
-    await engine.registerTable('fact_tasks', fact.previewRows);
-    await engine.registerTable('dim_projects', dimP.previewRows);
-    await engine.registerTable('dim_dates', dimD.previewRows);
+    if (datasetId === 'sales') {
+      const { sales, dates, products, customers } = generateSalesDataset();
+      await engine.registerTable('sample_sales_data', sales.previewRows);
+      await engine.registerTable('dim_order_dates', dates.previewRows);
+      await engine.registerTable('dim_products', products.previewRows);
+      await engine.registerTable('dim_customers', customers.previewRows);
 
-    const initial = [fact, dimP, dimD];
-    set({
-      tables: initial,
-      selectedTableName: 'fact_tasks',
-    });
-    persistCatalog(initial, {
-      fact_tasks: fact.previewRows,
-      dim_projects: dimP.previewRows,
-      dim_dates: dimD.previewRows,
-    });
+      const initial = [sales, dates, products, customers];
+      set({
+        tables: initial,
+        selectedTableName: 'sample_sales_data',
+      });
+      persistCatalog(initial, {
+        sample_sales_data: sales.previewRows,
+        dim_order_dates: dates.previewRows,
+        dim_products: products.previewRows,
+        dim_customers: customers.previewRows,
+      });
+    } else {
+      const fact = generateFactTasks();
+      const dimP = generateDimProjects();
+      const dimD = generateDimDates();
+
+      await engine.registerTable('fact_tasks', fact.previewRows);
+      await engine.registerTable('dim_projects', dimP.previewRows);
+      await engine.registerTable('dim_dates', dimD.previewRows);
+
+      const initial = [fact, dimP, dimD];
+      set({
+        tables: initial,
+        selectedTableName: 'fact_tasks',
+      });
+      persistCatalog(initial, {
+        fact_tasks: fact.previewRows,
+        dim_projects: dimP.previewRows,
+        dim_dates: dimD.previewRows,
+      });
+    }
+  },
+
+  castColumnType: async (tableName: string, colName: string, newType: string): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const engine = ParallaxEngine.getInstance();
+      await engine.init();
+      // DuckDB idiomatic column cast replacing the table with TRY_CAST
+      const castSql = `CREATE OR REPLACE TABLE "${tableName}" AS SELECT * EXCLUDE ("${colName}"), TRY_CAST("${colName}" AS ${newType}) AS "${colName}" FROM "${tableName}";`;
+      await engine.rawQuery(castSql);
+
+      const { rows: allRows } = await engine.rawQuery(`SELECT * FROM "${tableName}";`);
+      const previewRows = allRows.slice(0, 100);
+      const colProfiles = buildColumnProfilesFromRows(previewRows);
+
+      const tables = get().tables.map((t) => {
+        if (t.name !== tableName) return t;
+        return {
+          ...t,
+          rowCount: allRows.length,
+          columnCount: colProfiles.length,
+          columns: colProfiles,
+          previewRows: previewRows,
+        };
+      });
+
+      set({ tables });
+      persistCatalog(tables, { [tableName]: allRows });
+      return { success: true };
+    } catch (err: any) {
+      console.error('Failed to cast column in DuckDB:', err);
+      return { success: false, error: err?.message || 'Cast failed' };
+    }
   },
 
   unloadTable: (name) => {

@@ -2,15 +2,13 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   Plus,
   MoreVertical,
-  Copy,
-  Trash2,
-  Edit2,
   Layers,
   Check,
   X,
 } from 'lucide-react';
 import { useCanvasStore } from '../../store/canvasStore';
 import { useThemeStore } from '../../store/themeStore';
+import { PageSettingsModal } from './PageSettingsModal';
 
 export const CanvasPageTabBar: React.FC = () => {
   const {
@@ -19,18 +17,15 @@ export const CanvasPageTabBar: React.FC = () => {
     setActivePage,
     addPage,
     renamePage,
-    duplicatePage,
-    removePage,
   } = useCanvasStore();
 
   const { setToast } = useThemeStore();
 
   const [editingPageId, setEditingPageId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
-  const [openMenuPageId, setOpenMenuPageId] = useState<string | null>(null);
+  const [settingsModalPageId, setSettingsModalPageId] = useState<string | null>(null);
 
   const editInputRef = useRef<HTMLInputElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
 
   // Focus input when editing starts
   useEffect(() => {
@@ -40,27 +35,10 @@ export const CanvasPageTabBar: React.FC = () => {
     }
   }, [editingPageId]);
 
-  // Close context menu on click outside
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (
-        menuRef.current &&
-        !menuRef.current.contains(target as Node) &&
-        !target?.closest('[data-tab-menu-button]')
-      ) {
-        setOpenMenuPageId(null);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
   const handleStartRename = (pageId: string, currentTitle: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     setEditingPageId(pageId);
     setEditTitle(currentTitle);
-    setOpenMenuPageId(null);
   };
 
   const handleCommitRename = (pageId: string) => {
@@ -83,36 +61,13 @@ export const CanvasPageTabBar: React.FC = () => {
     const newTitle = `Page ${pages.length + 1}`;
     const newId = addPage(newTitle);
     setToast(`Created new page "${newTitle}"`);
-    // Immediately prompt for rename
-    setTimeout(() => {
-      handleStartRename(newId, newTitle);
-    }, 100);
-  };
-
-  const handleDuplicate = (pageId: string, pageTitle: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const newId = duplicatePage(pageId);
-    setOpenMenuPageId(null);
-    if (newId) {
-      setToast(`Duplicated "${pageTitle}"`);
-    }
-  };
-
-  const handleDelete = (pageId: string, pageTitle: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (pages.length <= 1) {
-      setToast('Cannot delete the last remaining page.');
-      setOpenMenuPageId(null);
-      return;
-    }
-    removePage(pageId);
-    setOpenMenuPageId(null);
-    setToast(`Deleted page "${pageTitle}"`);
+    // Prompt rename modal for convenience
+    setSettingsModalPageId(newId);
   };
 
   return (
     <div
-      className="absolute bottom-5 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-540px)] flex items-center gap-1.5 p-1 rounded-2xl bg-[var(--plx-surface)]/95 backdrop-blur-md border border-[var(--plx-border)] shadow-2xl text-xs font-mono select-none"
+      className="flex items-center gap-1.5 overflow-hidden max-w-full text-xs font-mono select-none"
       role="tablist"
       aria-label="Canvas Workspace Pages"
     >
@@ -121,7 +76,6 @@ export const CanvasPageTabBar: React.FC = () => {
         {pages.map((page) => {
           const isActive = page.id === activePageId;
           const isEditing = page.id === editingPageId;
-          const isMenuOpen = page.id === openMenuPageId;
 
           return (
             <div
@@ -137,17 +91,17 @@ export const CanvasPageTabBar: React.FC = () => {
               onContextMenu={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                setOpenMenuPageId(page.id);
+                setSettingsModalPageId(page.id);
               }}
-              className={`group relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all cursor-pointer border ${
+              className={`group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-all cursor-pointer border ${
                 isActive
-                  ? 'bg-[var(--plx-card)] border-[var(--prism-primary)]/40 text-[var(--plx-text)] shadow-sm shadow-[var(--prism-primary)]/10 font-medium'
+                  ? 'bg-[var(--plx-card)] border-[var(--prism-primary)]/40 text-[var(--plx-text)] shadow-sm font-medium'
                   : 'border-transparent text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface-hover)]'
               }`}
             >
               {/* Active Indicator Beacon */}
               {isActive ? (
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--prism-primary)] shadow-sm shadow-[var(--prism-primary)] animate-pulse shrink-0" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--prism-primary)] shadow-sm shadow-[var(--prism-primary)] shrink-0" />
               ) : (
                 <Layers className="w-3.5 h-3.5 opacity-50 shrink-0" />
               )}
@@ -183,118 +137,52 @@ export const CanvasPageTabBar: React.FC = () => {
                   </button>
                 </div>
               ) : (
-                <span className="truncate max-w-[140px] text-xs font-medium">
+                <span className="truncate max-w-[160px] text-xs font-medium">
                   {page.title}
                 </span>
               )}
 
-              {/* Widget Count Pill */}
+              {/* Tab Options & Settings Menu Button (opens popout Page Settings modal) */}
               {!isEditing && (
-                <span
-                  className={`text-[10px] px-1 py-0.2 rounded-full font-mono ${
-                    isActive
-                      ? 'bg-[var(--prism-primary)]/15 text-[var(--prism-primary)]'
-                      : 'bg-[var(--plx-surface)] text-[var(--plx-text-muted)] opacity-70'
-                  }`}
-                  title={`${page.widgets?.length || 0} widgets`}
-                >
-                  {page.widgets?.length || 0}
-                </span>
-              )}
-
-              {/* Direct Tab Delete Button (1-Click Remove) */}
-              {!isEditing && pages.length > 1 && (
                 <button
                   type="button"
-                  onClick={(e) => handleDelete(page.id, page.title, e)}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  title={`Delete page "${page.title}"`}
-                  className={`p-1 rounded-md text-[var(--plx-text-muted)] hover:text-[var(--prism-danger)] hover:bg-[var(--prism-danger)]/20 transition-all cursor-pointer ${
-                    isActive ? 'opacity-70 hover:opacity-100' : 'opacity-0 group-hover:opacity-100'
-                  }`}
-                >
-                  <X className="w-3 h-3 stroke-[2.5]" />
-                </button>
-              )}
-
-              {/* Tab Options Menu Button (shows on hover or when open) */}
-              {!isEditing && (
-                <button
                   data-tab-menu-button="true"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setOpenMenuPageId(isMenuOpen ? null : page.id);
+                    setSettingsModalPageId(page.id);
                   }}
                   onPointerDown={(e) => e.stopPropagation()}
-                  title="Page options (Right-click)"
-                  className={`p-0.5 rounded hover:bg-[var(--plx-surface)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-opacity cursor-pointer ${
-                    isActive || isMenuOpen ? 'opacity-80' : 'opacity-0 group-hover:opacity-100'
+                  title="Page settings & options (Right-click or click)"
+                  className={`p-1 -mr-1 rounded hover:bg-[var(--plx-surface)] text-[var(--plx-text-muted)] hover:text-[var(--prism-primary)] transition-all cursor-pointer ${
+                    isActive ? 'opacity-80 hover:opacity-100' : 'opacity-0 group-hover:opacity-80 hover:opacity-100'
                   }`}
                 >
                   <MoreVertical className="w-3 h-3" />
                 </button>
-              )}
-
-              {/* Tab Dropdown Menu */}
-              {isMenuOpen && (
-                <div
-                  ref={menuRef}
-                  onClick={(e) => e.stopPropagation()}
-                  className="absolute bottom-full mb-2 left-0 z-50 w-44 rounded-xl bg-[var(--plx-card)] border border-[var(--plx-border)] shadow-2xl p-1.5 flex flex-col gap-0.5 font-mono text-xs animate-in fade-in slide-in-from-bottom-1 duration-150"
-                >
-                  <div className="px-2 py-1 text-[10px] font-semibold text-[var(--plx-text-muted)] uppercase tracking-wider border-b border-[var(--plx-border)]/50 mb-1">
-                    Page Options
-                  </div>
-
-                  {/* Rename */}
-                  <button
-                    onClick={(e) => handleStartRename(page.id, page.title, e)}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-[var(--plx-text)] hover:bg-[var(--plx-surface)] transition-colors cursor-pointer"
-                  >
-                    <Edit2 className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
-                    <span>Rename Page</span>
-                  </button>
-
-                  {/* Duplicate */}
-                  <button
-                    onClick={(e) => handleDuplicate(page.id, page.title, e)}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-[var(--prism-secondary)] hover:bg-[var(--plx-surface)] transition-colors cursor-pointer"
-                  >
-                    <Copy className="w-3.5 h-3.5 text-[var(--prism-secondary)]" />
-                    <span>Duplicate Page</span>
-                  </button>
-
-                  {/* Delete */}
-                  {pages.length > 1 && (
-                    <button
-                      onClick={(e) => handleDelete(page.id, page.title, e)}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-[var(--prism-danger)] hover:bg-[var(--prism-danger)]/15 transition-colors cursor-pointer font-medium"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Delete Page</span>
-                    </button>
-                  )}
-                </div>
               )}
             </div>
           );
         })}
       </div>
 
-      <div className="h-4 w-px bg-[var(--plx-border)] mx-0.5" />
+      <div className="h-4 w-px bg-[var(--plx-border)] mx-1 shrink-0" />
 
       {/* Add New Page Button */}
       <button
         onClick={handleAddPage}
         title="Add New Workspace Page (Multi-Page)"
-        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl hover:bg-[var(--plx-card)] text-[var(--plx-text-muted)] hover:text-[var(--prism-primary)] transition-all cursor-pointer font-medium"
+        className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--plx-card)] text-[var(--plx-text-muted)] hover:text-[var(--prism-primary)] transition-all cursor-pointer font-medium shrink-0"
       >
         <Plus className="w-3.5 h-3.5" />
-        <span className="hidden md:inline text-xs">New Page</span>
+        <span className="hidden sm:inline text-xs">New Page</span>
       </button>
+
+      {/* Page Settings & Options Popout Window */}
+      <PageSettingsModal
+        isOpen={Boolean(settingsModalPageId)}
+        pageId={settingsModalPageId}
+        onClose={() => setSettingsModalPageId(null)}
+      />
     </div>
   );
 };

@@ -1,6 +1,7 @@
-import React from 'react';
-import { Key, Link, Plus, BarChart2, ShieldCheck, Database, Layers } from 'lucide-react';
-import { TableSummary } from '../../store/catalogStore';
+import React, { useState } from 'react';
+import { Key, Link, Plus, BarChart2, ShieldCheck, Database, Layers, RefreshCw } from 'lucide-react';
+import { TableSummary, useCatalogStore } from '../../store/catalogStore';
+import { useThemeStore } from '../../store/themeStore';
 import { getTypeColor, MicroHistogram } from './DataPreviewGrid';
 
 interface SchemaInspectorProps {
@@ -9,6 +10,9 @@ interface SchemaInspectorProps {
 }
 
 export const SchemaInspector: React.FC<SchemaInspectorProps> = ({ table, onOpenComputedColumnModal }) => {
+  const { castColumnType } = useCatalogStore();
+  const { setToast } = useThemeStore();
+  const [castingCol, setCastingCol] = useState<string | null>(null);
   return (
     <div className="flex-1 flex flex-col h-full bg-transparent overflow-auto p-5 space-y-5">
       {/* Schema Overview Cards */}
@@ -146,13 +150,42 @@ export const SchemaInspector: React.FC<SchemaInspectorProps> = ({ table, onOpenC
                       </div>
                     </td>
 
-                    {/* Physical Type */}
+                    {/* Physical Type (Interactive Cast Override) */}
                     <td className="py-2.5 px-4 border-r border-b border-[var(--plx-border)]/30">
-                      <span
-                        className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded border uppercase tracking-wider ${colorInfo.text} ${colorInfo.bg} ${colorInfo.border}`}
-                      >
-                        {col.type}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <select
+                          disabled={castingCol === col.name}
+                          value={col.type.toUpperCase()}
+                          onChange={async (e) => {
+                            const newType = e.target.value;
+                            if (newType === col.type.toUpperCase()) return;
+                            setCastingCol(col.name);
+                            setToast(`Casting column '${col.name}' to ${newType} in DuckDB...`);
+                            const res = await castColumnType(table.name, col.name, newType);
+                            setCastingCol(null);
+                            if (res.success) {
+                              setToast(`Converted '${col.name}' to ${newType} in '${table.name}'`);
+                            } else {
+                              setToast(`Cast failed: ${res.error || 'Type mismatch'}`);
+                            }
+                          }}
+                          title="Click to cast or override column data type in DuckDB"
+                          className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded border uppercase tracking-wider bg-[var(--plx-surface)] hover:bg-[var(--plx-card)] cursor-pointer outline-none transition-colors ${colorInfo.text} ${colorInfo.border}`}
+                        >
+                          <option value="VARCHAR">VARCHAR</option>
+                          <option value="INT">INT (32-bit)</option>
+                          <option value="BIGINT">BIGINT (64-bit)</option>
+                          <option value="FLOAT">FLOAT</option>
+                          <option value="DOUBLE">DOUBLE</option>
+                          <option value="DECIMAL(12,2)">DECIMAL(12,2)</option>
+                          <option value="DATE">DATE</option>
+                          <option value="TIMESTAMP">TIMESTAMP</option>
+                          <option value="BOOLEAN">BOOLEAN</option>
+                        </select>
+                        {castingCol === col.name && (
+                          <RefreshCw className="w-3 h-3 text-[var(--prism-primary)] animate-spin" />
+                        )}
+                      </div>
                     </td>
 
                     {/* Constraint */}

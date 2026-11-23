@@ -14,6 +14,7 @@ import {
   FileEdit,
 } from 'lucide-react';
 import { WidgetBounds } from './canvasTypes';
+import { WidgetErrorBoundary } from './WidgetErrorBoundary';
 
 interface WidgetContainerProps {
   widget: WidgetBounds;
@@ -21,10 +22,11 @@ interface WidgetContainerProps {
   canvasZoom: number;
   icon?: React.FC<{ className?: string }>;
   children: React.ReactNode;
-  onSelect: (id: string) => void;
-  onDragStart?: (widget: WidgetBounds) => void;
+  onSelect: (id: string, isMulti?: boolean, preserveIfSelected?: boolean) => void;
+  onDragStart?: (widget: WidgetBounds, isMultiKey?: boolean) => void;
   onDragMove?: (proposedX: number, proposedY: number, widget: WidgetBounds) => void;
   onDragEnd?: (widget: WidgetBounds) => void;
+  onResizeStart?: (widget: WidgetBounds) => void;
   onResize?: (id: string, width: number, height: number, x: number, y: number) => void;
   onLockToggle?: (id: string) => void;
   onDuplicate?: (id: string) => void;
@@ -46,6 +48,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
   onDragStart,
   onDragMove,
   onDragEnd,
+  onResizeStart,
   onResize,
   onLockToggle,
   onDuplicate,
@@ -110,8 +113,12 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
       if (first) {
         isDraggingRef.current = true;
         dragStartPos.current = { x: widget.x, y: widget.y };
-        onSelect(widget.id);
-        onDragStart?.(widget);
+        const nativeEv = event as MouseEvent | TouchEvent | undefined;
+        const isMultiKey = Boolean(
+          nativeEv && 'shiftKey' in nativeEv && (nativeEv.shiftKey || nativeEv.ctrlKey || nativeEv.metaKey)
+        );
+        onSelect(widget.id, isMultiKey, true);
+        onDragStart?.(widget, isMultiKey);
       }
 
       // Convert screen delta to canvas zoom space
@@ -138,6 +145,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
 
     if (widget.locked) return;
 
+    onResizeStart?.(widget);
     const startX = e.clientX;
     const startY = e.clientY;
     const initialBounds = { ...widget };
@@ -238,7 +246,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
       data-widget-container="true"
       onClick={(e) => {
         e.stopPropagation();
-        onSelect(widget.id);
+        onSelect(widget.id, e.shiftKey || e.ctrlKey || e.metaKey);
       }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
@@ -314,14 +322,14 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
           boxShadow: isMetricDragOver
             ? '0 0 28px -2px var(--plx-accent-glow), 0 16px 36px -8px rgba(0, 0, 0, 0.6)'
             : isSelected
-            ? '0 16px 36px -8px rgba(0, 0, 0, 0.6), 0 0 20px -2px var(--plx-accent-glow)'
+            ? '0 16px 36px -8px rgba(0, 0, 0, 0.6), 0 0 22px 0px rgba(255, 107, 74, 0.28)'
             : '0 8px 24px -6px rgba(0, 0, 0, 0.4)',
         }}
         className={`w-full h-full rounded-xl bg-[var(--plx-card)] backdrop-blur-md transition-all duration-150 border flex flex-col overflow-hidden relative ${
           isMetricDragOver
             ? 'border-[var(--prism-primary)] ring-2 ring-[var(--prism-primary)] scale-[1.01]'
             : isSelected
-            ? 'border-[var(--plx-border-focus)] ring-1 ring-[var(--plx-border-focus)]'
+            ? 'border-[var(--prism-primary)] ring-2 ring-[var(--prism-primary)]/50'
             : 'border-[var(--plx-border)] hover:border-[var(--plx-border-hover)]'
         }`}
       >
@@ -342,6 +350,10 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
         {/* Header Bar: Drag Handle */}
         <div
           {...(widget.locked ? {} : bindDrag())}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(widget.id, e.shiftKey || e.ctrlKey || e.metaKey);
+          }}
           className={`h-10 px-3.5 flex items-center justify-between border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] rounded-t-xl shrink-0 transition-colors ${
             widget.locked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
           }`}
@@ -362,6 +374,9 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
               >
                 <Lock className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
               </button>
+            )}
+            {isSelected && (
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--prism-primary)] shadow-[0_0_8px_var(--prism-primary)] mr-0.5 animate-in zoom-in-50 duration-100 flex-shrink-0" />
             )}
             {Icon && <Icon className="w-4 h-4 text-[var(--prism-primary)]" />}
             {isDivider ? (
@@ -499,7 +514,9 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
           onWheel={(e) => e.stopPropagation()}
           className="flex-1 min-h-0 p-4 flex flex-col overflow-hidden"
         >
-          {children}
+          <WidgetErrorBoundary widget={widget} onConfigure={onConfigure} onRemove={onRemove}>
+            {children}
+          </WidgetErrorBoundary>
         </div>
       </div>
 

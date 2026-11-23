@@ -7,8 +7,6 @@ import {
   ZoomIn,
   ZoomOut,
   Maximize,
-  RotateCcw,
-  Magnet,
   Zap,
   Activity,
   Table,
@@ -19,7 +17,11 @@ import {
   Bookmark,
   FileText,
   AlertTriangle,
+  Layers,
+  Copy,
+  Trash2,
 } from 'lucide-react';
+import { isIntersecting, calculateGroupMove } from '../../store/canvasSelectionLogic';
 import { OrbitalRadarWidget } from '../widgets/OrbitalRadarWidget';
 import { VirtualDataTable } from '../widgets/VirtualDataTable';
 import { UniversalChartRenderer } from '../widgets/UniversalChartRenderer';
@@ -32,8 +34,10 @@ import { StudioTextBoxWidget } from '../widgets/editorial/StudioTextBoxWidget';
 import { StudioCalloutWidget } from '../widgets/editorial/StudioCalloutWidget';
 import { StudioDividerWidget } from '../widgets/editorial/StudioDividerWidget';
 import { CanvasPageTabBar } from './CanvasPageTabBar';
+import { FirstRunWelcomeOverlay } from '../onboarding/FirstRunWelcomeOverlay';
 import { useThemeStore } from '../../store/themeStore';
 import { useCanvasStore, DEFAULT_WIDGETS } from '../../store/canvasStore';
+import { useCatalogStore } from '../../store/catalogStore';
 import { useFilterStore } from '../../store/filterStore';
 import { useMeasureStore } from '../../store/measureStore';
 
@@ -45,14 +49,21 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
   containerId = 'parallax-canvas-container',
 }) => {
   const { setToast } = useThemeStore();
+  const { tables } = useCatalogStore();
   const { activeFilters, clearFilter, clearAllFilters } = useFilterStore();
   const { measures } = useMeasureStore();
 
   const {
     widgets,
     setWidgets,
-    selectedId,
+    selectedIds,
     setSelectedId,
+    setSelectedIds,
+    toggleSelectWidget,
+    clearSelection,
+    moveWidgets,
+    duplicateSelectedWidgets,
+    removeSelectedWidgets,
     configModalWidgetId,
     setConfigModalWidgetId,
     pan,
@@ -64,12 +75,25 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
     toggleLock,
     duplicateWidget,
     removeWidget,
-    resetCanvas,
     zoomToFit,
     assignMeasureToWidget,
+    undo,
+    redo,
+    recordSnapshot,
   } = useCanvasStore();
 
   const [guides, setGuides] = useState<SnapGuide[]>([]);
+
+  // Marquee selection state (in canvas world coordinates)
+  const [marquee, setMarquee] = useState<{
+    startX: number;
+    startY: number;
+    currentX: number;
+    currentY: number;
+  } | null>(null);
+
+  // Group drag starting positions
+  const dragStartPositionsRef = useRef<Record<string, { x: number; y: number }>>({});
 
   // Modifiers
   const [isAltPressed, setIsAltPressed] = useState(false);
@@ -86,19 +110,67 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
 
   const { computeSnap } = useMagneticSnapping({ snapThreshold: 8, gutters: [16, 24] });
 
-  // 1. Keyboard Listeners for Alt (Bypass Snap) and Spacebar (Pan)
+  // 1. Keyboard Listeners for Alt (Bypass Snap), Spacebar (Pan), and Undo / Redo
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInput =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.isContentEditable ||
+        Boolean(target?.closest('[contenteditable="true"]'));
+
       if (e.key === 'Alt') {
         setIsAltPressed(true);
       }
-      if (
-        e.code === 'Space' &&
-        !e.repeat &&
-        (e.target as HTMLElement).tagName !== 'INPUT' &&
-        (e.target as HTMLElement).tagName !== 'TEXTAREA'
-      ) {
+      if (e.code === 'Space' && !e.repeat && !isInput) {
         setIsSpacePressed(true);
+      }
+
+      // Global Undo / Redo keyboard shortcuts
+      if (!isInput) {
+        const isUndo = (e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z');
+        const isRedo =
+          ((e.ctrlKey || e.metaKey) && (e.key === 'y' || e.key === 'Y')) ||
+          ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'z' || e.key === 'Z'));
+
+        if (isUndo) {
+          e.preventDefault();
+          const undone = undo();
+          if (undone) setToast('Undid canvas action');
+        } else if (isRedo) {
+          e.preventDefault();
+          const redone = redo();
+          if (redone) setToast('Redid canvas action');
+        } else if (e.key === 'Escape') {
+          clearSelection();
+        } else if (e.key === 'Delete' || e.key === 'Backspace') {
+          const currentSelected = useCanvasStore.getState().selectedIds;
+          const targetCount =
+            currentSelected.length > 0
+              ? currentSelected.length
+              : useCanvasStore.getState().selectedId
+              ? 1
+              : 0;
+          if (targetCount > 0) {
+            e.preventDefault();
+            removeSelectedWidgets();
+            setToast(`Removed ${targetCount} ${targetCount === 1 ? 'card' : 'cards'} from canvas`);
+          }
+        } else if ((e.ctrlKey || e.metaKey) && (e.key === 'd' || e.key === 'D')) {
+          e.preventDefault();
+          const currentSelected = useCanvasStore.getState().selectedIds;
+          const targetCount =
+            currentSelected.length > 0
+              ? currentSelected.length
+              : useCanvasStore.getState().selectedId
+              ? 1
+              : 0;
+          if (targetCount > 0) {
+            const clones = duplicateSelectedWidgets();
+            setToast(`Duplicated ${clones.length} ${clones.length === 1 ? 'card' : 'cards'}`);
+          }
+        }
       }
     };
 
@@ -117,9 +189,9 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, []);
+  }, [undo, redo, clearSelection, removeSelectedWidgets, duplicateSelectedWidgets, setToast]);
 
-  // 2. Canvas Pan Gesture (Middle-Click or Spacebar + Left Drag)
+  // 2. Canvas Pan Gesture (Middle-Click or Spacebar + Left Drag) or Rubberband Marquee Selection
   const handlePointerDown = (e: React.PointerEvent) => {
     const isMiddleClick = e.button === 1;
     const isSpacePan = e.button === 0 && isSpacePressed;
@@ -151,8 +223,61 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
 
       window.addEventListener('pointermove', handlePointerMove);
       window.addEventListener('pointerup', handlePointerUp);
-    } else if (e.button === 0 && e.target === containerRef.current) {
-      setSelectedId(null);
+    } else if (
+      e.button === 0 &&
+      (e.target === containerRef.current || (e.target as HTMLElement)?.getAttribute('data-canvas-stage') === 'true')
+    ) {
+      // Left-click on empty canvas background -> rubberband / marquee selection
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const worldX = (e.clientX - rect.left - pan.x) / zoom;
+      const worldY = (e.clientY - rect.top - pan.y) / zoom;
+
+      const isMultiKey = e.shiftKey || e.ctrlKey || e.metaKey;
+      const initialSelected = isMultiKey ? [...useCanvasStore.getState().selectedIds] : [];
+      if (!isMultiKey) {
+        clearSelection();
+      }
+
+      setMarquee({
+        startX: worldX,
+        startY: worldY,
+        currentX: worldX,
+        currentY: worldY,
+      });
+
+      const handleMarqueeMove = (moveEv: PointerEvent) => {
+        const currWorldX = (moveEv.clientX - rect.left - pan.x) / zoom;
+        const currWorldY = (moveEv.clientY - rect.top - pan.y) / zoom;
+
+        setMarquee((prev) =>
+          prev ? { ...prev, currentX: currWorldX, currentY: currWorldY } : null
+        );
+
+        const box = {
+          startX: worldX,
+          startY: worldY,
+          endX: currWorldX,
+          endY: currWorldY,
+        };
+
+        const currentWidgets = useCanvasStore.getState().widgets;
+        const intersectingIds = currentWidgets
+          .filter((w) => isIntersecting(w, box))
+          .map((w) => w.id);
+
+        const combined = Array.from(new Set([...initialSelected, ...intersectingIds]));
+        setSelectedIds(combined);
+      };
+
+      const handleMarqueeUp = () => {
+        setMarquee(null);
+        window.removeEventListener('pointermove', handleMarqueeMove);
+        window.removeEventListener('pointerup', handleMarqueeUp);
+      };
+
+      window.addEventListener('pointermove', handleMarqueeMove);
+      window.addEventListener('pointerup', handleMarqueeUp);
     }
   };
 
@@ -188,10 +313,46 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
     }));
   };
 
-  // 4. Snapping Drag Handler
+  // 4. Snapping & Synchronized Multi-Drag Handlers
+  const handleWidgetDragStart = useCallback(
+    (activeWidget: WidgetBounds, isMultiKey = false) => {
+      recordSnapshot();
+      const currentSelected = useCanvasStore.getState().selectedIds;
+      let targetIds: string[];
+
+      if (currentSelected.includes(activeWidget.id)) {
+        targetIds = currentSelected;
+      } else {
+        if (isMultiKey) {
+          targetIds = [...currentSelected, activeWidget.id];
+        } else {
+          targetIds = [activeWidget.id];
+        }
+        setSelectedIds(targetIds);
+      }
+
+      const startPosMap: Record<string, { x: number; y: number }> = {};
+      const allWidgets = useCanvasStore.getState().widgets;
+      for (const w of allWidgets) {
+        if (targetIds.includes(w.id)) {
+          startPosMap[w.id] = { x: w.x, y: w.y };
+        }
+      }
+      dragStartPositionsRef.current = startPosMap;
+    },
+    [recordSnapshot, setSelectedIds]
+  );
+
   const handleWidgetDragMove = useCallback(
     (proposedX: number, proposedY: number, activeWidget: WidgetBounds) => {
-      const stationary = widgets.filter((w) => w.id !== activeWidget.id);
+      const currentSelected = useCanvasStore.getState().selectedIds;
+      const isMultiDrag = currentSelected.length > 1 && currentSelected.includes(activeWidget.id);
+
+      // Snap the active card against non-selected stationary cards
+      const stationary = isMultiDrag
+        ? widgets.filter((w) => !currentSelected.includes(w.id))
+        : widgets.filter((w) => w.id !== activeWidget.id);
+
       const snapResult = computeSnap(
         proposedX,
         proposedY,
@@ -200,14 +361,28 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
         isAltPressed
       );
 
-      updateWidgetPosition(activeWidget.id, snapResult.snappedX, snapResult.snappedY);
       setGuides(snapResult.guides);
+
+      if (isMultiDrag) {
+        const activeStart = dragStartPositionsRef.current[activeWidget.id] || {
+          x: activeWidget.x,
+          y: activeWidget.y,
+        };
+        const deltaX = snapResult.snappedX - activeStart.x;
+        const deltaY = snapResult.snappedY - activeStart.y;
+
+        const newPositions = calculateGroupMove(dragStartPositionsRef.current, deltaX, deltaY);
+        moveWidgets(newPositions);
+      } else {
+        updateWidgetPosition(activeWidget.id, snapResult.snappedX, snapResult.snappedY);
+      }
     },
-    [widgets, computeSnap, isAltPressed, updateWidgetPosition]
+    [widgets, computeSnap, isAltPressed, updateWidgetPosition, moveWidgets]
   );
 
   const handleWidgetDragEnd = useCallback(() => {
     setGuides([]);
+    dragStartPositionsRef.current = {};
   }, []);
 
   // 5. Widget Resize Handler
@@ -397,26 +572,29 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
   };
 
   return (
-    <div
-      id={containerId}
-      data-export-container="true"
-      ref={containerRef}
-      onPointerDown={handlePointerDown}
-      onWheel={handleWheel}
-      onDragOver={handleCanvasDragOver}
-      onDrop={handleCanvasDrop}
-      className={`parallax-canvas-container relative w-full h-full overflow-hidden bg-[var(--plx-bg)] select-none ${
-        isPanning ? 'cursor-grabbing' : isSpacePressed ? 'cursor-grab' : 'cursor-default'
-      }`}
-      style={{
-        // Dotted grid that glides with panning and scales with zoom
-        backgroundImage: `radial-gradient(circle at 1px 1px, var(--plx-grid-dot) 1.2px, transparent 0)`,
-        backgroundSize: `${24 * zoom}px ${24 * zoom}px`,
-        backgroundPosition: `${pan.x}px ${pan.y}px`,
-      }}
-    >
+    <div className="w-full h-full flex flex-col overflow-hidden bg-[var(--plx-bg)] select-none">
+      {/* 1. Main Interactive Canvas Viewport */}
+      <div
+        id={containerId}
+        data-export-container="true"
+        ref={containerRef}
+        onPointerDown={handlePointerDown}
+        onWheel={handleWheel}
+        onDragOver={handleCanvasDragOver}
+        onDrop={handleCanvasDrop}
+        className={`parallax-canvas-container flex-1 relative w-full h-full overflow-hidden select-none ${
+          isPanning ? 'cursor-grabbing' : isSpacePressed ? 'cursor-grab' : 'cursor-default'
+        }`}
+        style={{
+          // Dotted grid that glides with panning and scales with zoom
+          backgroundImage: `radial-gradient(circle at 1px 1px, var(--plx-grid-dot) 1.2px, transparent 0)`,
+          backgroundSize: `${24 * zoom}px ${24 * zoom}px`,
+          backgroundPosition: `${pan.x}px ${pan.y}px`,
+        }}
+      >
       {/* Zoomable & Pannable Transform Stage */}
       <div
+        data-canvas-stage="true"
         onDragOver={handleCanvasDragOver}
         onDrop={handleCanvasDrop}
         style={{
@@ -428,17 +606,37 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
         {/* Dynamic Laser Snap Guidelines Overlay */}
         <SnapGuidelines guides={guides} />
 
+        {/* Rubberband Marquee Selection Box */}
+        {marquee && (
+          <div
+            style={{
+              position: 'absolute',
+              left: Math.min(marquee.startX, marquee.currentX),
+              top: Math.min(marquee.startY, marquee.currentY),
+              width: Math.abs(marquee.currentX - marquee.startX),
+              height: Math.abs(marquee.currentY - marquee.startY),
+              pointerEvents: 'none',
+              border: '1.5px dashed var(--prism-primary)',
+              backgroundColor: 'rgba(255, 107, 74, 0.08)',
+              borderRadius: '4px',
+              zIndex: 50,
+            }}
+          />
+        )}
+
         {/* Widgets Layer */}
         {widgets.map((widget) => (
           <WidgetContainer
             key={widget.id}
             widget={widget}
-            isSelected={selectedId === widget.id}
+            isSelected={selectedIds.includes(widget.id)}
             canvasZoom={zoom}
             icon={getWidgetIcon(widget.id)}
-            onSelect={(id) => setSelectedId(id)}
+            onSelect={(id, isMulti, preserveIfSelected) => toggleSelectWidget(id, isMulti, preserveIfSelected)}
+            onDragStart={handleWidgetDragStart}
             onDragMove={handleWidgetDragMove}
             onDragEnd={handleWidgetDragEnd}
+            onResizeStart={() => recordSnapshot()}
             onResize={handleWidgetResize}
             onLockToggle={toggleLock}
             onConfigure={(id) => setConfigModalWidgetId(id)}
@@ -455,8 +653,11 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
           </WidgetContainer>
         ))}
 
-        {/* Empty Canvas State Prompt */}
-        {widgets.length === 0 && (
+        {/* First-Run Welcome Overlay when no tables exist in catalog */}
+        {tables.length === 0 && <FirstRunWelcomeOverlay />}
+
+        {/* Empty Canvas State Prompt (when tables exist but canvas has no widgets) */}
+        {tables.length > 0 && widgets.length === 0 && (
           <div
             style={{
               position: 'absolute',
@@ -520,100 +721,104 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
         </div>
       )}
 
-      {/* Top-Right Quick Canvas Controls */}
-      <div
+      {/* Floating Multi-Select Action HUD Pill */}
+      {selectedIds.length > 1 && (
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 px-3.5 py-1.5 rounded-xl bg-[var(--plx-card)]/95 border border-[var(--prism-primary)]/50 shadow-2xl backdrop-blur-md font-mono text-xs text-[var(--plx-text)] animate-in fade-in slide-in-from-bottom-2 duration-150 select-none">
+          <span className="flex items-center gap-1.5 font-semibold text-[var(--prism-primary)]">
+            <Layers className="w-3.5 h-3.5" />
+            <span>{selectedIds.length} cards selected</span>
+          </span>
+          <div className="h-3.5 w-px bg-[var(--plx-border)]" />
+          <button
+            onClick={() => {
+              const clones = duplicateSelectedWidgets();
+              setToast(`Duplicated ${clones.length} cards`);
+            }}
+            className="flex items-center gap-1 text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors cursor-pointer"
+            title="Duplicate selected cards (Ctrl+D)"
+          >
+            <Copy className="w-3 h-3" />
+            <span>Duplicate</span>
+          </button>
+          <button
+            onClick={() => {
+              const count = selectedIds.length;
+              removeSelectedWidgets();
+              setToast(`Removed ${count} cards`);
+            }}
+            className="flex items-center gap-1 text-[var(--prism-danger,#ff5555)] hover:opacity-80 transition-opacity cursor-pointer"
+            title="Delete selected cards (Del)"
+          >
+            <Trash2 className="w-3 h-3" />
+            <span>Delete</span>
+          </button>
+          <div className="h-3.5 w-px bg-[var(--plx-border)]" />
+          <button
+            onClick={() => clearSelection()}
+            className="text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors cursor-pointer"
+          >
+            Esc to deselect
+          </button>
+        </div>
+      )}
+
+      </div>
+
+      {/* 2. Docked Bottom Status & Workspaces Footer Shelf (Off Canvas) */}
+      <footer
         data-export-ignore="true"
-        className="canvas-quick-controls absolute top-4 right-6 z-20 flex items-center gap-2 p-1.5 rounded-xl bg-[var(--plx-card)]/85 backdrop-blur-md border border-[var(--plx-border)] shadow-xl text-xs font-mono"
+        className="h-11 px-4 border-t border-[var(--plx-border)] bg-[var(--plx-surface)]/95 backdrop-blur-md flex items-center justify-between shrink-0 select-none z-30 font-mono text-xs"
       >
-        <div className="flex items-center gap-1.5 px-2 py-1 text-[var(--plx-text-muted)] border-r border-[var(--plx-border)]">
-          <Magnet className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
-          <span className="hidden sm:inline">Magnetic Snap</span>
-          {isAltPressed && (
-            <span className="px-1.5 py-0.5 rounded text-[9px] bg-[var(--prism-warning)]/20 text-[var(--prism-warning)] font-bold">
-              ALT BYPASS
-            </span>
-          )}
+        {/* Left: Multi-Page Workspaces Tab Bar */}
+        <div className="flex-1 min-w-0 pr-4">
+          <CanvasPageTabBar />
         </div>
 
-        <button
-          onClick={() => {
-            const res = resetCanvas();
-            if (res?.tableName && res.tableName !== 'fact_tasks') {
-              setToast(`Canvas reset to fresh dashboard for '${res.tableName}'.`);
-            } else {
-              setToast('Canvas reset to default configuration.');
-            }
-          }}
-          title="Reset Dashboard for Current Data"
-          className="px-2.5 py-1 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface)] flex items-center gap-1.5 transition-colors cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span>Reset</span>
-        </button>
-      </div>
+        {/* Right: Docked Zoom & Fit HUD */}
+        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--plx-card)]/80 border border-[var(--plx-border)] shadow-sm shrink-0">
+          {/* Zoom Out */}
+          <button
+            onClick={() => setZoom((prev) => Math.max(0.5, Math.round((prev - 0.1) * 10) / 10))}
+            title="Zoom Out"
+            className="p-1 rounded-lg hover:bg-[var(--plx-surface)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors cursor-pointer"
+          >
+            <ZoomOut className="w-3.5 h-3.5" />
+          </button>
 
-      {/* Bottom-Right HUD: Zoom Controls & Fit */}
-      <div
-        data-export-ignore="true"
-        className="canvas-quick-controls absolute bottom-5 right-6 z-40 flex items-center gap-2 p-1.5 rounded-xl bg-[var(--plx-surface)]/90 backdrop-blur-md border border-[var(--plx-border)] shadow-2xl text-xs font-mono text-[var(--plx-text)]"
-      >
-        {/* Zoom Out */}
-        <button
-          onClick={() => setZoom((prev) => Math.max(0.5, Math.round((prev - 0.1) * 10) / 10))}
-          title="Zoom Out"
-          className="p-1.5 rounded-lg hover:bg-[var(--plx-card)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors"
-        >
-          <ZoomOut className="w-3.5 h-3.5" />
-        </button>
+          {/* Current Zoom Percentage Reset */}
+          <button
+            onClick={() => {
+              setZoom(1.0);
+              setPan({ x: 0, y: 0 });
+            }}
+            title="Reset Zoom to 100%"
+            className="px-2 py-0.5 rounded hover:bg-[var(--plx-surface)] text-xs font-mono font-medium text-[var(--prism-primary)] transition-colors cursor-pointer"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
 
-        {/* Current Zoom Percentage */}
-        <button
-          onClick={() => {
-            setZoom(1.0);
-            setPan({ x: 0, y: 0 });
-          }}
-          title="Reset Zoom to 100%"
-          className="px-2 py-0.5 rounded hover:bg-[var(--plx-card)] text-xs font-mono font-medium text-[var(--prism-primary)] transition-colors"
-        >
-          {Math.round(zoom * 100)}%
-        </button>
+          {/* Zoom In */}
+          <button
+            onClick={() => setZoom((prev) => Math.min(2.0, Math.round((prev + 0.1) * 10) / 10))}
+            title="Zoom In"
+            className="p-1 rounded-lg hover:bg-[var(--plx-surface)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors cursor-pointer"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+          </button>
 
-        {/* Zoom In */}
-        <button
-          onClick={() => setZoom((prev) => Math.min(2.0, Math.round((prev + 0.1) * 10) / 10))}
-          title="Zoom In"
-          className="p-1.5 rounded-lg hover:bg-[var(--plx-card)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors"
-        >
-          <ZoomIn className="w-3.5 h-3.5" />
-        </button>
+          <div className="h-4 w-px bg-[var(--plx-border)] mx-0.5" />
 
-        <div className="h-4 w-px bg-[var(--plx-border)] mx-0.5" />
-
-        {/* Zoom to Fit */}
-        <button
-          onClick={handleZoomToFit}
-          title="Zoom to Fit All Widgets"
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--plx-border)] text-xs transition-colors group"
-        >
-          <Maximize className="w-3.5 h-3.5 text-[var(--prism-secondary)] group-hover:text-[var(--prism-primary)] transition-colors" />
-          <span className="hidden sm:inline">Zoom to Fit</span>
-        </button>
-      </div>
-
-      {/* Multi-Page Workspaces Tab Bar */}
-      <div data-export-ignore="true" className="canvas-tab-bar">
-        <CanvasPageTabBar />
-      </div>
-
-      {/* Floating Bottom Center Helper Hint (fades on hover) */}
-      <div
-        data-export-ignore="true"
-        className="absolute bottom-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-50 hover:opacity-100 transition-opacity flex items-center gap-3 px-3 py-1 rounded-full bg-[var(--plx-surface)]/80 border border-[var(--plx-border)] text-[10px] font-mono text-[var(--plx-text-muted)]"
-      >
-        <span>Hold <kbd className="px-1 py-0.5 rounded bg-[var(--plx-card)] text-[var(--plx-text)]">Alt</kbd> for micro-snap bypass</span>
-        <span>•</span>
-        <span><kbd className="px-1 py-0.5 rounded bg-[var(--plx-card)] text-[var(--plx-text)]">Space</kbd> + Drag or Middle-Click to pan</span>
-      </div>
+          {/* Zoom to Fit */}
+          <button
+            onClick={handleZoomToFit}
+            title="Zoom to Fit All Widgets"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-[var(--plx-surface)] border border-transparent hover:border-[var(--plx-border)] text-xs transition-colors cursor-pointer group"
+          >
+            <Maximize className="w-3.5 h-3.5 text-[var(--prism-secondary)] group-hover:text-[var(--prism-primary)] transition-colors" />
+            <span className="hidden sm:inline">Fit</span>
+          </button>
+        </div>
+      </footer>
 
       {/* Dynamic Widget Configuration Modal */}
       <WidgetConfigModal

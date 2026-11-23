@@ -23,12 +23,16 @@ import {
   RotateCcw,
   Sliders,
   Bot,
+  FileText,
+  AlertTriangle,
+  Bookmark,
 } from 'lucide-react';
 import { useWorkspaceStore, WorkspaceId } from '../store/workspaceStore';
 import { useThemeStore } from '../store/themeStore';
 import { useMeasureStore } from '../store/measureStore';
 import { useCatalogStore } from '../store/catalogStore';
 import { useCanvasStore } from '../store/canvasStore';
+import { useBrandKitStore } from '../store/brandKitStore';
 import { useMcpStore } from '../services/mcpBridge';
 import { pickDataFile, syncApogeeWorkspace } from '../services/desktopBridge';
 import { exportProjectToFile, openProjectFileDialog } from '../services/projectService';
@@ -54,9 +58,11 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
     addWidget,
     widgets,
   } = useCanvasStore();
+  const { brandKit, isDrawerOpen: isBrandKitDrawerOpen, setDrawerOpen: setBrandKitDrawerOpen } = useBrandKitStore();
 
   const [isSyncingApogee, setIsSyncingApogee] = useState(false);
   const [isAddWidgetMenuOpen, setIsAddWidgetMenuOpen] = useState(false);
+  const [isInsertMenuOpen, setIsInsertMenuOpen] = useState(false);
   const [isProjectMenuOpen, setIsProjectMenuOpen] = useState(false);
   const [isSaveProjectModalOpen, setIsSaveProjectModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -74,12 +80,16 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
   }, []);
 
   const addWidgetMenuRef = useRef<HTMLDivElement>(null);
+  const insertMenuRef = useRef<HTMLDivElement>(null);
   const projectMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (addWidgetMenuRef.current && !addWidgetMenuRef.current.contains(e.target as Node)) {
         setIsAddWidgetMenuOpen(false);
+      }
+      if (insertMenuRef.current && !insertMenuRef.current.contains(e.target as Node)) {
+        setIsInsertMenuOpen(false);
       }
       if (projectMenuRef.current && !projectMenuRef.current.contains(e.target as Node)) {
         setIsProjectMenuOpen(false);
@@ -293,6 +303,81 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
     }
   };
 
+  // Helper to add editorial widgets in Studio mode
+  const getNextStudioPosition = () => {
+    const offset = (widgets.length % 5) * 40;
+    return {
+      x: 80 + offset,
+      y: 60 + offset,
+    };
+  };
+
+  const handleAddTextBox = () => {
+    setActiveWorkspace('studio');
+    const id = `text-${Date.now().toString().slice(-4)}`;
+    const { x, y } = getNextStudioPosition();
+    addWidget({
+      id,
+      title: 'Executive Summary',
+      x,
+      y,
+      width: 500,
+      height: 175,
+      config: {
+        chartType: 'annotation_text',
+        table: '',
+        textContent: `## Executive Summary & Findings\n• Operational velocity expanded 24% following the rollout of core optimizations.\n• Resource allocation remains disciplined with minimal variance against baseline benchmarks.\n• Strategic recommendation: Maintain current trajectory for upcoming reporting periods.`,
+        fontSize: 'base',
+        textAlignment: 'left',
+      },
+    });
+    setToast('Added Narrative Text Box to Studio canvas');
+  };
+
+  const handleAddCallout = () => {
+    setActiveWorkspace('studio');
+    const id = `callout-${Date.now().toString().slice(-4)}`;
+    const { x, y } = getNextStudioPosition();
+    addWidget({
+      id,
+      title: 'Attention Required',
+      x,
+      y,
+      width: 380,
+      height: 125,
+      config: {
+        chartType: 'annotation_callout',
+        table: '',
+        calloutType: 'warning',
+        textContent:
+          'Cadence variance detected in cluster secondary workflows. Immediate telemetry review recommended.',
+      },
+    });
+    setToast('Added Callout Card to Studio canvas');
+  };
+
+  const handleAddDivider = () => {
+    setActiveWorkspace('studio');
+    const id = `divider-${Date.now().toString().slice(-4)}`;
+    const { x, y } = getNextStudioPosition();
+    addWidget({
+      id,
+      title: '01. Executive Overview & Metrics',
+      x,
+      y,
+      width: 840,
+      height: 90,
+      config: {
+        chartType: 'annotation_divider',
+        table: '',
+        dividerTitle: '01. Executive Overview & Metrics',
+        dividerSubtitle:
+          'Strategic telemetry and operational KPI performance across reporting periods',
+      },
+    });
+    setToast('Added Section Divider banner to Studio canvas');
+  };
+
   const tabs: { id: WorkspaceId; label: string; icon: React.FC<{ className?: string }> }[] = [
     { id: 'forge', label: 'Forge', icon: Database },
     { id: 'constellation', label: 'Constellation', icon: GitFork },
@@ -304,7 +389,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
     <header className="h-14 border-b border-[var(--plx-border)] bg-[var(--plx-surface)] px-4 flex items-center justify-between select-none relative z-30 transition-colors duration-200">
       {/* Left: Brand Identity */}
       <div
-        className="flex items-center gap-2.5 select-none cursor-default"
+        className="flex items-center gap-2.5 select-none cursor-default shrink-0 z-10"
         title={
           engineStats?.is64Bit
             ? `Parallax • Native 64-bit DuckDB Rust Engine (${engineStats.threads ?? 4} threads, RAM Limit: ${engineStats.memoryLimit ?? 'Host RAM'})`
@@ -319,8 +404,8 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
         </span>
       </div>
 
-      {/* Center: Segmented Tab Switcher */}
-      <div className="flex items-center p-1 rounded-xl bg-[var(--plx-bg)]/80 border border-[var(--plx-border)] shadow-inner">
+      {/* Center: Segmented Tab Switcher (Rock-Solid Dead-Center Anchor) */}
+      <div className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 flex items-center p-0.5 sm:p-1 rounded-xl bg-[var(--plx-bg)]/80 border border-[var(--plx-border)] shadow-inner z-10 pointer-events-auto">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeWorkspace === tab.id;
@@ -328,7 +413,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
             <button
               key={tab.id}
               onClick={() => setActiveWorkspace(tab.id)}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 ${
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-medium transition-all duration-150 cursor-pointer ${
                 isActive
                   ? 'bg-[var(--plx-card)] text-[var(--plx-text)] border border-[var(--plx-border)] shadow-sm'
                   : 'text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface)]/50'
@@ -344,16 +429,18 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                 }`}
               />
               <span className="font-display tracking-wide">{tab.label}</span>
-              {isActive && (
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--prism-primary)] animate-pulse" />
-              )}
+              <span
+                className={`w-1.5 h-1.5 rounded-full bg-[var(--prism-primary)] transition-opacity duration-150 ${
+                  isActive ? 'opacity-100 animate-pulse' : 'opacity-0 pointer-events-none'
+                }`}
+              />
             </button>
           );
         })}
       </div>
 
       {/* Right: Utility Cluster */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 ml-auto z-10">
         {/* Workspace-Specific Authoring Controls: Lens Only */}
         {activeWorkspace === 'lens' && (
           <div ref={addWidgetMenuRef} className="relative animate-in fade-in duration-150">
@@ -561,6 +648,116 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                 </button>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Workspace-Specific Authoring Controls: Studio Only */}
+        {activeWorkspace === 'studio' && (
+          <div className="flex items-center gap-2 animate-in fade-in duration-150">
+            {/* 1. Insert Editorial Dropdown */}
+            <div ref={insertMenuRef} className="relative">
+              <button
+                onClick={() => setIsInsertMenuOpen((prev) => !prev)}
+                title="Insert Editorial Cards (Text Box, Callout, Section Divider)"
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer shadow-sm ${
+                  isInsertMenuOpen
+                    ? 'bg-[var(--prism-primary)] text-[var(--plx-bg)] shadow-[0_0_12px_rgba(56,189,248,0.35)]'
+                    : 'bg-[var(--prism-primary)] text-[var(--plx-bg)] hover:opacity-90'
+                }`}
+              >
+                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span className="font-display">Insert</span>
+                <ChevronDown className={`w-3.5 h-3.5 opacity-80 transition-transform duration-150 ${isInsertMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {isInsertMenuOpen && (
+                <div className="absolute right-0 top-full mt-2 w-72 p-2 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl z-50 flex flex-col gap-1 font-mono text-xs animate-in fade-in zoom-in-95 duration-100">
+                  <div className="px-2 py-1 text-[10px] uppercase font-bold text-[var(--plx-text-muted)] tracking-wider flex items-center justify-between">
+                    <span>Editorial Cards</span>
+                    <span className="text-[9px] font-normal text-[var(--prism-primary)]">Presentations</span>
+                  </div>
+
+                  {/* Text Box */}
+                  <button
+                    onClick={() => {
+                      handleAddTextBox();
+                      setIsInsertMenuOpen(false);
+                    }}
+                    className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--prism-primary)]/30 transition-colors cursor-pointer group"
+                  >
+                    <FileText className="w-4 h-4 text-[var(--prism-primary)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                    <div>
+                      <div className="text-xs font-semibold text-[var(--plx-text)]">Narrative Text Box</div>
+                      <div className="text-[10px] text-[var(--plx-text-muted)]">Executive findings, markdown & bullet points</div>
+                    </div>
+                  </button>
+
+                  {/* Callout Card */}
+                  <button
+                    onClick={() => {
+                      handleAddCallout();
+                      setIsInsertMenuOpen(false);
+                    }}
+                    className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--prism-warning)]/30 transition-colors cursor-pointer group"
+                  >
+                    <AlertTriangle className="w-4 h-4 text-[var(--prism-warning)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                    <div>
+                      <div className="text-xs font-semibold text-[var(--plx-text)]">Callout Card</div>
+                      <div className="text-[10px] text-[var(--plx-text-muted)]">Attention alerts, key takeaways & risks</div>
+                    </div>
+                  </button>
+
+                  {/* Section Divider */}
+                  <button
+                    onClick={() => {
+                      handleAddDivider();
+                      setIsInsertMenuOpen(false);
+                    }}
+                    className="flex items-start gap-2.5 p-2 rounded-lg text-left hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--prism-secondary)]/30 transition-colors cursor-pointer group"
+                  >
+                    <Bookmark className="w-4 h-4 text-[var(--prism-secondary)] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                    <div>
+                      <div className="text-xs font-semibold text-[var(--plx-text)]">Section Divider</div>
+                      <div className="text-[10px] text-[var(--plx-text-muted)]">Chapter breaks & strategic titles</div>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* 2. Brand Kit Trigger */}
+            <button
+              onClick={() => setBrandKitDrawerOpen(true)}
+              title="Configure Corporate Logo, Palettes & White-Labeling"
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
+                isBrandKitDrawerOpen
+                  ? 'bg-[var(--prism-primary)]/15 border-[var(--prism-primary)] text-[var(--prism-primary)] shadow-sm'
+                  : 'bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] text-[var(--plx-text)] border-[var(--plx-border)] hover:border-[var(--prism-primary)]/50'
+              }`}
+            >
+              <Palette className="w-3.5 h-3.5 text-[var(--prism-primary)]" />
+              <span className="font-display hidden 2xl:inline">Brand Kit</span>
+              <div className="flex items-center -space-x-1 ml-0.5">
+                <span
+                  className="w-2 h-2 rounded-full border border-black/40 shadow-xs"
+                  style={{ backgroundColor: brandKit.primaryColor || '#38bdf8' }}
+                />
+                <span
+                  className="w-2 h-2 rounded-full border border-black/40 shadow-xs"
+                  style={{ backgroundColor: brandKit.accentColor || '#818cf8' }}
+                />
+              </div>
+            </button>
+
+            {/* 3. Export Deliverable Trigger */}
+            <button
+              onClick={() => setIsExportModalOpen(true)}
+              title="Export Branded Standalone Living HTML, PDF, PNG, or Excel"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--prism-primary)]/40 hover:border-[var(--prism-primary)] text-[var(--prism-primary)] text-xs font-semibold shadow-xs hover:shadow-sm active:scale-95 transition-all cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="font-display hidden 2xl:inline">Export</span>
+            </button>
           </div>
         )}
 

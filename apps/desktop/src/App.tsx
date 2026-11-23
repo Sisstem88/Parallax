@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { WindowHeader } from './components/WindowHeader';
 import { LensWorkspace } from './components/workspaces/LensWorkspace';
 import { ForgeWorkspace } from './components/workspaces/ForgeWorkspace';
@@ -45,44 +46,46 @@ export const App: React.FC = () => {
   }, []);
 
   return (
-    <div className="w-screen h-screen flex flex-col overflow-hidden bg-[var(--plx-bg)] text-[var(--plx-text)] font-display transition-colors duration-200">
-      {/* Top Window Navigation & Chrome */}
-      <WindowHeader />
+    <AppErrorBoundary>
+      <div className="w-screen h-screen flex flex-col overflow-hidden bg-[var(--plx-bg)] text-[var(--plx-text)] font-display transition-colors duration-200">
+        {/* Top Window Navigation & Chrome */}
+        <WindowHeader />
 
-      {/* Main Workspace Viewport */}
-      <main className="flex-1 overflow-hidden relative z-0">
-        <div className={`w-full h-full ${activeWorkspace === 'lens' ? 'block' : 'hidden'}`}>
-          <LensWorkspace />
-        </div>
-        <div className={`w-full h-full ${activeWorkspace === 'forge' ? 'block' : 'hidden'}`}>
-          <ForgeWorkspace />
-        </div>
-        <div className={`w-full h-full ${activeWorkspace === 'constellation' ? 'block' : 'hidden'}`}>
-          <ConstellationWorkspace />
-        </div>
-        <div className={`w-full h-full ${activeWorkspace === 'studio' ? 'block' : 'hidden'}`}>
-          <StudioWorkspace />
-        </div>
-      </main>
+        {/* Main Workspace Viewport */}
+        <main className="flex-1 overflow-hidden relative z-0">
+          <div className={`w-full h-full ${activeWorkspace === 'lens' ? 'block' : 'hidden'}`}>
+            <LensWorkspace />
+          </div>
+          <div className={`w-full h-full ${activeWorkspace === 'forge' ? 'block' : 'hidden'}`}>
+            <ForgeWorkspace />
+          </div>
+          <div className={`w-full h-full ${activeWorkspace === 'constellation' ? 'block' : 'hidden'}`}>
+            <ConstellationWorkspace />
+          </div>
+          <div className={`w-full h-full ${activeWorkspace === 'studio' ? 'block' : 'hidden'}`}>
+            <StudioWorkspace />
+          </div>
+        </main>
 
-      {/* Theme Studio Modal */}
-      <ThemeStudioModal />
+        {/* Theme Studio Modal */}
+        <ThemeStudioModal />
 
-      {/* Model Context Protocol (AI Connection) Modal */}
-      <McpConnectionModal />
+        {/* Model Context Protocol (AI Connection) Modal */}
+        <McpConnectionModal />
 
-      {/* Vault: Reusable Measure Catalog Drawer & Editor Modal */}
-      <MeasureCatalogDrawer />
-      <MeasureEditorModal />
+        {/* Vault: Reusable Measure Catalog Drawer & Editor Modal */}
+        <MeasureCatalogDrawer />
+        <MeasureEditorModal />
 
-      {/* Global Interactive Feedback Toast */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border-hover)] text-[var(--plx-text)] shadow-2xl text-xs font-mono animate-in fade-in slide-in-from-bottom-2 duration-150">
-          <Sparkles className="w-4 h-4 text-[var(--prism-primary)] shrink-0" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-    </div>
+        {/* Global Interactive Feedback Toast */}
+        {toastMessage && (
+          <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border-hover)] text-[var(--plx-text)] shadow-2xl text-xs font-mono animate-in fade-in slide-in-from-bottom-2 duration-150">
+            <Sparkles className="w-4 h-4 text-[var(--prism-primary)] shrink-0" />
+            <span>{toastMessage}</span>
+          </div>
+        )}
+      </div>
+    </AppErrorBoundary>
   );
 };
 

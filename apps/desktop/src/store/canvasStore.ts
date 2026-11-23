@@ -2,6 +2,17 @@ import { create } from 'zustand';
 import { WidgetBounds, WidgetConfig, CanvasPage } from '../components/canvas/canvasTypes';
 import { useMeasureStore } from './measureStore';
 import { useCatalogStore } from './catalogStore';
+import {
+  createHistoryStack,
+  pushHistorySnapshot,
+  undoHistory,
+  redoHistory,
+} from './canvasHistoryLogic';
+import {
+  toggleSelect,
+  duplicateWidgets,
+  removeWidgets,
+} from './canvasSelectionLogic';
 
 export const DEFAULT_WIDGETS: WidgetBounds[] = [
   {
@@ -84,9 +95,17 @@ interface CanvasState {
   activePageId: string;
   widgets: WidgetBounds[];
   selectedId: string | null;
+  selectedIds: string[];
   configModalWidgetId: string | null;
   pan: { x: number; y: number };
   zoom: number;
+
+  // History & Undo / Redo
+  canUndo: boolean;
+  canRedo: boolean;
+  undo: () => boolean;
+  redo: () => boolean;
+  recordSnapshot: () => void;
 
   setWidgets: (updater: WidgetBounds[] | ((prev: WidgetBounds[]) => WidgetBounds[])) => void;
   updateWidgetPosition: (id: string, x: number, y: number) => void;
@@ -94,6 +113,12 @@ interface CanvasState {
   updateWidgetConfig: (id: string, config: Partial<WidgetConfig>) => void;
   updateWidgetTitle: (id: string, title: string) => void;
   setSelectedId: (id: string | null) => void;
+  setSelectedIds: (ids: string[]) => void;
+  toggleSelectWidget: (id: string, isMulti?: boolean, preserveIfSelected?: boolean) => void;
+  clearSelection: () => void;
+  moveWidgets: (positions: Record<string, { x: number; y: number }>) => void;
+  duplicateSelectedWidgets: () => string[];
+  removeSelectedWidgets: () => void;
   setConfigModalWidgetId: (id: string | null) => void;
   addWidget: (preset?: Partial<WidgetBounds>) => string;
   setPan: (updater: { x: number; y: number } | ((prev: { x: number; y: number }) => { x: number; y: number })) => void;
@@ -201,14 +226,71 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     }
   };
 
+  const historyStack = createHistoryStack<WidgetBounds[]>(40);
+
+  const pushSnapshot = (widgets: WidgetBounds[]) => {
+    const pushed = pushHistorySnapshot(historyStack, widgets);
+    if (pushed) {
+      set({ canUndo: historyStack.past.length > 0, canRedo: false });
+    }
+  };
+
   return {
     pages: initialPages,
     activePageId: initialActivePageId,
     widgets: activePage.widgets,
     selectedId: null,
+    selectedIds: [],
     configModalWidgetId: null,
     pan: activePage.pan || { x: 0, y: 0 },
     zoom: activePage.zoom || 1.0,
+
+    canUndo: false,
+    canRedo: false,
+
+    recordSnapshot: () => {
+      pushSnapshot(get().widgets);
+    },
+
+    undo: () => {
+      const res = undoHistory(historyStack, get().widgets);
+      if (!res) return false;
+
+      const activeId = get().activePageId;
+      const updatedPages = get().pages.map((p) =>
+        p.id === activeId ? { ...p, widgets: res.newState } : p
+      );
+
+      set({
+        widgets: res.newState,
+        pages: updatedPages,
+        canUndo: res.canUndo,
+        canRedo: res.canRedo,
+      });
+
+      persistState(updatedPages, activeId, res.newState, get().pan, get().zoom);
+      return true;
+    },
+
+    redo: () => {
+      const res = redoHistory(historyStack, get().widgets);
+      if (!res) return false;
+
+      const activeId = get().activePageId;
+      const updatedPages = get().pages.map((p) =>
+        p.id === activeId ? { ...p, widgets: res.newState } : p
+      );
+
+      set({
+        widgets: res.newState,
+        pages: updatedPages,
+        canUndo: res.canUndo,
+        canRedo: res.canRedo,
+      });
+
+      persistState(updatedPages, activeId, res.newState, get().pan, get().zoom);
+      return true;
+    },
 
     setConfigModalWidgetId: (id) => set({ configModalWidgetId: id }),
 
@@ -232,6 +314,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
         pan: { x: 0, y: 0 },
         zoom: 1.0,
         selectedId: null,
+        selectedIds: [],
       });
       persistState(updatedPages, newId, [], { x: 0, y: 0 }, 1.0);
       return newId;
@@ -251,6 +334,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
         pan: targetPan,
         zoom: targetZoom,
         selectedId: null,
+        selectedIds: [],
       });
       persistState(state.pages, id, targetPage.widgets, targetPan, targetZoom);
     },
@@ -294,6 +378,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
         pan: newPage.pan,
         zoom: newPage.zoom,
         selectedId: null,
+        selectedIds: [],
       });
       persistState(updatedPages, newId, clonedWidgets, newPage.pan, newPage.zoom);
       return newId;
@@ -330,6 +415,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
         pan: activePan,
         zoom: activeZoom,
         selectedId: null,
+        selectedIds: [],
       });
       persistState(updatedPages, nextActiveId, activeWidgets, activePan, activeZoom);
     },
@@ -349,6 +435,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
 
     addWidget: (preset) => {
       const state = get();
+      pushSnapshot(state.widgets);
       const newId = preset?.id || `widget-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const index = state.widgets.length;
       const newWidget: WidgetBounds = {
@@ -390,6 +477,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     },
 
     setWidgets: (updater) => {
+      pushSnapshot(get().widgets);
       set((state) => {
         const newWidgets = typeof updater === 'function' ? updater(state.widgets) : updater;
         const updatedPages = state.pages.map((p) =>
@@ -412,6 +500,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     },
 
     updateWidgetBounds: (id, width, height, x, y) => {
+      pushSnapshot(get().widgets);
       set((state) => {
         const newWidgets = state.widgets.map((w) => (w.id === id ? { ...w, width, height, x, y } : w));
         const updatedPages = state.pages.map((p) =>
@@ -423,6 +512,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     },
 
     updateWidgetConfig: (id, configUpdate) => {
+      pushSnapshot(get().widgets);
       set((state) => {
         const newWidgets = state.widgets.map((w) => {
           if (w.id !== id) return w;
@@ -447,6 +537,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     },
 
     updateWidgetTitle: (id, title) => {
+      pushSnapshot(get().widgets);
       set((state) => {
         const newWidgets = state.widgets.map((w) => (w.id === id ? { ...w, title } : w));
         const updatedPages = state.pages.map((p) =>
@@ -457,7 +548,105 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       });
     },
 
-    setSelectedId: (id) => set({ selectedId: id }),
+    setSelectedId: (id) =>
+      set({
+        selectedId: id,
+        selectedIds: id ? [id] : [],
+      }),
+
+    setSelectedIds: (ids) =>
+      set({
+        selectedIds: ids,
+        selectedId: ids[0] || null,
+      }),
+
+    toggleSelectWidget: (id, isMulti = false, preserveIfSelected = false) => {
+      const state = get();
+      if (preserveIfSelected && state.selectedIds.includes(id)) {
+        return;
+      }
+      const updated = toggleSelect(state.selectedIds, id, isMulti);
+      set({
+        selectedIds: updated,
+        selectedId: updated[0] || null,
+      });
+    },
+
+    clearSelection: () =>
+      set({
+        selectedId: null,
+        selectedIds: [],
+      }),
+
+    moveWidgets: (positions) => {
+      set((state) => {
+        const updatedWidgets = state.widgets.map((w) => {
+          const newPos = positions[w.id];
+          if (newPos) {
+            return { ...w, x: newPos.x, y: newPos.y };
+          }
+          return w;
+        });
+        const updatedPages = state.pages.map((p) =>
+          p.id === state.activePageId ? { ...p, widgets: updatedWidgets } : p
+        );
+        persistState(updatedPages, state.activePageId, updatedWidgets, state.pan, state.zoom);
+        return { widgets: updatedWidgets, pages: updatedPages };
+      });
+    },
+
+    duplicateSelectedWidgets: () => {
+      const state = get();
+      const targetIds =
+        state.selectedIds.length > 0
+          ? state.selectedIds
+          : state.selectedId
+          ? [state.selectedId]
+          : [];
+      if (targetIds.length === 0) return [];
+
+      pushSnapshot(state.widgets);
+
+      const { updatedWidgets, newSelectedIds } = duplicateWidgets(state.widgets, targetIds, 40);
+      const updatedPages = state.pages.map((p) =>
+        p.id === state.activePageId ? { ...p, widgets: updatedWidgets } : p
+      );
+
+      set({
+        widgets: updatedWidgets,
+        pages: updatedPages,
+        selectedIds: newSelectedIds,
+        selectedId: newSelectedIds[0] || null,
+      });
+      persistState(updatedPages, state.activePageId, updatedWidgets, state.pan, state.zoom);
+      return newSelectedIds;
+    },
+
+    removeSelectedWidgets: () => {
+      const state = get();
+      const targetIds =
+        state.selectedIds.length > 0
+          ? state.selectedIds
+          : state.selectedId
+          ? [state.selectedId]
+          : [];
+      if (targetIds.length === 0) return;
+
+      pushSnapshot(state.widgets);
+
+      const { updatedWidgets } = removeWidgets(state.widgets, targetIds);
+      const updatedPages = state.pages.map((p) =>
+        p.id === state.activePageId ? { ...p, widgets: updatedWidgets } : p
+      );
+
+      set({
+        widgets: updatedWidgets,
+        pages: updatedPages,
+        selectedIds: [],
+        selectedId: null,
+      });
+      persistState(updatedPages, state.activePageId, updatedWidgets, state.pan, state.zoom);
+    },
 
     setPan: (updater) => {
       set((state) => {
@@ -495,6 +684,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     duplicateWidget: (id) => {
       const widget = get().widgets.find((w) => w.id === id);
       if (!widget) return null;
+      pushSnapshot(get().widgets);
 
       const newId = `widget-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const duplicated: WidgetBounds = {
@@ -512,28 +702,32 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
           p.id === state.activePageId ? { ...p, widgets: newWidgets } : p
         );
         persistState(updatedPages, state.activePageId, newWidgets, state.pan, state.zoom);
-        return { widgets: newWidgets, pages: updatedPages, selectedId: newId };
+        return { widgets: newWidgets, pages: updatedPages, selectedId: newId, selectedIds: [newId] };
       });
 
       return newId;
     },
 
     removeWidget: (id) => {
+      pushSnapshot(get().widgets);
       set((state) => {
         const newWidgets = state.widgets.filter((w) => w.id !== id);
         const updatedPages = state.pages.map((p) =>
           p.id === state.activePageId ? { ...p, widgets: newWidgets } : p
         );
         persistState(updatedPages, state.activePageId, newWidgets, state.pan, state.zoom);
+        const remaining = state.selectedIds.filter((selId) => selId !== id);
         return {
           widgets: newWidgets,
           pages: updatedPages,
-          selectedId: state.selectedId === id ? null : state.selectedId,
+          selectedId: state.selectedId === id ? (remaining[0] || null) : state.selectedId,
+          selectedIds: remaining,
         };
       });
     },
 
     resetCanvas: () => {
+      pushSnapshot(get().widgets);
       // Data-aware reset: inspect loaded tables in the catalog
       const catalog = useCatalogStore.getState();
       const tables = catalog.tables || [];
@@ -571,6 +765,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
             pan: { x: 0, y: 0 },
             zoom: 1.0,
             selectedId: null,
+            selectedIds: [],
           };
         });
         return { tableName: 'fact_tasks' };
@@ -578,6 +773,8 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     },
 
     clearWidgets: () => {
+      pushSnapshot(get().widgets);
+
       set((state) => {
         const updatedPages = state.pages.map((p) =>
           p.id === state.activePageId
@@ -589,6 +786,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
           widgets: [],
           pages: updatedPages,
           selectedId: null,
+          selectedIds: [],
           pan: { x: 0, y: 0 },
           zoom: 1.0,
         };
@@ -814,6 +1012,8 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
         },
       });
 
+      pushSnapshot(get().widgets);
+
       set((state) => {
         const updatedPages = state.pages.map((p) =>
           p.id === state.activePageId
@@ -832,6 +1032,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     },
 
     applyPresetTemplate: (templateId, targetTable) => {
+      pushSnapshot(get().widgets);
       const now = Date.now();
       const defaultTable = targetTable || 'fact_tasks';
 
@@ -1069,6 +1270,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     },
 
     assignMeasureToWidget: (widgetId, measureId) => {
+      pushSnapshot(get().widgets);
       set((state) => {
         const m = measureId ? useMeasureStore.getState().measures[measureId] : undefined;
         const newWidgets = state.widgets.map((w) => {
