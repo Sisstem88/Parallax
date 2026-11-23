@@ -29,14 +29,17 @@ export const MeasureCatalogDrawer: React.FC = () => {
 
   const { setToast } = useThemeStore();
   const [searchQuery, setSearchQuery] = useState('');
-  const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
+  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
   const [presetOpenId, setPresetOpenId] = useState<string | null>(null);
 
   const toggleCategory = (cat: string) => {
-    setCollapsedCategories((prev) => ({
-      ...prev,
-      [cat]: !prev[cat],
-    }));
+    setExpandedCategories((prev) => {
+      const isCurrentlyExpanded = searchQuery.trim() ? prev[cat] !== false : !!prev[cat];
+      return {
+        ...prev,
+        [cat]: !isCurrentlyExpanded,
+      };
+    });
   };
 
   const measureList = useMemo(() => Object.values(measures), [measures]);
@@ -122,20 +125,24 @@ export const MeasureCatalogDrawer: React.FC = () => {
           </div>
         ) : (
           categories.map(([category, items]) => {
-            const isCollapsed = collapsedCategories[category];
+            const isExpanded = searchQuery.trim()
+              ? expandedCategories[category] !== false
+              : !!expandedCategories[category];
 
             return (
               <div key={category} className="rounded-xl border border-[var(--plx-border)] bg-[var(--plx-card)]/30 overflow-hidden">
                 {/* Category Folder Header */}
                 <div
                   onClick={() => toggleCategory(category)}
-                  className="px-3 py-2 bg-[var(--plx-card)]/60 hover:bg-[var(--plx-card)] flex items-center justify-between cursor-pointer transition-colors border-b border-[var(--plx-border)]/50"
+                  className={`px-3 py-2 bg-[var(--plx-card)]/60 hover:bg-[var(--plx-card)] flex items-center justify-between cursor-pointer transition-colors ${
+                    isExpanded ? 'border-b border-[var(--plx-border)]/50' : ''
+                  }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    {isCollapsed ? (
-                      <ChevronRight className="w-3.5 h-3.5 text-[var(--plx-text-muted)] shrink-0" />
-                    ) : (
+                    {isExpanded ? (
                       <ChevronDown className="w-3.5 h-3.5 text-[var(--prism-primary)] shrink-0" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 text-[var(--plx-text-muted)] shrink-0" />
                     )}
                     <span className="font-semibold text-xs text-[var(--plx-text)] truncate">
                       {category}
@@ -147,7 +154,7 @@ export const MeasureCatalogDrawer: React.FC = () => {
                 </div>
 
                 {/* Category Measure Items */}
-                {!isCollapsed && (
+                {isExpanded && (
                   <div className="p-1.5 space-y-1.5">
                     {items.map((measure) => {
                       const isSql = measure.type === 'sql';
