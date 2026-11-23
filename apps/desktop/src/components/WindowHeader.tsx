@@ -779,10 +779,9 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
 
           {isProjectMenuOpen && (
             <div className="absolute right-0 top-full mt-2 w-64 p-1.5 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl z-50 flex flex-col gap-0.5 font-mono text-xs animate-in fade-in zoom-in-95 duration-100">
-              {/* Header: Project Name */}
-              <div className="px-2.5 py-1 text-[10px] uppercase font-bold text-[var(--plx-text-muted)] tracking-wider flex items-center justify-between border-b border-[var(--plx-border)]/40 pb-1.5 mb-0.5">
-                <span>Project</span>
-                <span className="text-[10px] font-mono text-[var(--prism-primary)] font-normal truncate max-w-[130px]">{projectName}.plx</span>
+              {/* Section: Project */}
+              <div className="px-2.5 py-1 text-[9px] uppercase font-bold text-[var(--plx-text-muted)] tracking-wider opacity-70">
+                Project
               </div>
 
               {/* Quick Save */}
