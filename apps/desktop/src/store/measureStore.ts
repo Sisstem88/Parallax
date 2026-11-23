@@ -73,7 +73,7 @@ const INITIAL_MEASURES: Record<string, MetricDefinition> = {
   m_completion_ratio: {
     id: 'm_completion_ratio',
     name: 'Completion Ratio',
-    category: 'Agile Velocity',
+    category: 'Apogee Tasks & Sprints',
     type: 'sql',
     baseTable: 'fact_tasks',
     sqlExpression: "ROUND(COUNT(CASE WHEN status = 'DONE' THEN 1 END)::FLOAT / NULLIF(COUNT(task_id), 0) * 100, 1)",
@@ -83,51 +83,10 @@ const INITIAL_MEASURES: Record<string, MetricDefinition> = {
     },
     description: 'Percentage of total sprint telemetry tasks fully completed and verified.',
   },
-  m_orbital_velocity: {
-    id: 'm_orbital_velocity',
-    name: 'Orbital Velocity',
-    category: 'Agile Velocity',
-    type: 'sql',
-    baseTable: 'fact_tasks',
-    sqlExpression: 'ROUND(SUM(burn_rate) / NULLIF(COUNT(DISTINCT date_key), 0), 1)',
-    format: {
-      type: 'number',
-      precision: 1,
-    },
-    description: 'Average points burned per active cycle across all orbits.',
-  },
-  m_blocker_drag: {
-    id: 'm_blocker_drag',
-    name: 'Gravitational Blocker Drag',
-    category: 'Operations',
-    type: 'visual',
-    baseTable: 'fact_tasks',
-    column: 'burn_rate',
-    aggregation: 'SUM',
-    sliceCondition: "status = 'BLOCKED'",
-    format: {
-      type: 'number',
-      precision: 1,
-    },
-    description: 'Total velocity points trapped in blocked or unresolved states.',
-  },
-  m_core_focus: {
-    id: 'm_core_focus',
-    name: 'Core Focus Allocation',
-    category: 'Operations',
-    type: 'sql',
-    baseTable: 'fact_tasks',
-    sqlExpression: "ROUND(COUNT(CASE WHEN orbit_level = 'Core' THEN 1 END)::FLOAT / NULLIF(COUNT(task_id), 0) * 100, 1)",
-    format: {
-      type: 'percentage',
-      precision: 1,
-    },
-    description: 'Proportion of mission workload committed to Core orbit priorities.',
-  },
   m_total_burn: {
     id: 'm_total_burn',
     name: 'Total Mission Burn',
-    category: 'Operations',
+    category: 'Apogee Tasks & Sprints',
     type: 'visual',
     baseTable: 'fact_tasks',
     column: 'burn_rate',
@@ -141,7 +100,7 @@ const INITIAL_MEASURES: Record<string, MetricDefinition> = {
   m_critical_count: {
     id: 'm_critical_count',
     name: 'P1 Critical Incidents',
-    category: 'Operations',
+    category: 'Apogee Tasks & Sprints',
     type: 'visual',
     baseTable: 'fact_tasks',
     column: 'task_id',
@@ -152,6 +111,75 @@ const INITIAL_MEASURES: Record<string, MetricDefinition> = {
       precision: 0,
     },
     description: 'Number of priority 1 orbital telemetry anomalies detected.',
+  },
+  m_orbital_velocity: {
+    id: 'm_orbital_velocity',
+    name: 'Orbital Velocity',
+    category: 'Apogee Orbits & Focus',
+    type: 'sql',
+    baseTable: 'fact_tasks',
+    sqlExpression: 'ROUND(SUM(burn_rate) / NULLIF(COUNT(DISTINCT date_key), 0), 1)',
+    format: {
+      type: 'number',
+      precision: 1,
+    },
+    description: 'Average points burned per active cycle across all orbits.',
+  },
+  m_core_focus: {
+    id: 'm_core_focus',
+    name: 'Core Focus Allocation',
+    category: 'Apogee Orbits & Focus',
+    type: 'sql',
+    baseTable: 'fact_tasks',
+    sqlExpression: "ROUND(COUNT(CASE WHEN orbit_level = 'Core' THEN 1 END)::FLOAT / NULLIF(COUNT(task_id), 0) * 100, 1)",
+    format: {
+      type: 'percentage',
+      precision: 1,
+    },
+    description: 'Proportion of mission workload committed to Core orbit priorities.',
+  },
+  m_blocker_drag: {
+    id: 'm_blocker_drag',
+    name: 'Gravitational Blocker Drag',
+    category: 'Apogee Orbits & Focus',
+    type: 'visual',
+    baseTable: 'fact_tasks',
+    column: 'burn_rate',
+    aggregation: 'SUM',
+    sliceCondition: "status = 'BLOCKED'",
+    format: {
+      type: 'number',
+      precision: 1,
+    },
+    description: 'Total velocity points trapped in blocked or unresolved states.',
+  },
+  m_active_cores: {
+    id: 'm_active_cores',
+    name: 'Active Strategic Cores',
+    category: 'Apogee Cores & Projects',
+    type: 'visual',
+    baseTable: 'dim_projects',
+    column: 'project_id',
+    aggregation: 'COUNT',
+    format: {
+      type: 'number',
+      precision: 0,
+    },
+    description: 'Number of active operational cores and mission projects.',
+  },
+  m_target_velocity: {
+    id: 'm_target_velocity',
+    name: 'Target Velocity Budget',
+    category: 'Apogee Cores & Projects',
+    type: 'visual',
+    baseTable: 'dim_projects',
+    column: 'target_velocity',
+    aggregation: 'SUM',
+    format: {
+      type: 'number',
+      precision: 1,
+    },
+    description: 'Total planned velocity across strategic core objectives.',
   },
 };
 
@@ -421,10 +449,28 @@ export const useMeasureStore = create<MeasureCatalogState>()(
       },
     }),
     {
-      name: 'parallax_measure_vault_v1',
+      name: 'parallax_measure_vault_v2',
+      version: 2,
       partialize: (state) => ({
         measures: state.measures,
       }),
+      migrate: (persistedState: any, version: number) => {
+        if (version < 2 && persistedState?.measures) {
+          const measures = { ...persistedState.measures };
+          for (const key of Object.keys(measures)) {
+            if (measures[key].category === 'Agile Velocity') {
+              measures[key].category = 'Apogee Tasks & Sprints';
+            } else if (measures[key].category === 'Operations') {
+              measures[key].category = 'Apogee Orbits & Focus';
+            }
+          }
+          return {
+            ...persistedState,
+            measures: { ...INITIAL_MEASURES, ...measures },
+          };
+        }
+        return persistedState;
+      },
     }
   )
 );

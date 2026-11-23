@@ -761,26 +761,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
           </div>
         )}
 
-        {/* AI MCP Bridge Status Pill */}
-        <button
-          onClick={() => setMcpModalOpen(true)}
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-mono transition-all cursor-pointer ${
-            isMcpConnected
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 shadow-[0_0_10px_rgba(16,185,129,0.15)]'
-              : 'bg-[var(--plx-card)] border-[var(--plx-border)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:border-[var(--plx-border-hover)]'
-          }`}
-          title="Parallax AI Bridge (MCP) - Connect Claude, Antigravity, or Cursor to control Parallax"
-        >
-          <Bot className={`w-3.5 h-3.5 shrink-0 ${isMcpConnected ? 'text-emerald-400' : 'text-[var(--prism-primary)]'}`} />
-          <span className="hidden sm:inline font-sans text-xs font-medium">AI Bridge</span>
-          <span
-            className={`w-1.5 h-1.5 rounded-full ${
-              isMcpConnected ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'
-            }`}
-          />
-        </button>
-
-        {/* Unified Project & Workspace Menu (Consolidates Project, Open Data, Vault, Export, Theme) */}
+        {/* Unified Project & Workspace Menu (Consolidates Project, Open Data, Vault, Export, Theme, AI Bridge) */}
         <div ref={projectMenuRef} className="relative">
           <button
             onClick={() => setIsProjectMenuOpen((prev) => !prev)}
@@ -797,11 +778,11 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
           </button>
 
           {isProjectMenuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-72 p-2 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl z-50 flex flex-col gap-1 font-mono text-xs animate-in fade-in zoom-in-95 duration-100">
+            <div className="absolute right-0 top-full mt-2 w-64 p-1.5 rounded-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl z-50 flex flex-col gap-0.5 font-mono text-xs animate-in fade-in zoom-in-95 duration-100">
               {/* Header: Project Name */}
-              <div className="px-2 py-1 text-[10px] uppercase font-bold text-[var(--plx-text-muted)] tracking-wider flex items-center justify-between">
-                <span>Parallax Project</span>
-                <span className="text-[9px] font-normal text-[var(--prism-primary)]">{projectName}.plx</span>
+              <div className="px-2.5 py-1 text-[10px] uppercase font-bold text-[var(--plx-text-muted)] tracking-wider flex items-center justify-between border-b border-[var(--plx-border)]/40 pb-1.5 mb-0.5">
+                <span>Project</span>
+                <span className="text-[10px] font-mono text-[var(--prism-primary)] font-normal truncate max-w-[130px]">{projectName}.plx</span>
               </div>
 
               {/* Quick Save */}
@@ -810,14 +791,11 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                   handleQuickSave();
                   setIsProjectMenuOpen(false);
                 }}
-                className="flex items-center justify-between p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+                className="flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group text-xs"
               >
-                <div className="flex items-center gap-2">
-                  <Save className="w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
-                  <div>
-                    <div className="font-semibold text-xs text-[var(--plx-text)]">Save Project</div>
-                    <div className="text-[10px] text-[var(--plx-text-muted)]">Save {projectName}.plx</div>
-                  </div>
+                <div className="flex items-center gap-2.5">
+                  <Save className="w-3.5 h-3.5 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
+                  <span>Save Project</span>
                 </div>
                 <span className="text-[10px] text-[var(--plx-text-muted)] opacity-60">Ctrl+S</span>
               </button>
@@ -828,13 +806,10 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                   setIsProjectMenuOpen(false);
                   setIsSaveProjectModalOpen(true);
                 }}
-                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+                className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group text-xs"
               >
-                <FileCode className="w-4 h-4 text-[var(--prism-secondary)] shrink-0 group-hover:scale-110 transition-transform" />
-                <div>
-                  <div className="font-semibold text-xs text-[var(--plx-text)]">Save Project As...</div>
-                  <div className="text-[10px] text-[var(--plx-text-muted)]">Custom name & package preview</div>
-                </div>
+                <FileCode className="w-3.5 h-3.5 text-[var(--prism-secondary)] shrink-0 group-hover:scale-110 transition-transform" />
+                <span>Save Project As...</span>
               </button>
 
               {/* Open Project */}
@@ -843,19 +818,16 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                   setIsProjectMenuOpen(false);
                   handleOpenProject();
                 }}
-                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+                className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group text-xs"
               >
-                <FolderOpen className="w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
-                <div>
-                  <div className="font-semibold text-xs text-[var(--plx-text)]">Open Project (.plx)</div>
-                  <div className="text-[10px] text-[var(--plx-text-muted)]">Load dashboard, models & data</div>
-                </div>
+                <FolderOpen className="w-3.5 h-3.5 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
+                <span>Open Project (.plx)</span>
               </button>
 
               <div className="my-1 border-t border-[var(--plx-border)]/50" />
 
               {/* Section: Data & Deliverables */}
-              <div className="px-2 py-1 text-[10px] uppercase font-bold text-[var(--plx-text-muted)] tracking-wider">
+              <div className="px-2.5 py-0.5 text-[9px] uppercase font-bold text-[var(--plx-text-muted)] tracking-wider opacity-70">
                 Data & Deliverables
               </div>
 
@@ -865,13 +837,10 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                   setIsProjectMenuOpen(false);
                   handleOpenFile();
                 }}
-                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+                className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group text-xs"
               >
-                <FolderOpen className="w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
-                <div>
-                  <div className="font-semibold text-xs text-[var(--plx-text)]">Open Data File...</div>
-                  <div className="text-[10px] text-[var(--plx-text-muted)]">.csv, .parquet, .xlsx, .sqlite</div>
-                </div>
+                <FolderOpen className="w-3.5 h-3.5 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
+                <span>Open Data File...</span>
               </button>
 
               {/* Sync Apogee Workspace */}
@@ -881,13 +850,10 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                   handleSyncApogee();
                 }}
                 disabled={isSyncingApogee}
-                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+                className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group text-xs"
               >
-                <Compass className={`w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform ${isSyncingApogee ? 'animate-spin' : ''}`} />
-                <div>
-                  <div className="font-semibold text-xs text-[var(--plx-text)]">Sync Apogee Workspace...</div>
-                  <div className="text-[10px] text-[var(--plx-text-muted)]">Direct import .apogee workspace</div>
-                </div>
+                <Compass className={`w-3.5 h-3.5 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform ${isSyncingApogee ? 'animate-spin' : ''}`} />
+                <span>Sync Apogee Workspace...</span>
               </button>
 
               {/* Export Deliverable */}
@@ -896,19 +862,16 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                   setIsProjectMenuOpen(false);
                   handleExport();
                 }}
-                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+                className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group text-xs"
               >
-                <Download className="w-4 h-4 text-[var(--prism-secondary)] shrink-0 group-hover:scale-110 transition-transform" />
-                <div>
-                  <div className="font-semibold text-xs text-[var(--plx-text)]">Export Deliverable...</div>
-                  <div className="text-[10px] text-[var(--plx-text-muted)]">PDF, Excel, Standalone HTML, PNG</div>
-                </div>
+                <Download className="w-3.5 h-3.5 text-[var(--prism-secondary)] shrink-0 group-hover:scale-110 transition-transform" />
+                <span>Export Deliverable...</span>
               </button>
 
               <div className="my-1 border-t border-[var(--plx-border)]/50" />
 
               {/* Section: Workspace Tools */}
-              <div className="px-2 py-1 text-[10px] uppercase font-bold text-[var(--plx-text-muted)] tracking-wider">
+              <div className="px-2.5 py-0.5 text-[9px] uppercase font-bold text-[var(--plx-text-muted)] tracking-wider opacity-70">
                 Workspace Tools
               </div>
 
@@ -918,16 +881,13 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                   setIsProjectMenuOpen(false);
                   setDrawerOpen(true);
                 }}
-                className="flex items-center justify-between p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+                className="flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group text-xs"
               >
-                <div className="flex items-center gap-2">
-                  <Calculator className="w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
-                  <div>
-                    <div className="font-semibold text-xs text-[var(--plx-text)]">Vault</div>
-                    <div className="text-[10px] text-[var(--plx-text-muted)]">Metric & measure catalog</div>
-                  </div>
+                <div className="flex items-center gap-2.5">
+                  <Calculator className="w-3.5 h-3.5 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
+                  <span>Vault</span>
                 </div>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--plx-surface)] border border-[var(--plx-border)] text-[var(--prism-primary)] font-bold">
+                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[var(--plx-card)] border border-[var(--plx-border)] text-[var(--prism-primary)] font-bold">
                   {Object.keys(measures).length}
                 </span>
               </button>
@@ -938,17 +898,14 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                   setIsProjectMenuOpen(false);
                   openThemeStudio();
                 }}
-                className="flex items-center justify-between p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+                className="flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group text-xs"
               >
-                <div className="flex items-center gap-2">
-                  <Palette className="w-4 h-4 text-[var(--prism-secondary)] shrink-0 group-hover:scale-110 transition-transform" />
-                  <div>
-                    <div className="font-semibold text-xs text-[var(--plx-text)]">Theme Studio</div>
-                    <div className="text-[10px] text-[var(--plx-text-muted)]">Color palettes & styling</div>
-                  </div>
+                <div className="flex items-center gap-2.5">
+                  <Palette className="w-3.5 h-3.5 text-[var(--prism-secondary)] shrink-0 group-hover:scale-110 transition-transform" />
+                  <span>Theme Studio</span>
                 </div>
                 <span
-                  className="w-3 h-3 rounded-full border border-white/20 shadow-sm"
+                  className="w-2.5 h-2.5 rounded-full border border-white/20 shadow-xs"
                   style={{ backgroundColor: activeTokens['--prism-primary'] || activeTokens['--plx-accent'] }}
                 />
               </button>
@@ -959,20 +916,17 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                   setIsProjectMenuOpen(false);
                   setMcpModalOpen(true);
                 }}
-                className="flex items-center justify-between p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group"
+                className="flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--plx-text)] transition-colors cursor-pointer group text-xs"
               >
-                <div className="flex items-center gap-2">
-                  <Bot className="w-4 h-4 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
-                  <div>
-                    <div className="font-semibold text-xs text-[var(--plx-text)]">Connect to AI (MCP)</div>
-                    <div className="text-[10px] text-[var(--plx-text-muted)]">Claude, Antigravity, Cursor bridge</div>
-                  </div>
+                <div className="flex items-center gap-2.5">
+                  <Bot className="w-3.5 h-3.5 text-[var(--prism-primary)] shrink-0 group-hover:scale-110 transition-transform" />
+                  <span>Connect to AI (MCP)</span>
                 </div>
                 <span
-                  className={`text-[9px] font-mono px-1.5 py-0.5 rounded border uppercase font-bold ${
+                  className={`text-[9px] font-mono px-1.5 py-0.2 rounded border uppercase font-bold ${
                     isMcpConnected
                       ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-400'
-                      : 'bg-[var(--plx-surface)] border-[var(--plx-border)] text-[var(--plx-text-muted)]'
+                      : 'bg-[var(--plx-card)] border-[var(--plx-border)] text-[var(--plx-text-muted)]'
                   }`}
                 >
                   {isMcpConnected ? 'Live' : 'Setup'}
@@ -988,38 +942,11 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
                   clearWidgets();
                   setToast('Cleared canvas for blank project.');
                 }}
-                className="flex items-center gap-2 p-2 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--prism-warning)] transition-colors cursor-pointer"
+                className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-[var(--plx-card)] text-left text-[var(--prism-warning)] transition-colors cursor-pointer text-xs"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span className="text-xs">New Blank Project</span>
+                <span>New Blank Project</span>
               </button>
-
-              <div className="my-1 border-t border-[var(--plx-border)]/50" />
-
-              {/* Engine Architecture & Offline Status Telemetry */}
-              <div
-                data-testid={engineStats?.is64Bit ? 'engine-badge-native' : 'engine-badge-wasm'}
-                className="px-2.5 py-1.5 rounded-lg bg-[var(--plx-card)]/60 flex items-center justify-between text-[10px] font-mono text-[var(--plx-text-muted)]"
-                title={
-                  engineStats?.is64Bit
-                    ? `Native 64-bit DuckDB Rust Engine (Multi-Threaded: ${engineStats.threads ?? 4} threads, Memory Limit: ${engineStats.memoryLimit ?? 'Host RAM'})`
-                    : `In-Process DuckDB-WASM OLAP Engine • 100% Offline with Zero Network Egress`
-                }
-              >
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      engineStats?.is64Bit ? 'bg-[var(--prism-primary)]' : 'bg-[var(--prism-success)]'
-                    } animate-pulse`}
-                  />
-                  <span className="font-semibold text-[var(--plx-text)]">
-                    {engineStats?.is64Bit ? 'Native 64-Bit DuckDB' : 'Offline DuckDB WASM'}
-                  </span>
-                </div>
-                <span className="opacity-70 font-mono text-[9px] uppercase tracking-wider">
-                  {engineStats?.version ? `v${engineStats.version}` : '100% Local'}
-                </span>
-              </div>
             </div>
           )}
         </div>
