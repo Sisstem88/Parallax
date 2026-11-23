@@ -285,6 +285,17 @@ export class ParallaxEngine {
   }
 
   /**
+   * Reads a file buffer from DuckDB virtual filesystem.
+   */
+  public async copyFileToBuffer(fileName: string): Promise<Uint8Array> {
+    await this.init();
+    if (this.db && typeof this.db.copyFileToBuffer === 'function') {
+      return await this.db.copyFileToBuffer(fileName);
+    }
+    throw new Error('copyFileToBuffer is not supported in this runtime.');
+  }
+
+  /**
    * Registers a Parquet file buffer as a DuckDB table.
    */
   public async registerParquetBuffer(tableName: string, buffer: Uint8Array): Promise<void> {

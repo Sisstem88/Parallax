@@ -25,4 +25,5 @@ pnpm-debug.log*
 Thumbs.db
 *.swp
 *.swo
+*.parquet
 

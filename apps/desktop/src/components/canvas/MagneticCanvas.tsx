@@ -11,7 +11,6 @@ import {
   Activity,
   Table,
   Filter,
-  X,
   Compass,
   Calendar,
   Bookmark,
@@ -20,6 +19,7 @@ import {
   Layers,
   Copy,
   Trash2,
+  Magnet,
 } from 'lucide-react';
 import { isIntersecting, calculateGroupMove } from '../../store/canvasSelectionLogic';
 import { OrbitalRadarWidget } from '../widgets/OrbitalRadarWidget';
@@ -33,12 +33,12 @@ import { PivotMatrixWidget } from '../widgets/PivotMatrixWidget';
 import { StudioTextBoxWidget } from '../widgets/editorial/StudioTextBoxWidget';
 import { StudioCalloutWidget } from '../widgets/editorial/StudioCalloutWidget';
 import { StudioDividerWidget } from '../widgets/editorial/StudioDividerWidget';
+import { GlobalFilterBar } from './GlobalFilterBar';
 import { CanvasPageTabBar } from './CanvasPageTabBar';
 import { FirstRunWelcomeOverlay } from '../onboarding/FirstRunWelcomeOverlay';
 import { useThemeStore } from '../../store/themeStore';
 import { useCanvasStore, DEFAULT_WIDGETS } from '../../store/canvasStore';
 import { useCatalogStore } from '../../store/catalogStore';
-import { useFilterStore } from '../../store/filterStore';
 import { useMeasureStore } from '../../store/measureStore';
 
 export interface MagneticCanvasProps {
@@ -50,7 +50,6 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
 }) => {
   const { setToast } = useThemeStore();
   const { tables } = useCatalogStore();
-  const { activeFilters, clearFilter, clearAllFilters } = useFilterStore();
   const { measures } = useMeasureStore();
 
   const {
@@ -99,6 +98,8 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
   const [isAltPressed, setIsAltPressed] = useState(false);
   const [isSpacePressed, setIsSpacePressed] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
+  const [isSnapEnabled, setIsSnapEnabled] = useState(true);
+  const [isZoomMenuOpen, setIsZoomMenuOpen] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const panStartRef = useRef<{ mouseX: number; mouseY: number; panX: number; panY: number }>({
@@ -170,6 +171,19 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
             const clones = duplicateSelectedWidgets();
             setToast(`Duplicated ${clones.length} ${clones.length === 1 ? 'card' : 'cards'}`);
           }
+        } else if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) {
+          e.preventDefault();
+          setZoom((prev) => Math.min(2.0, Math.round((prev + 0.1) * 10) / 10));
+        } else if ((e.ctrlKey || e.metaKey) && (e.key === '-' || e.key === '_')) {
+          e.preventDefault();
+          setZoom((prev) => Math.max(0.4, Math.round((prev - 0.1) * 10) / 10));
+        } else if ((e.ctrlKey || e.metaKey) && e.key === '0') {
+          e.preventDefault();
+          setZoom(1.0);
+          setPan({ x: 0, y: 0 });
+        } else if (e.shiftKey && (e.key === '!' || e.key === '1')) {
+          e.preventDefault();
+          handleZoomToFit();
         }
       }
     };
@@ -358,7 +372,7 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
         proposedY,
         activeWidget,
         stationary,
-        isAltPressed
+        !isSnapEnabled || isAltPressed
       );
 
       setGuides(snapResult.guides);
@@ -377,7 +391,7 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
         updateWidgetPosition(activeWidget.id, snapResult.snappedX, snapResult.snappedY);
       }
     },
-    [widgets, computeSnap, isAltPressed, updateWidgetPosition, moveWidgets]
+    [widgets, computeSnap, isAltPressed, isSnapEnabled, updateWidgetPosition, moveWidgets]
   );
 
   const handleWidgetDragEnd = useCallback(() => {
@@ -683,43 +697,8 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
         )}
       </div>
 
-      {/* Active Cross-Filters Top Banner */}
-      {Object.keys(activeFilters).length > 0 && (
-        <div className="absolute top-4 left-6 z-40 flex items-center gap-2 p-1.5 px-3 rounded-xl bg-[var(--plx-card)]/90 backdrop-blur-md border border-[var(--prism-primary)]/40 shadow-xl text-xs font-mono animate-in fade-in slide-in-from-top-1 duration-150">
-          <div className="flex items-center gap-1.5 text-[var(--prism-primary)] font-semibold border-r border-[var(--plx-border)] pr-2.5">
-            <Filter className="w-3.5 h-3.5" />
-            <span>Active Filters ({Object.keys(activeFilters).length})</span>
-          </div>
-
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {Object.entries(activeFilters).map(([key, filter]) => (
-              <span
-                key={key}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--prism-primary)]/15 border border-[var(--prism-primary)]/40 text-[var(--prism-primary)] text-[10px]"
-              >
-                <span>{filter.column} = <strong>{filter.values.join(', ')}</strong></span>
-                <button
-                  onClick={() => clearFilter(key)}
-                  className="hover:text-[var(--plx-text)] p-0.5 rounded"
-                  title="Remove Filter"
-                >
-                  <X className="w-2.5 h-2.5" />
-                </button>
-              </span>
-            ))}
-          </div>
-
-          <button
-            onClick={() => {
-              clearAllFilters();
-              setToast('Cleared all active cross-filters');
-            }}
-            className="ml-2 px-2 py-0.5 rounded text-[10px] text-[var(--prism-warning)] hover:bg-[var(--prism-warning)]/15 transition-colors font-semibold"
-          >
-            Clear All
-          </button>
-        </div>
-      )}
+      {/* Global Canvas Filter Bar (Date Slicer + Dimension Filters) */}
+      <GlobalFilterBar />
 
       {/* Floating Multi-Select Action HUD Pill */}
       {selectedIds.length > 1 && (
@@ -776,31 +755,83 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
 
         {/* Right: Docked Zoom & Fit HUD */}
         <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--plx-card)]/80 border border-[var(--plx-border)] shadow-sm shrink-0">
+          {/* Snap Guidelines Toggle */}
+          <button
+            onClick={() => {
+              setIsSnapEnabled((prev) => !prev);
+              setToast(!isSnapEnabled ? 'Magnetic snapping enabled' : 'Magnetic snapping disabled (free movement)');
+            }}
+            title="Toggle Magnetic Snap Guidelines (hold Alt to bypass)"
+            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-mono transition-colors cursor-pointer ${
+              isSnapEnabled
+                ? 'text-[var(--prism-primary)] bg-[var(--prism-primary)]/15 border border-[var(--prism-primary)]/30 font-semibold'
+                : 'text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface)] border border-transparent'
+            }`}
+          >
+            <Magnet className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Snap</span>
+          </button>
+
+          <div className="h-4 w-px bg-[var(--plx-border)] mx-0.5" />
+
           {/* Zoom Out */}
           <button
-            onClick={() => setZoom((prev) => Math.max(0.5, Math.round((prev - 0.1) * 10) / 10))}
-            title="Zoom Out"
+            onClick={() => setZoom((prev) => Math.max(0.4, Math.round((prev - 0.1) * 10) / 10))}
+            title="Zoom Out (Ctrl -)"
             className="p-1 rounded-lg hover:bg-[var(--plx-surface)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors cursor-pointer"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
 
-          {/* Current Zoom Percentage Reset */}
-          <button
-            onClick={() => {
-              setZoom(1.0);
-              setPan({ x: 0, y: 0 });
-            }}
-            title="Reset Zoom to 100%"
-            className="px-2 py-0.5 rounded hover:bg-[var(--plx-surface)] text-xs font-mono font-medium text-[var(--prism-primary)] transition-colors cursor-pointer"
-          >
-            {Math.round(zoom * 100)}%
-          </button>
+          {/* Current Zoom Percentage Reset & Presets Popover */}
+          <div className="relative">
+            <button
+              onClick={() => setIsZoomMenuOpen((prev) => !prev)}
+              title="Zoom Presets (Ctrl 0 to reset)"
+              className="px-2 py-0.5 rounded hover:bg-[var(--plx-surface)] text-xs font-mono font-medium text-[var(--prism-primary)] transition-colors cursor-pointer"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+
+            {isZoomMenuOpen && (
+              <div className="absolute bottom-9 right-0 z-50 w-32 p-1.5 rounded-xl bg-[var(--plx-card)] border border-[var(--plx-border)] shadow-2xl backdrop-blur-md animate-in fade-in flex flex-col gap-0.5 text-xs font-mono">
+                {[0.5, 0.75, 1.0, 1.25, 1.5].map((z) => (
+                  <button
+                    key={z}
+                    onClick={() => {
+                      setZoom(z);
+                      if (z === 1.0) setPan({ x: 0, y: 0 });
+                      setIsZoomMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-2 py-1 rounded transition-colors cursor-pointer flex items-center justify-between ${
+                      Math.abs(zoom - z) < 0.05
+                        ? 'bg-[var(--prism-primary)]/15 text-[var(--prism-primary)] font-bold'
+                        : 'text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface)]'
+                    }`}
+                  >
+                    <span>{Math.round(z * 100)}%</span>
+                    {z === 1.0 && <span className="text-[10px] opacity-60">Reset</span>}
+                  </button>
+                ))}
+                <div className="h-px bg-[var(--plx-border)] my-1" />
+                <button
+                  onClick={() => {
+                    handleZoomToFit();
+                    setIsZoomMenuOpen(false);
+                  }}
+                  className="w-full text-left px-2 py-1 rounded text-[var(--prism-secondary)] hover:bg-[var(--prism-secondary)]/15 transition-colors cursor-pointer font-semibold flex items-center gap-1.5"
+                >
+                  <Maximize className="w-3 h-3" />
+                  <span>Fit to Screen</span>
+                </button>
+              </div>
+            )}
+          </div>
 
           {/* Zoom In */}
           <button
             onClick={() => setZoom((prev) => Math.min(2.0, Math.round((prev + 0.1) * 10) / 10))}
-            title="Zoom In"
+            title="Zoom In (Ctrl +)"
             className="p-1 rounded-lg hover:bg-[var(--plx-surface)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors cursor-pointer"
           >
             <ZoomIn className="w-3.5 h-3.5" />
@@ -811,7 +842,7 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
           {/* Zoom to Fit */}
           <button
             onClick={handleZoomToFit}
-            title="Zoom to Fit All Widgets"
+            title="Zoom to Fit All Widgets (Shift 1)"
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-[var(--plx-surface)] border border-transparent hover:border-[var(--plx-border)] text-xs transition-colors cursor-pointer group"
           >
             <Maximize className="w-3.5 h-3.5 text-[var(--prism-secondary)] group-hover:text-[var(--prism-primary)] transition-colors" />
