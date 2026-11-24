@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="parallax_logo.svg" alt="Parallax Logo" width="160" height="160" />
+<img src="assets/parallax_logo.svg" alt="Parallax Logo" width="160" height="160" />
 
 # Parallax
 ### High-performance, local-first analytical business intelligence & spatial star-schema data studio.
@@ -198,6 +198,16 @@ cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
 # Typecheck the desktop application
 pnpm --filter parallax-desktop exec tsc --noEmit
 ```
+
+---
+
+## 📚 Documentation & Developer Guides
+
+* **[Architecture & Systems Blueprint](docs/ARCHITECTURE.md)**: Deep dive into the dual-engine DuckDB model, IPC, Zustand stores, and spatial canvas engine.
+* **[Contributing Guide](CONTRIBUTING.md)**: Environment setup, development commands, coding conventions, and pull request guidelines.
+* **[Product Specification](docs/SPECIFICATION.md)**: Comprehensive architectural specification and feature requirements.
+* **[Production Roadmap](docs/ROADMAP.md)**: Release milestones and feature rollout schedule.
+* **[Sample Datasets](examples/)**: Ready-to-load example data files (CSV, Parquet, .apogee) for exploration.
 
 ---
 
