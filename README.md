@@ -36,8 +36,8 @@ Parallax is organized into four workspaces:
 3. **The Lens (Build Dashboards)**
    A freeform drag-and-drop canvas with alignment guides, multi-page tabs, cross-filtering across charts, pivot tables, date range sliders, category filters, KPI cards, bar/line/area/donut charts, and data grids.
 
-4. **The Vault (Metrics & Calculations)**
-   Save reusable measures using visual aggregations, standard SQL, or built-in time comparisons (MoM %, YoY %, YTD, rolling averages), and drag them directly onto any chart or KPI card.
+4. **The Studio (Presentations & Branding)**
+   Turn your dashboards into polished, shareable reports. Add narrative text boxes, callout cards, and section dividers, customize logos, color palettes, and footer disclaimers with the Brand Kit, and export branded PDF, PNG, Excel, or interactive HTML reports.
 
 ---
 
