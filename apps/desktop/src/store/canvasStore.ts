@@ -14,7 +14,7 @@ import {
   removeWidgets,
 } from './canvasSelectionLogic';
 
-export const DEFAULT_WIDGETS: WidgetBounds[] = [
+export const APOGEE_TEMPLATE_WIDGETS: WidgetBounds[] = [
   {
     id: 'kpi',
     title: 'Mission Velocity',
@@ -84,6 +84,8 @@ export const DEFAULT_WIDGETS: WidgetBounds[] = [
     },
   },
 ];
+
+export const DEFAULT_WIDGETS: WidgetBounds[] = [];
 
 const LOCAL_STORAGE_KEY_PAGES = 'parallax_canvas_pages_v1';
 const LOCAL_STORAGE_KEY_ACTIVE_PAGE = 'parallax_canvas_active_page_v1';
@@ -750,17 +752,17 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       if (targetTable && targetTable.columns && targetTable.columns.length > 0 && targetTable.name !== 'fact_tasks') {
         get().generateDashboardForTable(targetTable);
         return { tableName: targetTable.name };
-      } else {
-        // Fallback to factory demo widgets if no user data is loaded
+      } else if (tables.some((t) => t.name === 'fact_tasks')) {
+        // Apogee sample dataset is loaded
         set((state) => {
           const updatedPages = state.pages.map((p) =>
             p.id === state.activePageId
-              ? { ...p, widgets: DEFAULT_WIDGETS, pan: { x: 0, y: 0 }, zoom: 1.0 }
+              ? { ...p, widgets: APOGEE_TEMPLATE_WIDGETS, pan: { x: 0, y: 0 }, zoom: 1.0 }
               : p
           );
-          persistState(updatedPages, state.activePageId, DEFAULT_WIDGETS, { x: 0, y: 0 }, 1.0);
+          persistState(updatedPages, state.activePageId, APOGEE_TEMPLATE_WIDGETS, { x: 0, y: 0 }, 1.0);
           return {
-            widgets: DEFAULT_WIDGETS,
+            widgets: APOGEE_TEMPLATE_WIDGETS,
             pages: updatedPages,
             pan: { x: 0, y: 0 },
             zoom: 1.0,
@@ -769,6 +771,10 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
           };
         });
         return { tableName: 'fact_tasks' };
+      } else {
+        // No tables in catalog, reset to clean blank canvas
+        get().clearWidgets();
+        return { tableName: '' };
       }
     },
 
@@ -1219,12 +1225,12 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
         set((state) => {
           const updatedPages = state.pages.map((p) =>
             p.id === state.activePageId
-              ? { ...p, widgets: DEFAULT_WIDGETS, pan: { x: 0, y: 0 }, zoom: 1.0 }
+              ? { ...p, widgets: APOGEE_TEMPLATE_WIDGETS, pan: { x: 0, y: 0 }, zoom: 1.0 }
               : p
           );
-          persistState(updatedPages, state.activePageId, DEFAULT_WIDGETS, { x: 0, y: 0 }, 1.0);
+          persistState(updatedPages, state.activePageId, APOGEE_TEMPLATE_WIDGETS, { x: 0, y: 0 }, 1.0);
           return {
-            widgets: DEFAULT_WIDGETS,
+            widgets: APOGEE_TEMPLATE_WIDGETS,
             pages: updatedPages,
             selectedId: null,
             pan: { x: 0, y: 0 },

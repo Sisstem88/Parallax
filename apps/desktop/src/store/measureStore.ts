@@ -69,7 +69,7 @@ export interface MeasureCatalogState {
   formatMetricValue: (val: any, format: MetricDefinition['format']) => string;
 }
 
-const INITIAL_MEASURES: Record<string, MetricDefinition> = {
+export const APOGEE_SAMPLE_MEASURES: Record<string, MetricDefinition> = {
   m_completion_ratio: {
     id: 'm_completion_ratio',
     name: 'Completion Ratio',
@@ -182,6 +182,8 @@ const INITIAL_MEASURES: Record<string, MetricDefinition> = {
     description: 'Total planned velocity across strategic core objectives.',
   },
 };
+
+const INITIAL_MEASURES: Record<string, MetricDefinition> = {};
 
 export const useMeasureStore = create<MeasureCatalogState>()(
   persist(

@@ -207,7 +207,6 @@ pnpm --filter parallax-desktop exec tsc --noEmit
 * **[Contributing Guide](CONTRIBUTING.md)**: Environment setup, development commands, coding conventions, and pull request guidelines.
 * **[Product Specification](docs/SPECIFICATION.md)**: Comprehensive architectural specification and feature requirements.
 * **[Production Roadmap](docs/ROADMAP.md)**: Release milestones and feature rollout schedule.
-* **[Sample Datasets](examples/)**: Ready-to-load example data files (CSV, Parquet, .apogee) for exploration.
 
 ---
 

@@ -119,7 +119,14 @@ export const MeasureCatalogDrawer: React.FC = () => {
 
       {/* Categorized Metric Tree */}
       <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
-        {categories.length === 0 ? (
+        {measureList.length === 0 ? (
+          <div className="py-16 text-center text-xs text-[var(--plx-text-muted)] space-y-2 px-4">
+            <div className="font-semibold text-[var(--plx-text)]">No Calculated Measures Yet</div>
+            <div className="text-[11px] opacity-75 max-w-xs mx-auto leading-relaxed">
+              Click <strong className="text-[var(--prism-primary)]">+ New Measure</strong> above to author visual aggregations or ANSI SQL formulas.
+            </div>
+          </div>
+        ) : categories.length === 0 ? (
           <div className="py-12 text-center text-xs text-[var(--plx-text-muted)]">
             No measures match "{searchQuery}"
           </div>

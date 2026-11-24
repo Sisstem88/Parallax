@@ -27,6 +27,7 @@ interface Point {
 
 export const ConstellationView: React.FC = () => {
   const { tables } = useCatalogStore();
+  const { setActiveWorkspace } = useWorkspaceStore();
   const {
     nodes,
     relationships,
@@ -855,6 +856,29 @@ export const ConstellationView: React.FC = () => {
           })()}
         </div>
       </div>
+
+      {/* Empty State Prompt when no tables exist */}
+      {tables.length === 0 && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none z-20">
+          <div className="p-8 rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)]/90 backdrop-blur-md shadow-2xl text-center max-w-sm pointer-events-auto">
+            <div className="w-12 h-12 rounded-xl bg-[var(--prism-secondary)]/15 border border-[var(--prism-secondary)]/30 flex items-center justify-center mx-auto mb-3 text-[var(--prism-secondary)]">
+              <GitFork className="w-6 h-6 rotate-90" />
+            </div>
+            <h3 className="font-display font-semibold text-sm text-[var(--plx-text)] mb-1">
+              Star-Schema Constellation
+            </h3>
+            <p className="font-mono text-xs text-[var(--plx-text-muted)] leading-relaxed mb-4">
+              No relational tables mounted yet. Ingest your analytical data in <strong className="text-[var(--prism-primary)]">The Forge</strong> to model joins and visual relationships.
+            </p>
+            <button
+              onClick={() => setActiveWorkspace('forge')}
+              className="px-4 py-2 rounded-lg bg-[var(--prism-primary)] text-black font-mono font-bold text-xs hover:opacity-90 transition-opacity cursor-pointer shadow-sm"
+            >
+              Open Data Forge
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Schema Validation Dialog */}
       {validationModal.isOpen && (

@@ -263,11 +263,7 @@ const generateDimDates = (): TableSummary => {
   };
 };
 
-const INITIAL_TABLES: TableSummary[] = [
-  generateFactTasks(),
-  generateDimProjects(),
-  generateDimDates(),
-];
+const INITIAL_TABLES: TableSummary[] = [];
 
 export const generateSampleSales = (): TableSummary => {
   const categories = ['Enterprise SaaS', 'Cloud Infra', 'Hardware Appliance', 'Support SLA'];
@@ -446,7 +442,7 @@ interface CatalogState {
 
 export const useCatalogStore = create<CatalogState>((set, get) => ({
   tables: INITIAL_TABLES,
-  selectedTableName: 'fact_tasks',
+  selectedTableName: null,
   activeInspectorView: 'data',
   isIngesting: false,
   isInitialized: false,
@@ -999,20 +995,28 @@ export async function initCatalogPersistence(): Promise<void> {
     console.warn('Catalog restore from IndexedDB failed, loading defaults:', err);
   }
 
-  // Register initial sample tables if first run
-  for (const t of INITIAL_TABLES) {
-    try {
-      await engine.registerTable(t.name, t.previewRows);
-    } catch (tblErr) {
-      console.warn(`[initCatalogPersistence] Warning registering initial table '${t.name}':`, tblErr);
+  // Register initial sample tables if configured
+  if (INITIAL_TABLES.length > 0) {
+    for (const t of INITIAL_TABLES) {
+      try {
+        await engine.registerTable(t.name, t.previewRows);
+      } catch (tblErr) {
+        console.warn(`[initCatalogPersistence] Warning registering initial table '${t.name}':`, tblErr);
+      }
     }
+    syncMemoryCacheFromCatalog(INITIAL_TABLES);
+    useCatalogStore.setState({
+      tables: [...INITIAL_TABLES],
+      selectedTableName: INITIAL_TABLES[0].name,
+      isInitialized: true,
+    });
+  } else {
+    useCatalogStore.setState({
+      tables: [],
+      selectedTableName: null,
+      isInitialized: true,
+    });
   }
-  syncMemoryCacheFromCatalog(INITIAL_TABLES);
-  useCatalogStore.setState({
-    tables: [...INITIAL_TABLES],
-    selectedTableName: INITIAL_TABLES[0].name,
-    isInitialized: true,
-  });
 }
 
 // Automatically resolve catalog table rows on demand when queries are executed

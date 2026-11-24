@@ -89,7 +89,6 @@ parallax/
 │   └── mcp-server/              # Model Context Protocol bridge for AI agents
 ├── assets/                      # Brand assets, logos, and screenshots
 ├── docs/                        # Architecture, specifications, and roadmap
-├── examples/                    # Sample test datasets (CSV, Parquet, .apogee)
 └── design/                      # Vector design drafts and branding concepts
 ```
 

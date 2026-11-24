@@ -117,6 +117,10 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
 
   const handleAddWidget = () => {
     setActiveWorkspace('lens');
+    if (tables.length === 0) {
+      setToast('Please import an analytical data file in The Forge first.');
+      return;
+    }
     const firstTable = tables.find((t) => !['fact_tasks', 'dim_projects'].includes(t.name)) || tables[0];
     const numCol = firstTable?.columns.find((c) => (c.type === 'INT' || c.type === 'FLOAT') && !/id$|_id$/i.test(c.name))?.name;
     const strCol = firstTable?.columns.find((c) => (c.type === 'VARCHAR' || c.type === 'BOOLEAN') && !/id$|_id$/i.test(c.name))?.name;
@@ -125,9 +129,9 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
       title: `Visual Chart #${widgets.length + 1}`,
       config: {
         chartType: 'bar',
-        table: firstTable?.name || 'fact_tasks',
-        dimensionField: strCol || 'category',
-        metricField: numCol || 'id',
+        table: firstTable.name,
+        dimensionField: strCol || firstTable.columns[0]?.name || 'category',
+        metricField: numCol || firstTable.columns[1]?.name || 'id',
         aggregation: 'COUNT',
       },
     });
@@ -136,10 +140,14 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
 
   const handleAddDateSlicer = () => {
     setActiveWorkspace('lens');
+    if (tables.length === 0) {
+      setToast('Please import an analytical data file in The Forge first.');
+      return;
+    }
     const firstTable = tables.find((t) => !['fact_tasks', 'dim_projects'].includes(t.name)) || tables[0];
     const dateCol = firstTable?.columns.find(
       (c) => (c.type === 'TIMESTAMP' || /date|time|created|day|month|year/i.test(c.name)) && !/id$|_id$/i.test(c.name)
-    )?.name || firstTable?.columns[0]?.name || 'order_date';
+    )?.name || firstTable?.columns[0]?.name || 'date';
 
     addWidget({
       title: `${dateCol.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())} Slicer`,
@@ -147,15 +155,19 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
       height: 230,
       config: {
         chartType: 'slicer_date',
-        table: firstTable?.name || 'sample_sales_data',
+        table: firstTable.name,
         dimensionField: dateCol,
       },
     });
-    setToast(`Added Date Range Slicer for '${firstTable?.name || 'table'}'`);
+    setToast(`Added Date Range Slicer for '${firstTable.name}'`);
   };
 
   const handleAddCategorySlicer = () => {
     setActiveWorkspace('lens');
+    if (tables.length === 0) {
+      setToast('Please import an analytical data file in The Forge first.');
+      return;
+    }
     const firstTable = tables.find((t) => !['fact_tasks', 'dim_projects'].includes(t.name)) || tables[0];
     const catCol = firstTable?.columns.find(
       (c) => (c.type === 'VARCHAR' || c.type === 'BOOLEAN') && !/id$|_id$/i.test(c.name)
@@ -167,22 +179,26 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
       height: 320,
       config: {
         chartType: 'slicer_category',
-        table: firstTable?.name || 'sample_sales_data',
+        table: firstTable.name,
         dimensionField: catCol,
       },
     });
-    setToast(`Added Category Filter Slicer for '${firstTable?.name || 'table'}'`);
+    setToast(`Added Category Filter Slicer for '${firstTable.name}'`);
   };
 
   const handleAddParameterSlider = () => {
     setActiveWorkspace('lens');
+    if (tables.length === 0) {
+      setToast('Please import an analytical data file in The Forge first.');
+      return;
+    }
     addWidget({
       title: 'Growth Multiplier',
       width: 340,
       height: 200,
       config: {
         chartType: 'slider_parameter',
-        table: tables[0]?.name || 'fact_tasks',
+        table: tables[0].name,
         paramName: 'growth_rate',
         paramMin: 0.5,
         paramMax: 2.5,
@@ -196,16 +212,20 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
 
   const handleAddPivotMatrix = () => {
     setActiveWorkspace('lens');
+    if (tables.length === 0) {
+      setToast('Please import an analytical data file in The Forge first.');
+      return;
+    }
     const firstTable = tables.find((t) => !['fact_tasks', 'dim_projects'].includes(t.name)) || tables[0];
     const strCols = (firstTable?.columns || [])
       .filter((c) => (c.type === 'VARCHAR' || c.type === 'BOOLEAN') && !/id$|_id$/i.test(c.name))
       .map((c) => c.name);
     const numCol = (firstTable?.columns || []).find(
       (c) => ['INT', 'BIGINT', 'FLOAT', 'DOUBLE'].includes(c.type.toUpperCase()) && !/id$|_id$/i.test(c.name)
-    )?.name || 'total_amount';
+    )?.name || firstTable.columns[0]?.name || 'value';
 
-    const row1 = strCols[0] || 'product_category';
-    const row2 = strCols[1] || 'product_name';
+    const row1 = strCols[0] || firstTable.columns[0]?.name || 'category';
+    const row2 = strCols[1] || firstTable.columns[1]?.name || 'item';
     const pivotCol = strCols.length > 2 ? strCols[2] : undefined;
 
     addWidget({
@@ -214,7 +234,7 @@ export const WindowHeader: React.FC<WindowHeaderProps> = ({ onExportClick }) => 
       height: 380,
       config: {
         chartType: 'pivot_matrix',
-        table: firstTable?.name || 'sample_sales_data',
+        table: firstTable.name,
         rowFields: [row1, row2].filter(Boolean),
         columnPivotField: pivotCol,
         metricField: numCol,

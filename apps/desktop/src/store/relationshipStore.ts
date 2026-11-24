@@ -45,47 +45,8 @@ export interface RelationshipState {
   resetToDefaultStarSchema: (tables?: TableSummary[]) => void;
 }
 
-const INITIAL_NODES: Record<string, TableNodePosition> = {
-  fact_tasks: {
-    tableName: 'fact_tasks',
-    x: 540,
-    y: 280,
-    isFactTable: true,
-  },
-  dim_projects: {
-    tableName: 'dim_projects',
-    x: 140,
-    y: 280,
-    isFactTable: false,
-  },
-  dim_dates: {
-    tableName: 'dim_dates',
-    x: 960,
-    y: 280,
-    isFactTable: false,
-  },
-};
-
-const INITIAL_RELATIONSHIPS: SchemaRelationship[] = [
-  {
-    id: 'rel-fact_tasks-dim_projects',
-    fromTable: 'fact_tasks',
-    fromColumn: 'project_id',
-    toTable: 'dim_projects',
-    toColumn: 'project_id',
-    cardinality: 'N:1',
-    joinType: 'LEFT',
-  },
-  {
-    id: 'rel-fact_tasks-dim_dates',
-    fromTable: 'fact_tasks',
-    fromColumn: 'date_key',
-    toTable: 'dim_dates',
-    toColumn: 'date_key',
-    cardinality: 'N:1',
-    joinType: 'LEFT',
-  },
-];
+const INITIAL_NODES: Record<string, TableNodePosition> = {};
+const INITIAL_RELATIONSHIPS: SchemaRelationship[] = [];
 
 export const useRelationshipStore = create<RelationshipState>()(
   persist(
@@ -549,20 +510,16 @@ export const useRelationshipStore = create<RelationshipState>()(
 
       resetToDefaultStarSchema: (tables?: TableSummary[]) => {
         const currentTables = tables || [];
-        const userTables = currentTables.filter(
-          (t) => !['fact_tasks', 'dim_projects', 'dim_dates'].includes(t.name)
-        );
-
-        if (userTables.length > 0) {
-          // Data-aware reset: clean layout and wire only the user's current tables!
+        if (currentTables.length > 0) {
+          // Data-aware reset: clean layout and wire only current tables
           get().autoLayoutStarSchema(currentTables.map((t) => ({ name: t.name, type: t.type })));
           set({ relationships: [], selectedEdgeId: null });
           get().autoDetectRelationships(currentTables);
         } else {
-          // Factory demo schema
+          // Clean blank schema when no tables are mounted
           set({
-            nodes: INITIAL_NODES,
-            relationships: INITIAL_RELATIONSHIPS,
+            nodes: {},
+            relationships: [],
             selectedEdgeId: null,
           });
         }
