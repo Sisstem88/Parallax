@@ -8,6 +8,7 @@ dist-ssr/
 build/
 target/
 crates/**/target/
+release-packages/
 
 # Local env files
 *.local
