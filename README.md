@@ -25,7 +25,7 @@ Most BI tools require cloud accounts, expensive seats, servers, or complex formu
 
 ## What's Inside
 
-Parallax is organized into four workspaces:
+Parallax is organised into four workspaces:
 
 1. **The Forge (Import & Clean Data)**
    Drop in CSV, Excel (`.xlsx`, `.xls`), Parquet, JSON, SQLite, or `.apogee` files. Inspect column types, distribution histograms, and nulls, create calculated columns, or split wide spreadsheets into linked tables.
@@ -34,10 +34,10 @@ Parallax is organized into four workspaces:
    A visual diagram showing how your tables relate. Automatically detects matching ID columns or lets you drag connections between tables to set up `LEFT` or `INNER` joins.
 
 3. **The Lens (Build Dashboards)**
-   A freeform drag-and-drop canvas with alignment guides, multi-page tabs, cross-filtering across charts, pivot tables, date range sliders, category filters, KPI cards, bar/line/area/donut charts, and data grids.
+   A freeform drag-and-drop canvas with alignment guides, multi-page tabs, cross-filtering across charts, pivot tables, date range sliders, category filters, KPI cards, bar/line/area/doughnut charts, and data grids.
 
 4. **The Studio (Presentations & Branding)**
-   Turn your dashboards into polished, shareable reports. Add narrative text boxes, callout cards, and section dividers, customize logos, color palettes, and footer disclaimers with the Brand Kit, and export branded PDF, PNG, Excel, or interactive HTML reports.
+   Turn your dashboards into polished, shareable reports. Add narrative text boxes, callout cards, and section dividers, customise logos, colour palettes, and footer disclaimers with the Brand Kit, and export branded PDF, PNG, Excel, or interactive HTML reports.
 
 ---
 
