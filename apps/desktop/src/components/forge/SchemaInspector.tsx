@@ -171,16 +171,17 @@ export const SchemaInspector: React.FC<SchemaInspectorProps> = ({ table, onOpenC
                           }}
                           title="Click to cast or override column data type in DuckDB"
                           className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded border uppercase tracking-wider bg-[var(--plx-surface)] hover:bg-[var(--plx-card)] cursor-pointer outline-none transition-colors ${colorInfo.text} ${colorInfo.border}`}
+                          style={{ backgroundColor: 'var(--plx-surface)', color: 'inherit' }}
                         >
-                          <option value="VARCHAR">VARCHAR</option>
-                          <option value="INT">INT (32-bit)</option>
-                          <option value="BIGINT">BIGINT (64-bit)</option>
-                          <option value="FLOAT">FLOAT</option>
-                          <option value="DOUBLE">DOUBLE</option>
-                          <option value="DECIMAL(12,2)">DECIMAL(12,2)</option>
-                          <option value="DATE">DATE</option>
-                          <option value="TIMESTAMP">TIMESTAMP</option>
-                          <option value="BOOLEAN">BOOLEAN</option>
+                          <option value="VARCHAR" className="bg-[var(--plx-surface)] text-[var(--plx-text)]" style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}>VARCHAR</option>
+                          <option value="INT" className="bg-[var(--plx-surface)] text-[var(--plx-text)]" style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}>INT (32-bit)</option>
+                          <option value="BIGINT" className="bg-[var(--plx-surface)] text-[var(--plx-text)]" style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}>BIGINT (64-bit)</option>
+                          <option value="FLOAT" className="bg-[var(--plx-surface)] text-[var(--plx-text)]" style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}>FLOAT</option>
+                          <option value="DOUBLE" className="bg-[var(--plx-surface)] text-[var(--plx-text)]" style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}>DOUBLE</option>
+                          <option value="DECIMAL(12,2)" className="bg-[var(--plx-surface)] text-[var(--plx-text)]" style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}>DECIMAL(12,2)</option>
+                          <option value="DATE" className="bg-[var(--plx-surface)] text-[var(--plx-text)]" style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}>DATE</option>
+                          <option value="TIMESTAMP" className="bg-[var(--plx-surface)] text-[var(--plx-text)]" style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}>TIMESTAMP</option>
+                          <option value="BOOLEAN" className="bg-[var(--plx-surface)] text-[var(--plx-text)]" style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}>BOOLEAN</option>
                         </select>
                         {castingCol === col.name && (
                           <RefreshCw className="w-3 h-3 text-[var(--prism-primary)] animate-spin" />

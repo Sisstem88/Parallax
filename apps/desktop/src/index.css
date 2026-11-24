@@ -3,6 +3,8 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: dark;
+
   /* Base Surfaces & Boundaries */
   --plx-bg: #0b0f19;
   --plx-surface: #111827;
@@ -40,15 +42,30 @@ body {
   font-family: var(--plx-font-display);
 }
 
-/* Global Form Inputs & Textareas — strictly prevents browser whiteout defaults */
+/* Global Form Inputs, Selects & Textareas — strictly prevents browser whiteout defaults */
 textarea,
 input[type="text"],
 input[type="search"],
 input[type="number"],
 select {
+  color-scheme: dark;
   background-color: var(--plx-surface);
   color: var(--plx-text);
   border-color: var(--plx-border);
+}
+
+select {
+  color-scheme: dark;
+  background-color: var(--plx-surface);
+  color: var(--plx-text);
+  border-color: var(--plx-border);
+}
+
+select option,
+select optgroup {
+  color-scheme: dark;
+  background-color: var(--plx-surface);
+  color: var(--plx-text);
 }
 
 textarea:focus,

@@ -5,6 +5,7 @@ import {
   Check,
   Code2,
   Sparkles,
+  ChevronDown,
 } from 'lucide-react';
 import { useCatalogStore } from '../../store/catalogStore';
 import { useRelationshipStore } from '../../store/relationshipStore';
@@ -244,17 +245,26 @@ export const ExtractDimensionModal: React.FC<ExtractDimensionModalProps> = ({
               </label>
               <span className="text-[10px] text-[var(--prism-primary)]">Foreign Key in {tableName}</span>
             </div>
-            <select
-              value={primaryKey}
-              onChange={(e) => handlePkChange(e.target.value)}
-              className="w-full px-3 py-2 bg-[var(--plx-card)] text-[var(--plx-text)] rounded-lg border border-[var(--plx-border)] focus:border-[var(--prism-primary)] outline-none cursor-pointer"
-            >
-              {columns.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {c.name} ({c.type} • {c.distinctCount} distinct)
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                value={primaryKey}
+                onChange={(e) => handlePkChange(e.target.value)}
+                className="w-full pl-3 pr-8 py-2 bg-[var(--plx-surface)] text-[var(--plx-text)] rounded-lg border border-[var(--plx-border)] focus:border-[var(--prism-primary)] outline-none cursor-pointer appearance-none text-xs font-mono transition-colors"
+                style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}
+              >
+                {columns.map((c) => (
+                  <option
+                    key={c.name}
+                    value={c.name}
+                    className="bg-[var(--plx-surface)] text-[var(--plx-text)]"
+                    style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}
+                  >
+                    {c.name} ({c.type} • {c.distinctCount} distinct)
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-[var(--plx-text-muted)] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
           </div>
 
           {/* Step 3: Column Selection for Dimension */}

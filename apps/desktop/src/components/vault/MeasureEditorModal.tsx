@@ -345,7 +345,8 @@ export const MeasureEditorModal: React.FC = () => {
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-2.5 py-1.5 bg-[var(--plx-card)] text-[var(--plx-text)] rounded-lg border border-[var(--plx-border)] focus:border-[var(--plx-border-focus)] outline-none"
+                className="w-full px-2.5 py-1.5 bg-[var(--plx-surface)] text-[var(--plx-text)] rounded-lg border border-[var(--plx-border)] focus:border-[var(--plx-border-focus)] outline-none"
+                style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}
               >
                 <option value="Agile Velocity">Agile Velocity</option>
                 <option value="Operations">Operations</option>
