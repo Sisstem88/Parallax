@@ -5,10 +5,23 @@ import {
   parseCsvText,
   parseApogeeWorkspace,
   ParallaxEngine,
+  setCatalogTableResolver,
+  setMemoryCatalogCache,
 } from '@parallax/query-client';
 
 const IDB_METADATA_KEY = 'parallax_catalog_metadata_v2';
 const IDB_DATA_KEY = 'parallax_catalog_data_v2';
+
+export function syncMemoryCacheFromCatalog(tables: TableSummary[], savedData?: Record<string, any[]>) {
+  const cacheMap: Record<string, Record<string, any>[]> = {};
+  for (const t of tables) {
+    const rows = savedData?.[t.name] || t.previewRows;
+    if (rows && rows.length > 0) {
+      cacheMap[t.name] = rows;
+    }
+  }
+  setMemoryCatalogCache(cacheMap, false);
+}
 
 async function persistCatalog(tables: TableSummary[], tableDataMap?: Record<string, any[]>) {
   try {
@@ -465,6 +478,12 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
         dim_products: products.previewRows,
         dim_customers: customers.previewRows,
       });
+      syncMemoryCacheFromCatalog(initial, {
+        sample_sales_data: sales.previewRows,
+        dim_order_dates: dates.previewRows,
+        dim_products: products.previewRows,
+        dim_customers: customers.previewRows,
+      });
     } else {
       const fact = generateFactTasks();
       const dimP = generateDimProjects();
@@ -480,6 +499,11 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
         selectedTableName: 'fact_tasks',
       });
       persistCatalog(initial, {
+        fact_tasks: fact.previewRows,
+        dim_projects: dimP.previewRows,
+        dim_dates: dimD.previewRows,
+      });
+      syncMemoryCacheFromCatalog(initial, {
         fact_tasks: fact.previewRows,
         dim_projects: dimP.previewRows,
         dim_dates: dimD.previewRows,
@@ -699,6 +723,7 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
         dataMap[sourceTableName] = srcAllRes.rows;
       }
       persistCatalog(updatedTables, dataMap);
+      syncMemoryCacheFromCatalog(updatedTables, dataMap);
 
       return { success: true, newTableName: dimensionTableName, rowCount: dimTotalCount };
     } catch (err: any) {
@@ -847,10 +872,8 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
       else if (ext === 'parquet') {
         const buffer = await file.arrayBuffer();
         const uint8 = new Uint8Array(buffer);
-        const virtualFileName = `${baseName}_${Date.now()}.parquet`;
 
-        await engine.registerFileBuffer(virtualFileName, uint8);
-        await engine.rawQuery(`CREATE OR REPLACE TABLE "${baseName}" AS SELECT * FROM read_parquet('${virtualFileName}');`);
+        await engine.registerParquetBuffer(baseName, uint8);
 
         const previewRes = await engine.rawQuery(`SELECT * FROM "${baseName}" LIMIT 100;`);
         const countRes = await engine.rawQuery(`SELECT COUNT(*)::INT as cnt FROM "${baseName}";`);
@@ -932,6 +955,7 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
         }
       }
       persistCatalog(updatedTables, dataMap);
+      syncMemoryCacheFromCatalog(updatedTables, dataMap);
 
       return { success: true, tableName: newTablesToAdd[0].name };
     } catch (err: any) {
@@ -956,9 +980,14 @@ export async function initCatalogPersistence(): Promise<void> {
       for (const t of savedTables) {
         const rows = savedData?.[t.name] || t.previewRows;
         if (rows && rows.length > 0) {
-          await engine.registerTable(t.name, rows);
+          try {
+            await engine.registerTable(t.name, rows);
+          } catch (tblErr) {
+            console.warn(`[initCatalogPersistence] Warning registering table '${t.name}':`, tblErr);
+          }
         }
       }
+      syncMemoryCacheFromCatalog(savedTables, savedData);
       useCatalogStore.setState({
         tables: savedTables,
         selectedTableName: savedTables[0].name,
@@ -972,14 +1001,38 @@ export async function initCatalogPersistence(): Promise<void> {
 
   // Register initial sample tables if first run
   for (const t of INITIAL_TABLES) {
-    await engine.registerTable(t.name, t.previewRows);
+    try {
+      await engine.registerTable(t.name, t.previewRows);
+    } catch (tblErr) {
+      console.warn(`[initCatalogPersistence] Warning registering initial table '${t.name}':`, tblErr);
+    }
   }
+  syncMemoryCacheFromCatalog(INITIAL_TABLES);
   useCatalogStore.setState({
     tables: [...INITIAL_TABLES],
     selectedTableName: INITIAL_TABLES[0].name,
     isInitialized: true,
   });
 }
+
+// Automatically resolve catalog table rows on demand when queries are executed
+setCatalogTableResolver(async (tableName: string) => {
+  const tables = useCatalogStore.getState().tables;
+  const t = tables.find((item) => item.name === tableName);
+  if (!t) return null;
+
+  try {
+    const savedData = await idbGet<Record<string, any[]>>(IDB_DATA_KEY);
+    if (savedData?.[tableName] && savedData[tableName].length > 0) {
+      return savedData[tableName];
+    }
+  } catch {}
+
+  if (t.previewRows && t.previewRows.length > 0) {
+    return t.previewRows;
+  }
+  return null;
+});
 
 if (typeof window !== 'undefined') {
   (window as any).__catalogStore = useCatalogStore;

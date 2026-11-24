@@ -11,6 +11,13 @@ import { ParallaxEngine } from './engine/ParallaxEngine.ts';
 // Default initial mock dataset cache for fallback during early bootstrap
 let cachedCatalogTables: Record<string, Record<string, any>[]> | null = null;
 
+export type TableDataResolver = (tableName: string) => Promise<Record<string, any>[] | null> | Record<string, any>[] | null;
+let catalogTableResolver: TableDataResolver | null = null;
+
+export function setCatalogTableResolver(resolver: TableDataResolver | null) {
+  catalogTableResolver = resolver;
+}
+
 export function setMemoryCatalogCache(tables: Record<string, Record<string, any>[]>, overwrite = false) {
   cachedCatalogTables = tables;
   // Automatically sync tables into ParallaxEngine only if not already registered
@@ -34,21 +41,33 @@ export async function runQuery(spec: QuerySpec): Promise<ArrowTable> {
   try {
     return await engine.executeQuerySpec(spec);
   } catch (err: any) {
-    // If table doesn't exist yet in DuckDB, check if we have it in memory cache to auto-register
-    if (cachedCatalogTables && cachedCatalogTables[spec.table]) {
+    const errMsg = err?.message || String(err);
+    const isTableMissing = errMsg.includes('does not exist') || errMsg.includes('Catalog Error');
+
+    // If table doesn't exist yet in DuckDB, check if we have it in memory cache or resolver to auto-mount
+    if (isTableMissing || cachedCatalogTables || catalogTableResolver) {
       try {
-        await engine.registerTable(spec.table, cachedCatalogTables[spec.table]);
-        // Also register any joined tables
-        if (spec.joins) {
-          for (const j of spec.joins) {
-            if (cachedCatalogTables[j.table]) {
-              await engine.registerTable(j.table, cachedCatalogTables[j.table]);
+        let mountedAny = false;
+        const tablesToMount = [spec.table, ...(spec.joins?.map((j) => j.table) || [])];
+
+        for (const tbl of tablesToMount) {
+          if (!engine.isTableRegistered(tbl) || isTableMissing) {
+            let rows: Record<string, any>[] | null = cachedCatalogTables?.[tbl] || null;
+            if (!rows && catalogTableResolver) {
+              rows = await catalogTableResolver(tbl);
+            }
+            if (rows && rows.length > 0) {
+              await engine.registerTable(tbl, rows);
+              mountedAny = true;
             }
           }
         }
-        return await engine.executeQuerySpec(spec);
+
+        if (mountedAny) {
+          return await engine.executeQuerySpec(spec);
+        }
       } catch (retryErr) {
-        console.error('Engine query retry failed:', retryErr);
+        console.error('Engine auto-mount query retry failed:', retryErr);
       }
     }
 

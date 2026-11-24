@@ -2,6 +2,7 @@ import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert';
 import { ParallaxEngine } from '../src/engine/ParallaxEngine.ts';
 import { compileQuerySpecToSql } from '../src/sql/queryBuilder.ts';
+import { runQuery, setCatalogTableResolver, setMemoryCatalogCache } from '../src/index.ts';
 
 describe('ParallaxEngine & DuckDB In-Process OLAP', () => {
   let engine: ParallaxEngine;
@@ -182,5 +183,40 @@ describe('ParallaxEngine & DuckDB In-Process OLAP', () => {
     assert.strictEqual(queryResult.rows[1]['dim_customers.customer_segment'], 'SMB');
     assert.strictEqual(queryResult.rows[1].total_spend, 3500);
     assert.strictEqual(queryResult.rows[1].order_count, 2);
+  });
+
+  test('runQuery automatically resolves and mounts missing catalog tables on demand', async () => {
+    const unmountedRows = [
+      { id: 101, name: 'Alpha Device', count: 15 },
+      { id: 102, name: 'Beta Device', count: 25 },
+      { id: 103, name: 'Gamma Device', count: 40 },
+    ];
+
+    // Configure the catalog table resolver
+    setCatalogTableResolver((tableName: string) => {
+      if (tableName === 'unmounted_device_telemetry') {
+        return unmountedRows;
+      }
+      return null;
+    });
+
+    // Verify DuckDB does not yet have this table
+    assert.strictEqual(engine.isTableRegistered('unmounted_device_telemetry'), false);
+
+    // Execute runQuery on the unmounted table — should automatically resolve, register, and query
+    const res = await runQuery({
+      table: 'unmounted_device_telemetry',
+      dimensions: ['name'],
+      measures: [{ field: 'count', aggregation: 'SUM', alias: 'total_count' }],
+      orderBy: [{ field: 'total_count', direction: 'DESC' }],
+    });
+
+    assert.strictEqual(res.rowCount, 3);
+    assert.strictEqual(res.rows[0].name, 'Gamma Device');
+    assert.strictEqual(res.rows[0].total_count, 40);
+    assert.strictEqual(engine.isTableRegistered('unmounted_device_telemetry'), true);
+
+    // Clean up resolver
+    setCatalogTableResolver(null);
   });
 });

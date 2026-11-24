@@ -145,15 +145,45 @@ impl DuckDbState {
 
         let escaped_path = temp_file.to_string_lossy().replace('\'', "''");
         let safe_table = table_name.replace('"', "\"\"");
+        
+        // Attempt 1: load with ignore_errors and generous object size
         let sql = format!(
-            "CREATE OR REPLACE TABLE \"{}\" AS SELECT * FROM read_json_auto('{}');",
+            "CREATE OR REPLACE TABLE \"{}\" AS SELECT * FROM read_json_auto('{}', ignore_errors=true, maximum_object_size=134217728);",
             safe_table,
             escaped_path
         );
-        let _ = self.execute(&sql)?;
-        let _ = std::fs::remove_file(temp_file);
+        let exec_result = self.execute(&sql);
+        
+        let final_result = match exec_result {
+            Ok(_) => self.query(&format!("SELECT * FROM \"{}\" LIMIT 100;", safe_table)),
+            Err(e) => {
+                // Fallback attempt: standard read_json_auto
+                let fallback_sql = format!(
+                    "CREATE OR REPLACE TABLE \"{}\" AS SELECT * FROM read_json_auto('{}');",
+                    safe_table,
+                    escaped_path
+                );
+                match self.execute(&fallback_sql) {
+                    Ok(_) => self.query(&format!("SELECT * FROM \"{}\" LIMIT 100;", safe_table)),
+                    Err(_) => Err(e),
+                }
+            }
+        };
 
-        self.query(&format!("SELECT * FROM \"{}\" LIMIT 100;", safe_table))
+        let _ = std::fs::remove_file(temp_file);
+        final_result
+    }
+
+    pub fn load_file_bytes(&self, file_name: &str, bytes: &[u8]) -> Result<String, String> {
+        let temp_dir = std::env::temp_dir();
+        let safe_name = file_name.replace(|c: char| !c.is_alphanumeric() && c != '.' && c != '_', "_");
+        let temp_file = temp_dir.join(format!(
+            "parallax_bin_{}_{}",
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis(),
+            safe_name
+        ));
+        std::fs::write(&temp_file, bytes).map_err(|e| e.to_string())?;
+        Ok(temp_file.to_string_lossy().to_string())
     }
 
     pub fn get_table_columns(&self, table_name: &str) -> Result<Vec<TableColumnInfo>, String> {
@@ -325,6 +355,15 @@ pub fn duckdb_load_json_text(
 }
 
 #[tauri::command]
+pub fn duckdb_load_file_bytes(
+    file_name: String,
+    bytes: Vec<u8>,
+    state: tauri::State<'_, DuckDbState>,
+) -> Result<String, String> {
+    state.load_file_bytes(&file_name, &bytes)
+}
+
+#[tauri::command]
 pub fn duckdb_get_table_columns(
     table_name: String,
     state: tauri::State<'_, DuckDbState>,
@@ -387,5 +426,13 @@ mod tests {
 
         assert_eq!(res.row_count, 2);
         assert_eq!(res.rows[0].get("category").unwrap(), "Electronics");
+    }
+
+    #[test]
+    fn test_duckdb_load_json_text() {
+        let state = DuckDbState::new();
+        let json = r#"[{"id": 1, "name": "test"}, {"id": 2, "name": "demo"}]"#;
+        let res = state.load_json_text("my_table", json);
+        assert!(res.is_ok(), "load_json_text failed: {:?}", res.err());
     }
 }

@@ -26,6 +26,7 @@ pub fn run() {
             duckdb_engine::duckdb_load_csv_text,
             duckdb_engine::duckdb_load_parquet_file,
             duckdb_engine::duckdb_load_json_text,
+            duckdb_engine::duckdb_load_file_bytes,
             duckdb_engine::duckdb_get_table_columns,
         ])
         .run(tauri::generate_context!())

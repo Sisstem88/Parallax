@@ -1,5 +1,5 @@
 import { ParallaxEngine } from '@parallax/query-client';
-import { useCatalogStore, TableSummary } from '../store/catalogStore';
+import { useCatalogStore, TableSummary, syncMemoryCacheFromCatalog } from '../store/catalogStore';
 import { useRelationshipStore, TableNodePosition, SchemaRelationship } from '../store/relationshipStore';
 import { useMeasureStore, MetricDefinition } from '../store/measureStore';
 import { useCanvasStore } from '../store/canvasStore';
@@ -180,9 +180,15 @@ export async function loadProjectFromFile(
       for (const t of bundle.catalog.tables) {
         const rows = dataMap[t.name] || t.previewRows || [];
         if (rows.length > 0) {
-          await engine.registerTable(t.name, rows);
+          try {
+            await engine.registerTable(t.name, rows);
+          } catch (tblErr) {
+            console.warn(`Failed to register table '${t.name}' during project restore:`, tblErr);
+          }
         }
       }
+
+      syncMemoryCacheFromCatalog(bundle.catalog.tables, dataMap);
 
       useCatalogStore.setState({
         tables: bundle.catalog.tables,

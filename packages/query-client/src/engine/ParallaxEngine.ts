@@ -279,9 +279,19 @@ export class ParallaxEngine {
     await this.init();
     if (this.db && typeof this.db.registerFileBuffer === 'function') {
       await this.db.registerFileBuffer(fileName, buffer);
-    } else {
-      throw new Error('registerFileBuffer is not supported in this runtime.');
+      return;
     }
+    if (this.runtimeMode === 'native-rust-64bit') {
+      const invoke = this.getTauriInvoke();
+      if (invoke) {
+        await invoke('duckdb_load_file_bytes', {
+          fileName,
+          bytes: Array.from(buffer),
+        });
+        return;
+      }
+    }
+    throw new Error('registerFileBuffer is not supported in this runtime.');
   }
 
   /**
@@ -300,6 +310,22 @@ export class ParallaxEngine {
    */
   public async registerParquetBuffer(tableName: string, buffer: Uint8Array): Promise<void> {
     await this.init();
+    if (this.runtimeMode === 'native-rust-64bit') {
+      const invoke = this.getTauriInvoke();
+      if (invoke) {
+        const filePath = await invoke<string>('duckdb_load_file_bytes', {
+          fileName: `${tableName}_${Date.now()}.parquet`,
+          bytes: Array.from(buffer),
+        });
+        await invoke('duckdb_load_parquet_file', {
+          tableName,
+          filePath,
+        });
+        this.registeredTables.add(tableName);
+        return;
+      }
+    }
+
     const fileName = `${tableName}_${Date.now()}.parquet`;
     if (this.db && typeof this.db.registerFileBuffer === 'function') {
       await this.db.registerFileBuffer(fileName, buffer);
@@ -325,10 +351,15 @@ export class ParallaxEngine {
             sql: `CREATE OR REPLACE TABLE "${tableName.replace(/"/g, '""')}" (id INT);`,
           });
         } else {
-          await invoke('duckdb_load_json_text', {
-            tableName,
-            jsonContent: JSON.stringify(rows),
-          });
+          try {
+            await invoke('duckdb_load_json_text', {
+              tableName,
+              jsonContent: JSON.stringify(rows),
+            });
+          } catch (jsonErr) {
+            console.warn(`[ParallaxEngine] duckdb_load_json_text failed for '${tableName}', falling back to insertViaValues:`, jsonErr);
+            await this.insertViaValues(tableName, rows);
+          }
         }
         this.registeredTables.add(tableName);
         return;
