@@ -1,8 +1,19 @@
-import { describe, it } from 'node:test';
+import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { ParallaxEngine } from '../src/engine/ParallaxEngine.ts';
 
 describe('Parquet Ingestion & High-Performance Execution', () => {
+  const virtualExportPath = 'export_test.parquet';
+
+  after(() => {
+    try {
+      if (fs.existsSync(virtualExportPath)) {
+        fs.unlinkSync(virtualExportPath);
+      }
+    } catch {}
+  });
+
   it('registers and executes OLAP aggregations from binary Parquet buffer', async () => {
     const engine = ParallaxEngine.getInstance();
     await engine.init();
