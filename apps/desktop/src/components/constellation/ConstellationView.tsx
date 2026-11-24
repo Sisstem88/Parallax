@@ -160,8 +160,8 @@ export const ConstellationView: React.FC = () => {
       }
 
       const portX = side === 'left' ? node.x : node.x + 256;
-      // Header is ~48px, p-1 padding is 4px, row height is 32px, center is 16px
-      const portY = node.y + 49 + colIndex * 32 + 16;
+      // Header is 48px, p-1 padding is 4px, row height is 28px (h-7), center is 14px: 48 + 4 + 14 = 66
+      const portY = node.y + 66 + colIndex * 28;
 
       return { x: portX, y: portY };
     },
@@ -253,7 +253,7 @@ export const ConstellationView: React.FC = () => {
 
         for (let idx = 0; idx < tbl.columns.length; idx++) {
           const col = tbl.columns[idx];
-          const portY = node.y + 49 + idx * 32 + 16;
+          const portY = node.y + 66 + idx * 28;
 
           // Check left port
           const leftX = node.x;

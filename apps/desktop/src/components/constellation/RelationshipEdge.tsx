@@ -80,42 +80,99 @@ export const RelationshipEdge: React.FC<RelationshipEdgeProps> = ({
         className="transition-colors pointer-events-none"
       />
 
-      {/* Interactive Cardinality Badge at Midpoint */}
-      <foreignObject
-        x={midX - 42}
-        y={midY - 14}
-        width={84}
-        height={28}
-        data-edge-element="true"
-        className="overflow-visible pointer-events-auto"
-      >
-        <div
-          data-edge-element="true"
-          onPointerDown={(e) => {
-            e.stopPropagation();
-          }}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect();
-          }}
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
-          className={`flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-full border cursor-pointer font-mono text-[10px] font-bold shadow-md transition-all select-none ${
-            isHighlighted
-              ? 'bg-[var(--prism-primary)] text-[var(--plx-bg)] border-[var(--prism-primary)] scale-110 shadow-[0_0_14px_rgba(56,189,248,0.5)]'
-              : 'bg-[var(--plx-surface)] text-[var(--plx-text)] border-[var(--plx-border)] hover:border-[var(--prism-primary)] hover:scale-105'
-          }`}
-          title={`Click to configure relationship\nJoin: ${relationship.joinType} JOIN\n${relationship.fromTable}.${relationship.fromColumn} -> ${relationship.toTable}.${relationship.toColumn}`}
-        >
-          <span>{relationship.cardinality}</span>
-          <span className="text-[8px] opacity-80 font-normal uppercase">
-            {relationship.joinType}
-          </span>
-          {isSelected && (
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--plx-bg)] animate-pulse" />
-          )}
-        </div>
-      </foreignObject>
+      {/* Interactive Cardinality & Join Type Badge at Midpoint (Pure SVG - immune to foreignObject layout bugs) */}
+      {(() => {
+        const isInner = relationship.joinType === 'INNER';
+        const pillWidth = isInner ? 78 : 70;
+        const halfW = pillWidth / 2;
+
+        return (
+          <g
+            transform={`translate(${midX}, ${midY})`}
+            data-edge-element="true"
+            className="cursor-pointer pointer-events-auto"
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect();
+            }}
+          >
+            <title>{`Click to configure relationship\nJoin: ${relationship.joinType} JOIN\n${relationship.fromTable}.${relationship.fromColumn} -> ${relationship.toTable}.${relationship.toColumn}`}</title>
+
+            {/* Background Outer Glow when highlighted */}
+            {isHighlighted && (
+              <rect
+                x={-halfW - 3}
+                y={-14}
+                width={pillWidth + 6}
+                height={28}
+                rx={14}
+                ry={14}
+                fill="var(--prism-primary)"
+                fillOpacity={0.25}
+                className="blur-[2px] pointer-events-none"
+              />
+            )}
+
+            {/* Pill Background */}
+            <rect
+              x={-halfW}
+              y={-12}
+              width={pillWidth}
+              height={24}
+              rx={12}
+              ry={12}
+              fill={isHighlighted ? 'var(--prism-primary)' : 'var(--plx-surface)'}
+              stroke={isHighlighted ? 'var(--prism-primary)' : 'var(--plx-border)'}
+              strokeWidth={isHighlighted ? 2 : 1.25}
+              className="transition-all"
+            />
+
+            {/* Unified Text: Cardinality + Join Type */}
+            <text
+              x={isSelected ? -3 : 0}
+              y={1}
+              textAnchor="middle"
+              dominantBaseline="middle"
+              className="select-none pointer-events-none"
+              style={{
+                fontFamily: 'var(--plx-font-mono, monospace)',
+                fontSize: '10px',
+                fontWeight: 700,
+                fill: isHighlighted ? 'var(--plx-bg)' : 'var(--plx-text)',
+              }}
+            >
+              {relationship.cardinality}
+              <tspan
+                dx={4}
+                style={{
+                  fontSize: '8px',
+                  fontWeight: 400,
+                  opacity: 0.85,
+                  fill: isHighlighted ? 'var(--plx-bg)' : 'var(--plx-text-muted)',
+                }}
+              >
+                {relationship.joinType}
+              </tspan>
+            </text>
+
+            {/* Selected Pulse Indicator */}
+            {isSelected && (
+              <circle
+                cx={halfW - 8}
+                cy={0}
+                r={2.5}
+                fill={isHighlighted ? 'var(--plx-bg)' : 'var(--prism-primary)'}
+                className="animate-pulse pointer-events-none"
+              />
+            )}
+          </g>
+        );
+      })()}
     </g>
   );
 };
