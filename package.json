@@ -10,6 +10,6 @@
     "preview": "pnpm --filter parallax-desktop preview",
     "mcp": "node packages/mcp-server/bin/parallax-mcp.js",
     "test:mcp": "pnpm --filter @parallax/mcp-server test",
-    "test": "node --localstorage-file=/tmp/node-localstorage.json --experimental-strip-types --test packages/query-client/test/*.test.ts apps/desktop/test/*.test.ts && pnpm --filter @parallax/mcp-server test"
+    "test": "node --localstorage-file=.localstorage.json --experimental-strip-types --test packages/query-client/test/*.test.ts apps/desktop/test/*.test.ts && pnpm --filter @parallax/mcp-server test"
   }
 }

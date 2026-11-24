@@ -26,4 +26,5 @@ Thumbs.db
 *.swp
 *.swo
 *.parquet
+.localstorage.json
 

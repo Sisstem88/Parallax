@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Tag or Version (e.g. v0.2.0)'
+        description: 'Tag or Version (e.g. v0.2.1)'
         required: true
-        default: 'v0.2.0'
+        default: 'v0.2.1'
 
 permissions:
   contents: write
@@ -43,7 +43,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'pnpm'
 
       - name: Install Rust Stable Toolchain
@@ -90,6 +90,15 @@ jobs:
             - **macOS**: `.dmg` (Universal Apple Silicon + Intel)
             - **Windows**: `.msi` installer & `.exe`
             - **Linux**: `.AppImage` & `.deb`
-          releaseDraft: false
+          releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+
+      - name: Upload Native Installer Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.platform }}
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/*/*
+            apps/desktop/src-tauri/target/*/release/bundle/*/*
+          if-no-files-found: ignore

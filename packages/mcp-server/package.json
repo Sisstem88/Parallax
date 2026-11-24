@@ -1,6 +1,6 @@
 {
   "name": "@parallax/mcp-server",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Model Context Protocol (MCP) server for Parallax local-first BI & analytics",
   "type": "module",
   "main": "dist/index.js",
