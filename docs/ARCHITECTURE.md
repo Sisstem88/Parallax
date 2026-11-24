@@ -65,6 +65,7 @@ parallax/
 │   └── mcp-server/              # Standalone Model Context Protocol server
 ├── assets/                      # Official logos, icons, and preview media
 ├── docs/                        # Architecture, specification, and product roadmap
+├── site/                        # Static landing & download website (GitHub Pages)
 └── design/                      # Brand assets and design exploration vectors
 ```
 

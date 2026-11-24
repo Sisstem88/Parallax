@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parallax — Local-First Business Intelligence | SISSTEM88</title>
+  <meta name="description" content="A fast, private BI that runs locally on your desktop... and free." />
+
+  <!-- Google Fonts: Space Grotesk (700), Inter (400, 500, 600), JetBrains Mono (400, 500) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            canvas: '#F5F6F7',
+            ink: '#111315',
+            slate: '#5A5E66',
+            hairline: '#DCDFE4',
+          },
+          fontFamily: {
+            display: ['Space Grotesk', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-canvas text-ink font-sans antialiased selection:bg-ink selection:text-white">
+
+  <!-- ======================================================================= -->
+  <!-- 1. TOP HEADER                                                           -->
+  <!-- ======================================================================= -->
+  <header class="px-6">
+    <div class="max-w-[960px] mx-auto h-16 border-b border-hairline flex items-center justify-between">
+      <!-- Left: Flat Monochrome 2x2 Stacked SS88 Geometric Monogram + SISSTEM88 Wordmark -->
+      <a href="https://github.com/Sisstem88"
+         target="_blank"
+         rel="noopener noreferrer"
+         aria-label="SISSTEM88 on GitHub"
+         class="inline-flex items-center gap-3 py-2 text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">
+        <svg viewBox="0 0 28 28" class="w-6 h-6 shrink-0" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <!-- Top-left S -->
+          <path d="M12.2 3.5H5.8C4.8 3.5 4 4.3 4 5.3V6.9C4 7.9 4.8 8.7 5.8 8.7H10.4C11.4 8.7 12.2 9.5 12.2 10.5V11.2C12.2 12.2 11.4 13 10.4 13H4" stroke="#111315" stroke-width="2.2" stroke-linecap="square" />
+          <!-- Top-right S -->
+          <path d="M24 3.5H17.6C16.6 3.5 15.8 4.3 15.8 5.3V6.9C15.8 7.9 16.6 8.7 17.6 8.7H22.2C23.2 8.7 24 9.5 24 10.5V11.2C24 12.2 23.2 13 22.2 13H15.8" stroke="#111315" stroke-width="2.2" stroke-linecap="square" />
+          <!-- Bottom-left 8 -->
+          <rect x="4.2" y="15.8" width="7.8" height="4.2" rx="1.6" stroke="#111315" stroke-width="2.1" />
+          <rect x="4.2" y="20" width="7.8" height="4.5" rx="1.7" stroke="#111315" stroke-width="2.1" />
+          <!-- Bottom-right 8 -->
+          <rect x="16" y="15.8" width="7.8" height="4.2" rx="1.6" stroke="#111315" stroke-width="2.1" />
+          <rect x="16" y="20" width="7.8" height="4.5" rx="1.7" stroke="#111315" stroke-width="2.1" />
+        </svg>
+        <span class="font-display font-bold text-xs uppercase tracking-[0.22em] text-ink">
+          SISSTEM88
+        </span>
+      </a>
+
+      <!-- Right: Minimal GitHub & Releases Navigation -->
+      <nav aria-label="Primary repository links" class="flex items-center gap-6">
+        <a href="https://github.com/Sisstem88/Parallax"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="text-sm font-medium text-slate hover:text-ink transition-colors duration-150 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">
+          GitHub
+        </a>
+        <a href="https://github.com/Sisstem88/Parallax/releases"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="text-sm font-medium text-slate hover:text-ink transition-colors duration-150 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">
+          Releases
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ======================================================================= -->
+  <!-- 2. SPACIOUS HERO SECTION                                                -->
+  <!-- ======================================================================= -->
+  <main class="px-6">
+    <section aria-labelledby="hero-title" class="max-w-[960px] mx-auto pt-24 pb-24 sm:pt-28 sm:pb-28">
+
+      <!-- 84x84px Monochrome Parallax App Icon -->
+      <div class="mb-9">
+        <svg viewBox="0 0 84 84" class="w-[84px] h-[84px] block" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Parallax monochrome application icon">
+          <defs>
+            <!-- Subtle monochrome radial luminance behind inner triangles -->
+            <radialGradient id="parallax-mono-glow" cx="50%" cy="54%" r="44%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16" />
+              <stop offset="65%" stop-color="#969BA3" stop-opacity="0.05" />
+              <stop offset="100%" stop-color="#18191B" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <!-- Matte charcoal/obsidian rounded squircle (#18191B) with subtle monochrome border -->
+          <rect x="1.5" y="1.5" width="81" height="81" rx="19" fill="#18191B" stroke="#2D3035" stroke-width="1.25" />
+          <!-- Soft monochrome depth glow -->
+          <circle cx="43" cy="46" r="32" fill="url(#parallax-mono-glow)" />
+          <!-- Outer upright rounded-join triangle: slate grey (#6E7278) -->
+          <polygon points="42,15 16,60 68,60" stroke="#6E7278" stroke-width="4.2" stroke-linejoin="round" />
+          <!-- Middle rotated rounded-join triangle: silver grey (#969BA3) -->
+          <polygon points="47.5,24.5 22.5,51.5 58.5,61.5" stroke="#969BA3" stroke-width="4.2" stroke-linejoin="round" />
+          <!-- Inner rotated rounded-join triangle: mist grey (#B4B9C1) -->
+          <polygon points="48.5,35.5 31.5,45.5 48.5,55.5" stroke="#B4B9C1" stroke-width="4.4" stroke-linejoin="round" />
+          <!-- Central mist grey circular dot (#B4B9C1) -->
+          <circle cx="42.5" cy="45.5" r="4.2" fill="#B4B9C1" />
+        </svg>
+      </div>
+
+      <!-- Eyebrow Label -->
+      <p class="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-slate mb-4">
+        LOCAL-FIRST BUSINESS INTELLIGENCE
+      </p>
+
+      <!-- Main Heading -->
+      <h1 id="hero-title" class="font-display font-bold text-[clamp(3rem,6vw,4.5rem)] leading-[1.04] tracking-[-0.03em] text-ink mb-5">
+        Parallax
+      </h1>
+
+      <!-- Updated Hero Paragraph -->
+      <p class="max-w-[54ch] text-lg sm:text-xl font-normal leading-[1.6] text-slate mb-10">
+        A fast, private BI that runs locally on your desktop... and free.
+      </p>
+
+      <!-- Primary Download Action Block -->
+      <div>
+        <!-- Sharp-Edged Primary CTA Button (2px border-radius, zero drop shadow) -->
+        <a id="primary-download-btn"
+           href="https://github.com/Sisstem88/Parallax/releases/latest"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="inline-flex items-center justify-center px-7 py-3.5 bg-ink text-white text-sm font-medium rounded-[2px] transition-colors duration-150 hover:bg-[#272B30] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
+          <span id="primary-download-label">Download for macOS</span>
+        </a>
+
+        <!-- Subtle Inline Platform Switcher + Installer Format Detail -->
+        <div class="mt-4 flex flex-col gap-2">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate" role="group" aria-label="Choose desktop operating system">
+            <button type="button"
+                    data-os="macos"
+                    aria-pressed="true"
+                    class="os-selector-btn py-1.5 px-1 font-semibold text-ink underline underline-offset-4 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
+              macOS
+            </button>
+            <span aria-hidden="true" class="text-hairline select-none">&middot;</span>
+            <button type="button"
+                    data-os="windows"
+                    aria-pressed="false"
+                    class="os-selector-btn py-1.5 px-1 font-normal text-slate hover:text-ink transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
+              Windows
+            </button>
+            <span aria-hidden="true" class="text-hairline select-none">&middot;</span>
+            <button type="button"
+                    data-os="linux"
+                    aria-pressed="false"
+                    class="os-selector-btn py-1.5 px-1 font-normal text-slate hover:text-ink transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
+              Linux
+            </button>
+            <span aria-hidden="true" class="text-hairline select-none">&middot;</span>
+            <a href="https://github.com/Sisstem88/Parallax/releases"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="py-1.5 px-1 text-slate hover:text-ink transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
+              All Releases &#8599;
+            </a>
+          </div>
+
+          <p id="primary-format-detail" class="font-mono text-xs text-slate" aria-live="polite">
+            .dmg &middot; Apple Silicon &amp; Intel
+          </p>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 3. THREE-COLUMN ARCHITECTURAL SPEC STRIP                              -->
+    <!-- ===================================================================== -->
+    <section aria-label="Core Principles" class="max-w-[960px] mx-auto border-y border-hairline">
+      <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-hairline">
+
+        <!-- Column 01: Local-First -->
+        <div class="py-10 md:pr-8 flex flex-col justify-between">
+          <div>
+            <!-- Monochrome Icon 01: Desktop Workstation with Padlock Locked Inside Screen -->
+            <div class="mb-6" aria-hidden="true">
+              <svg viewBox="0 0 120 40" class="w-[120px] h-[40px] block" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Desktop Display Frame -->
+                <rect x="6" y="4" width="38" height="26" rx="2" stroke="#111315" stroke-width="1.5" />
+                <!-- Laptop / Workstation Base -->
+                <line x1="2" y1="33.5" x2="48" y2="33.5" stroke="#111315" stroke-width="1.5" stroke-linecap="round" />
+                <line x1="21" y1="30" x2="29" y2="30" stroke="#111315" stroke-width="1.5" />
+                <!-- Padlock Shackle & Solid Body Inside Display -->
+                <path d="M21.5 16.5V13.8C21.5 11.87 23.07 10.3 25 10.3C26.93 10.3 28.5 11.87 28.5 13.8V16.5" stroke="#111315" stroke-width="1.5" stroke-linecap="round" />
+                <rect x="19.5" y="16.5" width="11" height="8.5" rx="1.25" fill="#111315" />
+                <circle cx="25" cy="20.75" r="1.15" fill="#F5F6F7" />
+              </svg>
+            </div>
+
+            <h2 class="text-[11px] font-medium uppercase tracking-[0.16em] text-ink mb-3">
+              <span class="font-mono">01 &mdash;</span> LOCAL-FIRST
+            </h2>
+            <p class="text-sm leading-relaxed text-slate">
+              Zero cloud telemetry or external servers. Your datasets and models stay on your machine.
+            </p>
+          </div>
+        </div>
+
+        <!-- Column 02: High-Performance -->
+        <div class="py-10 md:px-8 flex flex-col justify-between">
+          <div>
+            <!-- Monochrome Icon 02: Precision Query Bar & Latency Grid -->
+            <div class="mb-6" aria-hidden="true">
+              <svg viewBox="0 0 120 40" class="w-[120px] h-[40px] block" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Reference baseline & hairline grid -->
+                <line x1="2" y1="7" x2="86" y2="7" stroke="#DCDFE4" stroke-width="1" />
+                <line x1="2" y1="21" x2="86" y2="21" stroke="#DCDFE4" stroke-width="1" />
+                <line x1="2" y1="35" x2="86" y2="35" stroke="#111315" stroke-width="1.5" />
+                <!-- Monochrome execution bars -->
+                <rect x="6" y="23" width="7" height="12" fill="#969BA3" />
+                <rect x="18" y="16" width="7" height="19" fill="#5A5E66" />
+                <rect x="30" y="9" width="7" height="26" fill="#111315" />
+                <rect x="42" y="19" width="7" height="16" fill="#969BA3" />
+                <rect x="54" y="5" width="7" height="30" fill="#111315" />
+                <rect x="66" y="13" width="7" height="22" fill="#5A5E66" />
+                <rect x="78" y="8" width="7" height="27" fill="#111315" />
+              </svg>
+            </div>
+
+            <h2 class="text-[11px] font-medium uppercase tracking-[0.16em] text-ink mb-3">
+              <span class="font-mono">02 &mdash;</span> HIGH-PERFORMANCE
+            </h2>
+            <p class="text-sm leading-relaxed text-slate">
+              Engineered for instant querying, responsive visuals, and smooth rendering on large files.
+            </p>
+          </div>
+        </div>
+
+        <!-- Column 03: Cross-Platform -->
+        <div class="py-10 md:pl-8 flex flex-col justify-between">
+          <div>
+            <!-- Monochrome Icon 03: Tri-Platform Native Windows & Unified Core -->
+            <div class="mb-6" aria-hidden="true">
+              <svg viewBox="0 0 120 40" class="w-[120px] h-[40px] block" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Unified core bus line -->
+                <line x1="16" y1="35" x2="94" y2="35" stroke="#111315" stroke-width="1.5" />
+                <line x1="16" y1="28" x2="16" y2="35" stroke="#5A5E66" stroke-width="1.5" />
+                <line x1="55" y1="28" x2="55" y2="35" stroke="#111315" stroke-width="1.5" />
+                <line x1="94" y1="28" x2="94" y2="35" stroke="#5A5E66" stroke-width="1.5" />
+                <circle cx="55" cy="35" r="2.5" fill="#111315" />
+
+                <!-- Frame 1: macOS -->
+                <rect x="2" y="4" width="28" height="24" rx="1.5" stroke="#5A5E66" stroke-width="1.5" />
+                <line x1="2" y1="10" x2="30" y2="10" stroke="#DCDFE4" stroke-width="1" />
+                <circle cx="6" cy="7" r="1" fill="#5A5E66" />
+                <circle cx="9.5" cy="7" r="1" fill="#969BA3" />
+
+                <!-- Frame 2: Windows (Active/Center) -->
+                <rect x="41" y="4" width="28" height="24" rx="1.5" stroke="#111315" stroke-width="1.5" />
+                <line x1="41" y1="10" x2="69" y2="10" stroke="#111315" stroke-width="1.25" />
+                <rect x="47" y="15" width="16" height="7" fill="#111315" />
+
+                <!-- Frame 3: Linux -->
+                <rect x="80" y="4" width="28" height="24" rx="1.5" stroke="#5A5E66" stroke-width="1.5" />
+                <line x1="80" y1="10" x2="108" y2="10" stroke="#DCDFE4" stroke-width="1" />
+                <line x1="86" y1="16" x2="94" y2="16" stroke="#5A5E66" stroke-width="1.5" />
+                <line x1="86" y1="20" x2="100" y2="20" stroke="#969BA3" stroke-width="1.5" />
+              </svg>
+            </div>
+
+            <h2 class="text-[11px] font-medium uppercase tracking-[0.16em] text-ink mb-3">
+              <span class="font-mono">03 &mdash;</span> CROSS-PLATFORM
+            </h2>
+            <p class="text-sm leading-relaxed text-slate">
+              Native desktop builds for macOS, Windows, and Linux.
+            </p>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- 4. MINIMAL FOOTER                                                       -->
+  <!-- ======================================================================= -->
+  <footer class="px-6">
+    <div class="max-w-[960px] mx-auto py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <!-- Left: Monochrome SS88 Mark + SISSTEM88 Attribution -->
+      <a href="https://github.com/Sisstem88"
+         target="_blank"
+         rel="noopener noreferrer"
+         class="inline-flex items-center gap-2.5 py-1 text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">
+        <svg viewBox="0 0 28 28" class="w-4 h-4 shrink-0" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M12.2 3.5H5.8C4.8 3.5 4 4.3 4 5.3V6.9C4 7.9 4.8 8.7 5.8 8.7H10.4C11.4 8.7 12.2 9.5 12.2 10.5V11.2C12.2 12.2 11.4 13 10.4 13H4" stroke="#111315" stroke-width="2.4" stroke-linecap="square" />
+          <path d="M24 3.5H17.6C16.6 3.5 15.8 4.3 15.8 5.3V6.9C15.8 7.9 16.6 8.7 17.6 8.7H22.2C23.2 8.7 24 9.5 24 10.5V11.2C24 12.2 23.2 13 22.2 13H15.8" stroke="#111315" stroke-width="2.4" stroke-linecap="square" />
+          <rect x="4.2" y="15.8" width="7.8" height="4.2" rx="1.6" stroke="#111315" stroke-width="2.2" />
+          <rect x="4.2" y="20" width="7.8" height="4.5" rx="1.7" stroke="#111315" stroke-width="2.2" />
+          <rect x="16" y="15.8" width="7.8" height="4.2" rx="1.6" stroke="#111315" stroke-width="2.2" />
+          <rect x="16" y="20" width="7.8" height="4.5" rx="1.7" stroke="#111315" stroke-width="2.2" />
+        </svg>
+        <span class="font-display font-bold text-[11px] uppercase tracking-[0.2em] text-ink">
+          SISSTEM88
+        </span>
+      </a>
+
+      <!-- Right: GitHub Link -->
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate">
+        <span>macOS &middot; Windows &middot; Linux</span>
+        <span aria-hidden="true" class="text-hairline select-none">&middot;</span>
+        <a href="https://github.com/Sisstem88/Parallax"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="py-1 text-ink hover:text-slate transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">
+          GitHub
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- OS DETECTION & PLATFORM DOWNLOAD SELECTOR                               -->
+  <!-- ======================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      const RELEASES_FALLBACK = 'https://github.com/Sisstem88/Parallax/releases/latest';
+      const RELEASES_API = 'https://api.github.com/repos/Sisstem88/Parallax/releases/latest';
+
+      const PLATFORM_TARGETS = {
+        macos: {
+          label: 'Download for macOS',
+          format: '.dmg \u00B7 Apple Silicon & Intel',
+          url: RELEASES_FALLBACK,
+        },
+        windows: {
+          label: 'Download for Windows',
+          format: '.exe \u00B7 Windows 10/11 x64',
+          url: RELEASES_FALLBACK,
+        },
+        linux: {
+          label: 'Download for Linux',
+          format: '.AppImage / .deb \u00B7 x86_64',
+          url: RELEASES_FALLBACK,
+        },
+      };
+
+      const downloadBtn = document.getElementById('primary-download-btn');
+      const downloadLabel = document.getElementById('primary-download-label');
+      const formatDetail = document.getElementById('primary-format-detail');
+      const selectorButtons = document.querySelectorAll('.os-selector-btn');
+
+      let activeOS = 'macos';
+
+      function detectOS() {
+        const ua = (navigator.userAgent || '').toLowerCase();
+        const platform = (navigator.platform || '').toLowerCase();
+        if (ua.includes('win') || platform.includes('win')) return 'windows';
+        if (ua.includes('linux') && !ua.includes('android')) return 'linux';
+        return 'macos';
+      }
+
+      function setPlatform(osKey) {
+        activeOS = osKey in PLATFORM_TARGETS ? osKey : 'macos';
+        const target = PLATFORM_TARGETS[activeOS];
+        if (downloadBtn) downloadBtn.href = target.url;
+        if (downloadLabel) downloadLabel.textContent = target.label;
+        if (formatDetail) formatDetail.textContent = target.format;
+
+        selectorButtons.forEach((btn) => {
+          const isSelected = btn.dataset.os === activeOS;
+          btn.setAttribute('aria-pressed', String(isSelected));
+          if (isSelected) {
+            btn.classList.remove('font-normal', 'text-slate');
+            btn.classList.add('font-semibold', 'text-ink', 'underline', 'underline-offset-4');
+          } else {
+            btn.classList.remove('font-semibold', 'text-ink', 'underline', 'underline-offset-4');
+            btn.classList.add('font-normal', 'text-slate');
+          }
+        });
+      }
+
+      selectorButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setPlatform(btn.dataset.os);
+        });
+      });
+
+      // Resolve direct installer asset URLs from the latest published GitHub Release when available
+      async function resolveLatestReleaseAssets() {
+        try {
+          const res = await fetch(RELEASES_API, {
+            headers: { Accept: 'application/vnd.github+json' },
+          });
+          if (!res.ok) return;
+          const release = await res.json();
+          const assets = Array.isArray(release.assets) ? release.assets : [];
+
+          const dmg = assets.find((a) => /\.dmg$/i.test(a.name));
+          const exe = assets.find((a) => /-setup\.exe$/i.test(a.name)) || assets.find((a) => /\.exe$/i.test(a.name));
+          const linuxPkg = assets.find((a) => /\.AppImage$/i.test(a.name)) || assets.find((a) => /\.deb$/i.test(a.name));
+
+          if (dmg?.browser_download_url) PLATFORM_TARGETS.macos.url = dmg.browser_download_url;
+          if (exe?.browser_download_url) PLATFORM_TARGETS.windows.url = exe.browser_download_url;
+          if (linuxPkg?.browser_download_url) PLATFORM_TARGETS.linux.url = linuxPkg.browser_download_url;
+
+          setPlatform(activeOS);
+        } catch {
+          // Keep RELEASES_FALLBACK when offline or before a release is published
+        }
+      }
+
+      setPlatform(detectOS());
+      resolveLatestReleaseAssets();
+    })();
+  </script>
+</body>
+</html>

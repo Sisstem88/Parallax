@@ -33,8 +33,8 @@ Before starting, ensure you have the following installed on your development mac
 ### 1. Clone & Install Dependencies
 
 ```bash
-git clone https://github.com/AnxAnd/parallax.git
-cd parallax
+git clone https://github.com/Sisstem88/Parallax.git
+cd Parallax
 
 # Install all workspace dependencies across the monorepo
 pnpm install
@@ -89,6 +89,7 @@ parallax/
 │   └── mcp-server/              # Model Context Protocol bridge for AI agents
 ├── assets/                      # Brand assets, logos, and screenshots
 ├── docs/                        # Architecture, specifications, and roadmap
+├── site/                        # Static landing & download page (GitHub Pages)
 └── design/                      # Vector design drafts and branding concepts
 ```
 
