@@ -76,7 +76,7 @@ describe('Global Filter Bar & Date Slicer Logic', () => {
     const last90 = computePresetRange('last90', datasetMin, datasetMax);
     assert.ok(last90);
     assert.equal(last90.end, '2024-12-31');
-    assert.equal(last90.start, '2024-10-01');
+    assert.equal(last90.start, '2024-10-02');
 
     const ytd = computePresetRange('ytd', datasetMin, datasetMax);
     assert.ok(ytd);

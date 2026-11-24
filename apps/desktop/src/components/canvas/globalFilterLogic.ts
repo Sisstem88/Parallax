@@ -89,27 +89,29 @@ export function computePresetRange(
     return { start: datasetMin, end: datasetMax };
   }
 
-  const maxDate = new Date(datasetMax);
-  if (isNaN(maxDate.getTime())) {
+  // Parse YYYY-MM-DD explicitly in UTC to avoid local timezone / DST shifts
+  const parts = datasetMax.split('-').map(Number);
+  if (parts.length < 3 || isNaN(parts[0])) {
     return { start: datasetMin, end: datasetMax };
   }
+  const maxDate = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
 
   if (presetId === 'last30') {
     const start = new Date(maxDate);
-    start.setDate(start.getDate() - 30);
+    start.setUTCDate(start.getUTCDate() - 30);
     const startStr = start.toISOString().slice(0, 10);
     return { start: startStr < datasetMin ? datasetMin : startStr, end: datasetMax };
   }
 
   if (presetId === 'last90') {
     const start = new Date(maxDate);
-    start.setDate(start.getDate() - 90);
+    start.setUTCDate(start.getUTCDate() - 90);
     const startStr = start.toISOString().slice(0, 10);
     return { start: startStr < datasetMin ? datasetMin : startStr, end: datasetMax };
   }
 
   if (presetId === 'ytd') {
-    const year = maxDate.getFullYear();
+    const year = maxDate.getUTCFullYear();
     const startStr = `${year}-01-01`;
     return { start: startStr < datasetMin ? datasetMin : startStr, end: datasetMax };
   }
