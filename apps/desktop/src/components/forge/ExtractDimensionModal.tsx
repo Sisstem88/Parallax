@@ -192,16 +192,11 @@ export const ExtractDimensionModal: React.FC<ExtractDimensionModalProps> = ({
               <GitFork className="w-4 h-4 rotate-90" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-display font-bold text-sm text-[var(--plx-text)] tracking-wide">
-                  Extract Dimension Satellite
-                </h3>
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-[var(--prism-secondary)]/20 text-[var(--prism-secondary)]">
-                  Star-Schema Splitter
-                </span>
-              </div>
+              <h3 className="font-display font-bold text-sm text-[var(--plx-text)] tracking-wide">
+                Extract Dimension
+              </h3>
               <p className="font-mono text-[10px] text-[var(--plx-text-muted)] mt-0.5">
-                Decompose <strong className="text-[var(--prism-primary)]">{tableName}</strong> ({sourceTable?.rowCount.toLocaleString()} rows) into a normalized dimension
+                From <strong className="text-[var(--prism-primary)]">{tableName}</strong> ({sourceTable?.rowCount.toLocaleString()} rows)
               </p>
             </div>
           </div>
@@ -216,13 +211,12 @@ export const ExtractDimensionModal: React.FC<ExtractDimensionModalProps> = ({
         {/* Modal Form */}
         <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
           {/* Scrollable Form Body */}
-          <div className="p-6 space-y-5 overflow-y-auto flex-1 min-h-0 font-mono text-xs">
-            {/* Step 1: Dimension Table Name */}
-          <div>
-            <label className="block text-[11px] text-[var(--plx-text-muted)] mb-1.5 font-semibold">
-              1. New Dimension Table Name (DuckDB Identifier)
-            </label>
-            <div className="relative">
+          <div className="p-6 space-y-4 overflow-y-auto flex-1 min-h-0 font-mono text-xs">
+            {/* Dimension Table Name */}
+            <div>
+              <label className="block text-[11px] text-[var(--plx-text-muted)] mb-1.5 font-semibold">
+                Dimension Name
+              </label>
               <input
                 type="text"
                 value={dimName}
@@ -231,179 +225,159 @@ export const ExtractDimensionModal: React.FC<ExtractDimensionModalProps> = ({
                 className="w-full px-3 py-2 bg-[var(--plx-card)] text-[var(--prism-secondary)] font-bold rounded-lg border border-[var(--plx-border)] focus:border-[var(--prism-secondary)] outline-none transition-colors"
                 required
               />
-              <span className="absolute right-3 top-2.5 text-[9px] text-[var(--plx-text-muted)] opacity-60">
-                Satellite Node
-              </span>
             </div>
-          </div>
 
-          {/* Step 2: Primary Key Selection */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-[11px] text-[var(--plx-text-muted)] font-semibold">
-                2. Select Primary Key (Entity Identifier)
-              </label>
-              <span className="text-[10px] text-[var(--prism-primary)]">Foreign Key in {tableName}</span>
-            </div>
-            <div className="relative">
-              <select
-                value={primaryKey}
-                onChange={(e) => handlePkChange(e.target.value)}
-                className="w-full pl-3 pr-8 py-2 bg-[var(--plx-surface)] text-[var(--plx-text)] rounded-lg border border-[var(--plx-border)] focus:border-[var(--prism-primary)] outline-none cursor-pointer appearance-none text-xs font-mono transition-colors"
-                style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}
-              >
-                {columns.map((c) => (
-                  <option
-                    key={c.name}
-                    value={c.name}
-                    className="bg-[var(--plx-surface)] text-[var(--plx-text)]"
-                    style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}
-                  >
-                    {c.name} ({c.type} • {c.distinctCount} distinct)
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-4 h-4 text-[var(--plx-text-muted)] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-          </div>
-
-          {/* Step 3: Column Selection for Dimension */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <div>
+            {/* Primary Key Selection */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
                 <label className="text-[11px] text-[var(--plx-text-muted)] font-semibold">
-                  3. Select Attributes to Move into {dimName || 'Dimension'}
+                  Primary Key
                 </label>
-                <div className="text-[10px] text-[var(--plx-text-muted)] opacity-80">
-                  {selectedCols.size} of {columns.length} columns selected
+                <span className="text-[10px] text-[var(--plx-text-muted)]">Foreign key in {tableName}</span>
+              </div>
+              <div className="relative">
+                <select
+                  value={primaryKey}
+                  onChange={(e) => handlePkChange(e.target.value)}
+                  className="w-full pl-3 pr-8 py-2 bg-[var(--plx-surface)] text-[var(--plx-text)] rounded-lg border border-[var(--plx-border)] focus:border-[var(--prism-primary)] outline-none cursor-pointer appearance-none text-xs font-mono transition-colors"
+                  style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}
+                >
+                  {columns.map((c) => (
+                    <option
+                      key={c.name}
+                      value={c.name}
+                      className="bg-[var(--plx-surface)] text-[var(--plx-text)]"
+                      style={{ backgroundColor: 'var(--plx-surface)', color: 'var(--plx-text)' }}
+                    >
+                      {c.name} ({c.type} • {c.distinctCount} distinct)
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-[var(--plx-text-muted)] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+
+            {/* Column Selection for Dimension */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-[11px] text-[var(--plx-text-muted)] font-semibold">
+                  Attributes ({selectedCols.size} of {columns.length})
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleSelectTextAttributes}
+                    className="px-2 py-0.5 rounded bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--plx-border)] text-[10px] text-[var(--prism-primary)] transition-colors cursor-pointer"
+                  >
+                    Text attributes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCols(new Set([primaryKey]))}
+                    className="px-2 py-0.5 rounded bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--plx-border)] text-[10px] text-[var(--plx-text-muted)] transition-colors cursor-pointer"
+                  >
+                    Reset
+                  </button>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleSelectTextAttributes}
-                  className="px-2 py-1 rounded bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--plx-border)] text-[10px] text-[var(--prism-primary)] transition-colors cursor-pointer"
-                >
-                  Select Text Attributes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCols(new Set([primaryKey]))}
-                  className="px-2 py-1 rounded bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--plx-border)] text-[10px] text-[var(--plx-text-muted)] transition-colors cursor-pointer"
-                >
-                  Reset
-                </button>
-              </div>
-            </div>
 
-            <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2 rounded-xl bg-[var(--plx-bg)] border border-[var(--plx-border)]">
-              {columns.map((col) => {
-                const isPk = col.name === primaryKey;
-                const isChecked = selectedCols.has(col.name);
+              <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto p-2 rounded-xl bg-[var(--plx-bg)] border border-[var(--plx-border)]">
+                {columns.map((col) => {
+                  const isPk = col.name === primaryKey;
+                  const isChecked = selectedCols.has(col.name);
 
-                return (
-                  <div
-                    key={col.name}
-                    onClick={() => toggleColumn(col.name)}
-                    className={`flex items-center justify-between p-2 rounded-lg border transition-all cursor-pointer ${
-                      isChecked
-                        ? 'bg-[var(--prism-secondary)]/15 border-[var(--prism-secondary)]/50 text-[var(--plx-text)]'
-                        : 'bg-[var(--plx-card)]/40 border-[var(--plx-border)]/50 text-[var(--plx-text-muted)] hover:border-[var(--plx-border)]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div
-                        className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
-                          isChecked
-                            ? 'bg-[var(--prism-secondary)] border-[var(--prism-secondary)] text-black'
-                            : 'border-[var(--plx-border)]'
-                        }`}
-                      >
-                        {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
-                      </div>
-                      <div className="truncate">
-                        <span className={`font-semibold text-xs ${isPk ? 'text-[var(--prism-primary)]' : ''}`}>
-                          {col.name}
-                        </span>
-                        {isPk && (
-                          <span className="ml-1 text-[9px] px-1 rounded bg-[var(--prism-primary)]/20 text-[var(--prism-primary)] font-bold">
-                            PK
+                  return (
+                    <div
+                      key={col.name}
+                      onClick={() => toggleColumn(col.name)}
+                      className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer ${
+                        isChecked
+                          ? 'bg-[var(--prism-secondary)]/15 border-[var(--prism-secondary)]/50 text-[var(--plx-text)]'
+                          : 'bg-[var(--plx-card)]/40 border-[var(--plx-border)]/50 text-[var(--plx-text-muted)] hover:border-[var(--plx-border)]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div
+                          className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${
+                            isChecked
+                              ? 'bg-[var(--prism-secondary)] border-[var(--prism-secondary)] text-black'
+                              : 'border-[var(--plx-border)]'
+                          }`}
+                        >
+                          {isChecked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                        </div>
+                        <div className="truncate">
+                          <span className={`font-semibold text-xs ${isPk ? 'text-[var(--prism-primary)]' : ''}`}>
+                            {col.name}
                           </span>
-                        )}
+                          {isPk && (
+                            <span className="ml-1 text-[8px] px-1 py-0.2 rounded bg-[var(--prism-primary)]/20 text-[var(--prism-primary)] font-bold">
+                              PK
+                            </span>
+                          )}
+                        </div>
                       </div>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--plx-surface)] text-[var(--plx-text-muted)] shrink-0">
+                        {col.type}
+                      </span>
                     </div>
-                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--plx-surface)] text-[var(--plx-text-muted)] shrink-0">
-                      {col.type}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Step 4: Star Schema Automation Options */}
-          <div className="p-3.5 rounded-xl bg-[var(--plx-card)] border border-[var(--plx-border)] space-y-3">
-            <label className="flex items-start gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={removeFromSource}
-                onChange={(e) => setRemoveFromSource(e.target.checked)}
-                className="mt-0.5 rounded border-[var(--plx-border)] text-[var(--prism-primary)] focus:ring-0 cursor-pointer"
-              />
-              <div>
-                <span className="font-semibold text-xs text-[var(--plx-text)]">
-                  Normalize {tableName} into a Lean Fact Table
-                </span>
-                <p className="text-[10px] text-[var(--plx-text-muted)] mt-0.5 leading-relaxed">
-                  Drops the extracted non-key attributes from <code className="text-[var(--prism-primary)]">{tableName}</code> while retaining <code className="text-[var(--prism-secondary)]">{primaryKey}</code> as the foreign key anchor.
-                </p>
+                  );
+                })}
               </div>
-            </label>
+            </div>
 
-            <label className="flex items-start gap-2.5 cursor-pointer border-t border-[var(--plx-border)] pt-2.5">
-              <input
-                type="checkbox"
-                checked={autoWire}
-                onChange={(e) => setAutoWire(e.target.checked)}
-                className="mt-0.5 rounded border-[var(--plx-border)] text-[var(--prism-primary)] focus:ring-0 cursor-pointer"
-              />
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-semibold text-xs text-[var(--plx-text)]">
-                    Auto-Wire 1:N Relational Join in Constellation
+            {/* Star Schema Automation Options */}
+            <div className="p-3 rounded-xl bg-[var(--plx-card)] border border-[var(--plx-border)] space-y-2.5">
+              <label className="flex items-center justify-between cursor-pointer">
+                <span className="text-xs text-[var(--plx-text)]">
+                  Remove extracted columns from {tableName}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={removeFromSource}
+                  onChange={(e) => setRemoveFromSource(e.target.checked)}
+                  className="rounded border-[var(--plx-border)] text-[var(--prism-primary)] focus:ring-0 cursor-pointer"
+                />
+              </label>
+
+              <label className="flex items-center justify-between cursor-pointer border-t border-[var(--plx-border)] pt-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-[var(--plx-text)]">
+                    Auto-connect relationship in Constellation
                   </span>
-                  <span className="px-1 py-0.2 rounded bg-[var(--prism-success)]/15 text-[var(--prism-success)] text-[9px] font-bold">
+                  <span className="px-1.5 py-0.2 rounded bg-[var(--prism-success)]/15 text-[var(--prism-success)] text-[9px] font-bold">
                     RECOMMENDED
                   </span>
                 </div>
-                <p className="text-[10px] text-[var(--plx-text-muted)] mt-0.5 leading-relaxed">
-                  Automatically connects <code className="text-[var(--prism-primary)]">{tableName}.{primaryKey}</code> ➔ <code className="text-[var(--prism-secondary)]">{dimName}.{primaryKey}</code> via an ANSI LEFT JOIN in the visual relationship graph.
-                </p>
-              </div>
-            </label>
-          </div>
+                <input
+                  type="checkbox"
+                  checked={autoWire}
+                  onChange={(e) => setAutoWire(e.target.checked)}
+                  className="rounded border-[var(--plx-border)] text-[var(--prism-primary)] focus:ring-0 cursor-pointer"
+                />
+              </label>
+            </div>
 
-          {/* Live DuckDB SQL Preview Toggle */}
-          <div>
-            <button
-              type="button"
-              onClick={() => setShowSqlPreview(!showSqlPreview)}
-              className="flex items-center gap-1.5 text-[10px] text-[var(--prism-secondary)] hover:underline cursor-pointer"
-            >
-              <Code2 className="w-3.5 h-3.5" />
-              <span>{showSqlPreview ? 'Hide ANSI DuckDB SQL Transformation' : 'Show ANSI DuckDB SQL Transformation'}</span>
-            </button>
-            {showSqlPreview && (
-              <pre className="mt-2 p-3 rounded-lg bg-black/60 border border-[var(--plx-border)] text-[10px] text-[var(--prism-primary)] overflow-x-auto leading-relaxed">
-                {generatedSql}
-              </pre>
-            )}
-          </div>
-
+            {/* Live DuckDB SQL Preview Toggle */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowSqlPreview(!showSqlPreview)}
+                className="flex items-center gap-1.5 text-[11px] text-[var(--plx-text-muted)] hover:text-[var(--prism-secondary)] transition-colors cursor-pointer"
+              >
+                <Code2 className="w-3.5 h-3.5" />
+                <span>{showSqlPreview ? 'Hide SQL Preview' : 'Show SQL Preview'}</span>
+              </button>
+              {showSqlPreview && (
+                <pre className="mt-2 p-3 rounded-lg bg-black/60 border border-[var(--plx-border)] text-[10px] text-[var(--prism-primary)] overflow-x-auto leading-relaxed">
+                  {generatedSql}
+                </pre>
+              )}
+            </div>
           </div>
 
           {/* Sticky Modal Footer Controls */}
-          <div className="px-6 py-4 flex items-center justify-between border-t border-[var(--plx-border)] bg-[var(--plx-card-header)]/90 backdrop-blur-md shrink-0">
+          <div className="px-6 py-3.5 flex items-center justify-between border-t border-[var(--plx-border)] bg-[var(--plx-card-header)]/90 backdrop-blur-md shrink-0">
             <button
               type="button"
               onClick={onClose}
@@ -419,7 +393,7 @@ export const ExtractDimensionModal: React.FC<ExtractDimensionModalProps> = ({
               className="flex items-center gap-2 px-5 py-2 rounded-lg bg-[var(--prism-secondary)] hover:opacity-90 text-black text-xs font-bold font-mono transition-all shadow-lg active:scale-95 cursor-pointer disabled:opacity-50"
             >
               <Sparkles className={`w-3.5 h-3.5 ${isSubmitting ? 'animate-spin' : ''}`} />
-              <span>{isSubmitting ? 'Extracting in DuckDB...' : 'Extract & Build Star Schema'}</span>
+              <span>{isSubmitting ? 'Extracting...' : 'Extract Dimension'}</span>
             </button>
           </div>
         </form>
