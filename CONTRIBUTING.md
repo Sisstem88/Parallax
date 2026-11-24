@@ -84,7 +84,7 @@ parallax/
 ├── apps/
 │   └── desktop/                 # Tauri v2 + React 18 desktop application
 ├── packages/
-│   ├── query-client/            # In-process DuckDB engine, SQL synthesizer, and adapters
+│   ├── query-client/            # In-process DuckDB engine, SQL synthesiser, and adapters
 │   ├── core-canvas/             # Spatial canvas 8pt snapping solver and multi-select logic
 │   └── mcp-server/              # Model Context Protocol bridge for AI agents
 ├── assets/                      # Brand assets, logos, and screenshots
@@ -99,7 +99,7 @@ parallax/
 
 1. **Local-First & Air-Gapped**: Parallax must never make unprompted network calls, phone home, or transmit telemetry. All processing stays strictly local on the user's hardware.
 2. **Type Safety**: All TypeScript code must pass `tsc --noEmit` with zero errors. Avoid `any` where structured types can be expressed.
-3. **Design System**: Use Parallax theme CSS variables (`var(--plx-*)`, `var(--prism-*)`) so UI components adapt dynamically across all 17 dark-space color themes.
+3. **Design System**: Use Parallax theme CSS variables (`var(--plx-*)`, `var(--prism-*)`) so UI components adapt dynamically across all 17 dark-space colour themes.
 4. **Resilient SQL**: Prefer standard ANSI DuckDB SQL. Always test with edge-case column names (spaces, special characters, mixed casing) using double-quoted identifiers `"${column}"`.
 
 ---
