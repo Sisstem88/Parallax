@@ -70,26 +70,26 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPIMAGE_EXTRACT_AND_RUN: 1
+          NO_STRIP: true
         with:
           projectPath: './apps/desktop'
-          tagName: ${{ github.ref_name || inputs.release_tag }}
-          releaseName: 'Parallax ${{ github.ref_name || inputs.release_tag }}'
+          tagName: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+          releaseName: "Parallax ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}"
           releaseBody: |
-            ## Parallax ${{ github.ref_name || inputs.release_tag }} — High-Performance Local-First OLAP BI Canvas
+            ## Parallax ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
 
-            ### Release Highlights
-            - **100% In-Process DuckDB Native Rust Backend**: Zero cloud data egress, sub-millisecond query execution.
-            - **Universal Chart Engine**: Live KPI counters, Bar, Line, Area, Donut, and DuckDB tabular views.
-            - **Star-Schema Constellation**: Automated foreign-key relationship detection with snowflake and multi-hop query support.
-            - **Living HTML Reports**: Zero-dependency standalone executive dossiers with embedded SQLite/DuckDB scenario dropzone.
-            - **Model Context Protocol (MCP)**: Native bidirectional AI agent bridge on `ws://127.0.0.1:7979`.
-            - **Canvas Undo / Redo**: Deep 40-step snapshot history with `Ctrl+Z` / `Cmd+Z` and `Ctrl+Y` / `Cmd+Shift+Z`.
-            - **Interactive Schema Casting**: Direct in-place DuckDB type casting in The Forge.
-            - **First-Run Welcome Ingestion**: Instant drag-and-drop ingestion with 1-click starter datasets.
+            Fast, private, local-first business intelligence on your desktop.
 
-            ### Cross-Platform Assets Included
-            - **macOS**: `.dmg` (Universal Apple Silicon + Intel)
-            - **Windows**: `.msi` installer & `.exe`
+            ### Highlights
+            - **Local-First & Private**: Embedded DuckDB engine with zero cloud setup and zero telemetry.
+            - **The Forge**: Import CSV, Excel (`.xlsx`), Parquet, JSON, SQLite, or `.apogee` files with column profiling and type casting.
+            - **The Constellation**: Automatic foreign-key detection and visual star-schema join modelling.
+            - **The Lens**: Freeform drag-and-drop dashboard canvas with KPI cards, bar/line/area/doughnut charts, pivot tables, and cross-filtering.
+            - **The Studio**: Brand Kit presets, narrative callouts, and standalone HTML, PDF, PNG, and Excel exports.
+
+            ### Installers Included
+            - **macOS**: `.dmg` (Universal Apple Silicon & Intel)
+            - **Windows**: `.exe` & `.msi`
             - **Linux**: `.AppImage` & `.deb`
           releaseDraft: true
           prerelease: false

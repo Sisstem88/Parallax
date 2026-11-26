@@ -63,12 +63,10 @@ Parallax/
 │       └── src-tauri/           # Rust native backend (DuckDB C++ FFI, Tauri IPC)
 ├── packages/
 │   ├── query-client/            # Core query engine, SQL compiler, ingestion parsers
-│   ├── core-canvas/             # 8-point magnetic snapping engine & marquee math
 │   └── mcp-server/              # Standalone Model Context Protocol server
 ├── assets/                      # Official logos, icons, and preview media
-├── docs/                        # Architecture, specification, and product roadmap
-├── site/                        # Static landing & download website (GitHub Pages)
-└── design/                      # Brand assets and design exploration vectors
+├── docs/                        # Architecture documentation
+└── site/                        # Static landing & download website (GitHub Pages)
 ```
 
 ---

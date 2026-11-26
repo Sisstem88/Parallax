@@ -94,5 +94,9 @@ pnpm build
 
 * [Architecture Overview](docs/ARCHITECTURE.md)
 * [Contributing Guide](CONTRIBUTING.md)
-* [Product Specification](docs/SPECIFICATION.md)
-* [Roadmap](docs/ROADMAP.md)
+
+---
+
+## Licence
+
+Released under the [GNU General Public License v3.0](LICENSE).

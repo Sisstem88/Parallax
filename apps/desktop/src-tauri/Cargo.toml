@@ -2,7 +2,8 @@
 name = "parallax"
 version = "0.2.1"
 description = "Parallax - High performance OLAP reporting and dashboarding engine"
-authors = ["James"]
+authors = ["Sisstem88"]
+license = "GPL-3.0"
 edition = "2021"
 rust-version = "1.77.2"
 

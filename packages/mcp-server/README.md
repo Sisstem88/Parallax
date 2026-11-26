@@ -91,11 +91,11 @@ node packages/mcp-server/bin/parallax-mcp.js
 | `parallax_list_tables` | Lists all registered tables in DuckDB with row counts and schema types. |
 | `parallax_describe_table` | Inspects column names, data types, and primary/foreign keys. |
 | `parallax_run_sql` | Executes high-speed SQL against DuckDB OLAP engine in Parallax. |
-| `parallax_add_widget` | Dynamically creates KPI, Bar, Line, Area, Donut, or Radar charts on canvas. |
+| `parallax_add_widget` | Dynamically creates KPI, Bar, Line, Area, Doughnut, or Radar charts on canvas. |
 | `parallax_add_narrative` | Injects Markdown executive summaries, callout boxes, or section dividers. |
-| `parallax_arrange_canvas` | Organizes cards via `zoom_to_fit` or spatial layout. |
+| `parallax_arrange_canvas` | Organises cards via `zoom_to_fit` or spatial layout. |
 | `parallax_switch_workspace` | Switches UI between `forge`, `constellation`, `lens`, and `studio`. |
-| `parallax_apply_brand_theme` | Applies corporate palettes, presets, and white-labeling tokens. |
+| `parallax_apply_brand_theme` | Applies corporate palettes, presets, and white-labelling tokens. |
 | `parallax_show_toast` | Triggers a visual interactive toast in the desktop app. |
 
 ---

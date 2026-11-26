@@ -34,8 +34,8 @@ export const McpConnectionModal: React.FC = () => {
 
   if (!isModalOpen) return null;
 
-  // Path to MCP server executable
-  const mcpBinPath = '/home/james/Projects/Parallax/packages/mcp-server/bin/parallax-mcp.js';
+  // Path placeholder to the MCP server executable
+  const mcpBinPath = '<path-to-Parallax>/packages/mcp-server/bin/parallax-mcp.js';
 
   const claudeConfig = JSON.stringify(
     {

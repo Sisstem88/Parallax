@@ -1,5 +1,8 @@
 {
   "name": "parallax-root",
+  "version": "0.2.1",
+  "description": "Fast, private, local-first business intelligence on your desktop.",
+  "license": "GPL-3.0",
   "private": true,
   "packageManager": "pnpm@12.15.0",
   "scripts": {

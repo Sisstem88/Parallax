@@ -85,12 +85,10 @@ parallax/
 │   └── desktop/                 # Tauri v2 + React 18 desktop application
 ├── packages/
 │   ├── query-client/            # In-process DuckDB engine, SQL synthesiser, and adapters
-│   ├── core-canvas/             # Spatial canvas 8pt snapping solver and multi-select logic
 │   └── mcp-server/              # Model Context Protocol bridge for AI agents
 ├── assets/                      # Brand assets, logos, and screenshots
-├── docs/                        # Architecture, specifications, and roadmap
-├── site/                        # Static landing & download page (GitHub Pages)
-└── design/                      # Vector design drafts and branding concepts
+├── docs/                        # Developer documentation
+└── site/                        # Static landing & download page (GitHub Pages)
 ```
 
 ---

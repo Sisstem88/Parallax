@@ -2,6 +2,7 @@
   "name": "@parallax/mcp-server",
   "version": "0.2.1",
   "description": "Model Context Protocol (MCP) server for Parallax local-first BI & analytics",
+  "license": "GPL-3.0",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
