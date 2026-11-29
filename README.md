@@ -6,7 +6,7 @@
 
 **A fast, private BI tool that runs locally on your desktop — and free.**
 
-[Download](https://sisstem88.github.io/Parallax/) &middot; [Releases](https://github.com/Sisstem88/Parallax/releases) &middot; [Docs](docs/ARCHITECTURE.md)
+[Download](https://sisstem88.github.io/Parallax/) &middot; [Releases](https://github.com/Sisstem88/Parallax/releases) &middot; [Changelog](CHANGELOG.md) &middot; [Architecture](docs/ARCHITECTURE.md) &middot; [Contributing](CONTRIBUTING.md) &middot; [Security](SECURITY.md)
 
 </div>
 
