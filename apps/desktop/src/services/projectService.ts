@@ -95,7 +95,7 @@ export async function buildCurrentProjectBundle(
       createdAt: now,
       updatedAt: now,
       description: description || 'Local-first Parallax analytical project',
-      appVersion: '1.0.0-PROD',
+      appVersion: '0.2.1',
     },
     theme: {
       activeThemeId: themeState.activeThemeId,

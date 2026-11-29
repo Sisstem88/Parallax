@@ -189,4 +189,22 @@ describe('Living HTML Application Export Engine', () => {
     assert.ok(html.includes('TEst'));
     assert.ok(html.includes('Operational velocity improved'));
   });
+
+  it('escapes closing script tags inside embedded payload data to prevent XSS breakout', async () => {
+    const unsafeData = {
+      fact_tasks: [
+        { task_id: 1, title: '</script ><script>alert(1)</script>', status: 'DONE', burn_rate: 1 },
+      ],
+    };
+    const html = await generateStandaloneHtml({
+      projectName: 'XSS_Guard_Test',
+      pages: samplePages as any,
+      tables: sampleTables as any,
+      preloadedData: unsafeData,
+      themeMode: 'dark',
+    });
+
+    assert.ok(!html.includes('</script ><script>alert(1)</script>'));
+    assert.ok(html.includes('\\u003c/script >\\u003cscript>alert(1)\\u003c/script>'));
+  });
 });

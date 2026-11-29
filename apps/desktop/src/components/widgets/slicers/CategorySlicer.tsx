@@ -20,8 +20,8 @@ export const CategorySlicer: React.FC<CategorySlicerProps> = ({ widget, onOpenCo
   const { activeFilters, setFilter, clearFilter } = useFilterStore();
   const { tables } = useCatalogStore();
 
-  const table = config?.table || tables[0]?.name || 'sample_sales_data';
-  const fieldKey = config?.dimensionField || 'product_category';
+  const table = config?.table || tables[0]?.name || '';
+  const fieldKey = config?.dimensionField || '';
   const filterKey = `${table}.${fieldKey}`;
 
   // Current active filter from store
@@ -40,20 +40,25 @@ export const CategorySlicer: React.FC<CategorySlicerProps> = ({ widget, onOpenCo
     let isCancelled = false;
 
     const fetchCategories = async () => {
-      if (!table || !fieldKey) return;
+      if (!table || !fieldKey || !tables.some((t) => t.name === table)) {
+        setCategories([]);
+        setIsLoading(false);
+        return;
+      }
       setIsLoading(true);
 
       try {
         const engine = ParallaxEngine.getInstance();
         await engine.init();
 
-        const cleanCol = fieldKey.includes('.') ? fieldKey.split('.').pop()! : fieldKey;
+        const cleanCol = (fieldKey.includes('.') ? fieldKey.split('.').pop()! : fieldKey).replace(/"/g, '""');
+        const safeTable = table.replace(/"/g, '""');
 
         const sql = `
           SELECT 
             CAST("${cleanCol}" AS VARCHAR) as category,
             COUNT(*)::INT as cnt
-          FROM "${table}"
+          FROM "${safeTable}"
           WHERE "${cleanCol}" IS NOT NULL
           GROUP BY category
           ORDER BY cnt DESC
@@ -82,7 +87,7 @@ export const CategorySlicer: React.FC<CategorySlicerProps> = ({ widget, onOpenCo
     return () => {
       isCancelled = true;
     };
-  }, [table, fieldKey]);
+  }, [table, fieldKey, tables]);
 
   // Toggle a single category
   const toggleCategory = useCallback(

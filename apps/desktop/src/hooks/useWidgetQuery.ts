@@ -81,6 +81,12 @@ export function useWidgetQuery(widgetId: string, baseSpec: QuerySpec): UseWidget
   // 2. Execute DuckDB / Arrow query on filter or spec change (only once catalog is initialized in DuckDB)
   useEffect(() => {
     if (!isInitialized) return;
+    if (!mergedSpec.table) {
+      setData(null);
+      setIsLoading(false);
+      setError(null);
+      return;
+    }
     let isCancelled = false;
     setIsLoading(true);
 

@@ -102,32 +102,55 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     brandKit,
   } = options;
 
+  const sanitizeCssColor = (val: string, fallback: string): string => {
+    const cleaned = String(val || '').replace(/[;{}<>]/g, '').trim();
+    return cleaned || fallback;
+  };
+
   const displayTitle = (brandKit?.reportTitle || dashboardTitle || projectName).replace(/_/g, ' ').trim() || 'Executive Analytics';
   const displaySubtitle = brandKit?.reportSubtitle || subtitle;
-  const primaryColor = brandKit?.primaryColor || '#38bdf8';
-  const secondaryColor = brandKit?.accentColor || '#818cf8';
+  const primaryColor = sanitizeCssColor(brandKit?.primaryColor || '#38bdf8', '#38bdf8');
+  const secondaryColor = sanitizeCssColor(brandKit?.accentColor || '#818cf8', '#818cf8');
   const isLightMode = themeMode === 'light' || brandKit?.backgroundStyle === 'light';
 
-  // Compute adaptive color schemes for dark and light modes
-  const darkBg = (brandKit?.customBgColor && isColorDark(brandKit.customBgColor))
-    ? brandKit.customBgColor
-    : (brandKit?.backgroundStyle === 'dark' ? '#12141a' : '#0b0c10');
-  const darkCard = (brandKit?.cardBgColor && isColorDark(brandKit.cardBgColor))
-    ? brandKit.cardBgColor
-    : '#181b22';
-  const darkSurface = (brandKit?.cardBgColor && isColorDark(brandKit.cardBgColor))
-    ? brandKit.cardBgColor
-    : '#12141a';
-  const darkBorder = (brandKit?.cardBorderColor && isColorDark(brandKit.cardBorderColor))
-    ? brandKit.cardBorderColor
-    : 'rgba(255, 255, 255, 0.08)';
+  // Compute adaptive colour schemes for dark and light modes
+  const darkBg = sanitizeCssColor(
+    (brandKit?.customBgColor && isColorDark(brandKit.customBgColor))
+      ? brandKit.customBgColor
+      : (brandKit?.backgroundStyle === 'dark' ? '#12141a' : '#0b0c10'),
+    '#0b0c10'
+  );
+  const darkCard = sanitizeCssColor(
+    (brandKit?.cardBgColor && isColorDark(brandKit.cardBgColor))
+      ? brandKit.cardBgColor
+      : '#181b22',
+    '#181b22'
+  );
+  const darkSurface = sanitizeCssColor(
+    (brandKit?.cardBgColor && isColorDark(brandKit.cardBgColor))
+      ? brandKit.cardBgColor
+      : '#12141a',
+    '#12141a'
+  );
+  const darkBorder = sanitizeCssColor(
+    (brandKit?.cardBorderColor && isColorDark(brandKit.cardBorderColor))
+      ? brandKit.cardBorderColor
+      : 'rgba(255, 255, 255, 0.08)',
+    'rgba(255, 255, 255, 0.08)'
+  );
 
-  const lightBg = (brandKit?.customBgColor && !isColorDark(brandKit.customBgColor))
-    ? brandKit.customBgColor
-    : '#f8fafc';
-  const lightCard = (brandKit?.cardBgColor && !isColorDark(brandKit.cardBgColor))
-    ? brandKit.cardBgColor
-    : '#ffffff';
+  const lightBg = sanitizeCssColor(
+    (brandKit?.customBgColor && !isColorDark(brandKit.customBgColor))
+      ? brandKit.customBgColor
+      : '#f8fafc',
+    '#f8fafc'
+  );
+  const lightCard = sanitizeCssColor(
+    (brandKit?.cardBgColor && !isColorDark(brandKit.cardBgColor))
+      ? brandKit.cardBgColor
+      : '#ffffff',
+    '#ffffff'
+  );
   const lightSurface = '#ffffff';
   const lightBorder = (brandKit?.cardBorderColor && !isColorDark(brandKit.cardBorderColor))
     ? brandKit.cardBorderColor
@@ -167,7 +190,10 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     brandKit: brandKit || undefined,
   };
 
-  const payloadJson = JSON.stringify(exportPayload).replace(/<\/script>/gi, '<\\/script>');
+  const payloadJson = JSON.stringify(exportPayload)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
 
   return `<!DOCTYPE html>
 <html lang="en" class="${isLightMode ? 'light' : 'dark'}">

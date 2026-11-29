@@ -29,8 +29,7 @@ impl DuckDbState {
 
         while let Some(row) = rows_iter.next().map_err(|e| e.to_string())? {
             let mut map = serde_json::Map::with_capacity(col_count);
-            for idx in 0..col_count {
-                let col_name = &col_names[idx];
+            for (idx, col_name) in col_names.iter().enumerate() {
                 let val_ref = row.get_ref(idx).map_err(|e| e.to_string())?;
                 let json_val = value_ref_to_json(val_ref);
                 map.insert(col_name.clone(), json_val);
@@ -110,11 +109,15 @@ impl DuckDbState {
 
     pub fn load_csv_text(&self, table_name: &str, csv_content: &str) -> Result<NativeQueryResult, String> {
         let temp_dir = std::env::temp_dir();
-        let temp_file = temp_dir.join(format!(
-            "parallax_{}_{}.csv",
-            table_name,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis()
-        ));
+        let safe_prefix: String = table_name
+            .chars()
+            .map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' })
+            .collect();
+        let ts = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
+        let temp_file = temp_dir.join(format!("parallax_{}_{}.csv", safe_prefix, ts));
         std::fs::write(&temp_file, csv_content).map_err(|e| e.to_string())?;
 
         let res = self.load_csv_file(table_name, &temp_file.to_string_lossy());
@@ -136,11 +139,15 @@ impl DuckDbState {
 
     pub fn load_json_text(&self, table_name: &str, json_content: &str) -> Result<NativeQueryResult, String> {
         let temp_dir = std::env::temp_dir();
-        let temp_file = temp_dir.join(format!(
-            "parallax_{}_{}.json",
-            table_name,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis()
-        ));
+        let safe_prefix: String = table_name
+            .chars()
+            .map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' })
+            .collect();
+        let ts = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
+        let temp_file = temp_dir.join(format!("parallax_{}_{}.json", safe_prefix, ts));
         std::fs::write(&temp_file, json_content).map_err(|e| e.to_string())?;
 
         let escaped_path = temp_file.to_string_lossy().replace('\'', "''");
@@ -215,6 +222,12 @@ impl DuckDbState {
         }
 
         Ok(list)
+    }
+}
+
+impl Default for DuckDbState {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

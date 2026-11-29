@@ -50,7 +50,7 @@ export const PivotMatrixWidget: React.FC<PivotMatrixWidgetProps> = ({
   const { tables } = useCatalogStore();
   const { measures, formatMetricValue } = useMeasureStore();
 
-  const activeTable = config?.table || tables[0]?.name || 'sample_sales_data';
+  const activeTable = config?.table || tables[0]?.name || '';
   const tableMeta = tables.find((t) => t.name === activeTable);
 
   // 1. Resolve row hierarchy fields (default to top 2 categorical columns if not explicitly configured)
@@ -144,8 +144,8 @@ export const PivotMatrixWidget: React.FC<PivotMatrixWidgetProps> = ({
     }
 
     return {
-      table: activeTable || 'sample_sales_data',
-      dimensions: dimensions.length > 0 ? dimensions : ['product_category'],
+      table: tableMeta ? activeTable : '',
+      dimensions: dimensions.length > 0 ? dimensions : (tableMeta?.columns[0]?.name ? [tableMeta.columns[0].name] : []),
       measures: [
         {
           field: metricField,
@@ -155,7 +155,7 @@ export const PivotMatrixWidget: React.FC<PivotMatrixWidgetProps> = ({
       ],
       limit: 1000,
     };
-  }, [activeTable, aggregation, columnPivotField, metricField, rowFields]);
+  }, [activeTable, aggregation, columnPivotField, metricField, rowFields, tableMeta]);
 
   // Execute in DuckDB with self-filter exclusion and active filters
   const { rows: rawRows, isLoading, error, latencyMs } = useWidgetQuery(

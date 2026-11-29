@@ -545,17 +545,34 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
       tables: updated,
       selectedTableName: updated.length > 0 ? updated[0].name : null,
     });
+    syncMemoryCacheFromCatalog(updated);
     persistCatalog(updated);
+    // Clean deleted table rows out of IndexedDB data store and in-process DuckDB
+    idbGet<Record<string, any[]>>(IDB_DATA_KEY)
+      .then((existing) => {
+        if (existing && name in existing) {
+          const copy = { ...existing };
+          delete copy[name];
+          return idbSet(IDB_DATA_KEY, copy);
+        }
+      })
+      .catch(() => {});
+    const safeTable = name.replace(/"/g, '""');
+    ParallaxEngine.getInstance()
+      .rawQuery(`DROP TABLE IF EXISTS "${safeTable}";`)
+      .catch(() => {});
   },
 
   createComputedColumn: async (tableName, colName, expr) => {
     try {
       const engine = ParallaxEngine.getInstance();
       await engine.init();
+      const safeTable = tableName.replace(/"/g, '""');
+      const safeCol = colName.replace(/"/g, '""');
       // Real DuckDB table transformation with computed expression
-      await engine.rawQuery(`CREATE OR REPLACE TABLE "${tableName}" AS SELECT *, (${expr}) AS "${colName}" FROM "${tableName}";`);
+      await engine.rawQuery(`CREATE OR REPLACE TABLE "${safeTable}" AS SELECT *, (${expr}) AS "${safeCol}" FROM "${safeTable}";`);
 
-      const { rows: allRows } = await engine.rawQuery(`SELECT * FROM "${tableName}";`);
+      const { rows: allRows } = await engine.rawQuery(`SELECT * FROM "${safeTable}";`);
       const previewRows = allRows.slice(0, 100);
       const colProfiles = buildColumnProfilesFromRows(previewRows);
 

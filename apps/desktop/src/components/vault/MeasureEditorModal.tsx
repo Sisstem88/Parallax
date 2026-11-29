@@ -90,16 +90,26 @@ export const MeasureEditorModal: React.FC = () => {
       setCurrencySymbol(m.format.currencySymbol || '$');
       setTestResult(null);
     } else {
-      // New measure defaults
-      setName('Custom Velocity Index');
-      setCategory('Agile Velocity');
-      setDescription('Evaluated mission throughput ratio.');
-      setBaseTable(tables[0]?.name || 'fact_tasks');
+      // New measure defaults adapted dynamically to the user's loaded tables
+      const firstTbl = tables[0];
+      const numCol = firstTbl?.columns.find(
+        (c) => ['INT', 'BIGINT', 'FLOAT', 'DOUBLE'].includes(c.type.toUpperCase()) && !/id$|_id$/i.test(c.name)
+      )?.name || firstTbl?.columns[0]?.name || '';
+      const countCol = firstTbl?.columns[0]?.name || '*';
+      const dateCol = firstTbl?.columns.find(
+        (c) => c.type === 'TIMESTAMP' || /date|time|created|day|month|year/i.test(c.name)
+      )?.name || firstTbl?.columns[0]?.name || '';
+
+      setName('');
+      setCategory('General');
+      setDescription('');
+      setBaseTable(firstTbl?.name || '');
       setActiveTab('visual');
-      setColumn('burn_rate');
+      setColumn(numCol);
       setAggregation('SUM');
       setSliceCondition('');
-      setSqlExpression("ROUND(SUM(burn_rate) / NULLIF(COUNT(task_id), 0), 2)");
+      setTimeDateCol(dateCol);
+      setSqlExpression(numCol ? `ROUND(SUM("${numCol}") / NULLIF(COUNT("${countCol}"), 0), 2)` : '');
       setFormatType('number');
       setPrecision(1);
       setCurrencySymbol('$');

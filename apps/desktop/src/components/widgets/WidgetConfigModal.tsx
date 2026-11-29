@@ -112,7 +112,7 @@ export const WidgetConfigModal: React.FC<WidgetConfigModalProps> = ({
 
     if (cfg) {
       setChartType(cfg.chartType || 'bar');
-      setSelectedTable(cfg.table || tables[0]?.name || 'fact_tasks');
+      setSelectedTable(cfg.table || tables[0]?.name || '');
       setDimensionField(cfg.dimensionField || '');
       setDateTrunc(cfg.dateTrunc);
       setMetricField(cfg.metricField || '');
@@ -131,7 +131,7 @@ export const WidgetConfigModal: React.FC<WidgetConfigModalProps> = ({
     } else {
       // Smart defaults from table
       const firstTable = tables[0];
-      setSelectedTable(firstTable?.name || 'fact_tasks');
+      setSelectedTable(firstTable?.name || '');
       const numCol = firstTable?.columns.find((c) => c.type === 'INT' || c.type === 'FLOAT')?.name;
       const strCol = firstTable?.columns.find((c) => c.type === 'VARCHAR')?.name;
       setMetricField(numCol || firstTable?.columns[0]?.name || 'id');

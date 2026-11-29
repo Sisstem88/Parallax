@@ -56,7 +56,8 @@ function quoteIdent(ident: string): string {
  * Quotes a SQL literal value safely.
  */
 function quoteLiteral(val: string | number | boolean): string {
-  if (typeof val === 'number') return String(val);
+  if (val === null || val === undefined) return 'NULL';
+  if (typeof val === 'number') return Number.isFinite(val) ? String(val) : 'NULL';
   if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
   return `'${String(val).replace(/'/g, "''")}'`;
 }
@@ -231,12 +232,14 @@ export function compileQuerySpecToSql(spec: QuerySpec): string {
 
   // Inject dynamic numeric/string parameters (What-If 60 FPS simulations)
   if (spec.parameters && Object.keys(spec.parameters).length > 0) {
+    const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     Object.entries(spec.parameters).forEach(([key, val]) => {
-      const sanitizedVal = typeof val === 'number' ? String(val) : quoteLiteral(val);
-      // Replace {{param}}, :param, and $param
-      sql = sql.replace(new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'g'), sanitizedVal);
-      sql = sql.replace(new RegExp(`:${key}\\b`, 'g'), sanitizedVal);
-      sql = sql.replace(new RegExp(`\\$${key}\\b`, 'g'), sanitizedVal);
+      const escapedKey = escapeRegex(key);
+      const sanitizedVal = typeof val === 'number' ? (Number.isFinite(val) ? String(val) : '0') : quoteLiteral(val);
+      // Replace {{param}}, :param, and $param safely using callback to prevent $ backreferences
+      sql = sql.replace(new RegExp(`\\{\\{\\s*${escapedKey}\\s*\\}\\}`, 'g'), () => sanitizedVal);
+      sql = sql.replace(new RegExp(`:${escapedKey}\\b`, 'g'), () => sanitizedVal);
+      sql = sql.replace(new RegExp(`\\$${escapedKey}\\b`, 'g'), () => sanitizedVal);
     });
   }
 

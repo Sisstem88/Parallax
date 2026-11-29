@@ -219,4 +219,14 @@ describe('ParallaxEngine & DuckDB In-Process OLAP', () => {
     // Clean up resolver
     setCatalogTableResolver(null);
   });
+
+  test('compileQuerySpecToSql safely handles regex characters and dollar signs in parameters', () => {
+    const sql = compileQuerySpecToSql({
+      table: 'orders',
+      measures: [{ sqlExpression: 'COUNT(*)', alias: 'cnt' }],
+      filters: [{ field: 'note', operator: 'EQUALS', values: ['{{tag}}'] }],
+      parameters: { tag: '$100$&value' },
+    });
+    assert.ok(sql.includes("'$100$&value'"));
+  });
 });

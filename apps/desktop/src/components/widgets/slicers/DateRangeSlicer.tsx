@@ -20,8 +20,8 @@ export const DateRangeSlicer: React.FC<DateRangeSlicerProps> = ({ widget, onOpen
   const { activeFilters, setFilter, clearFilter } = useFilterStore();
   const { tables } = useCatalogStore();
 
-  const table = config?.table || tables[0]?.name || 'sample_sales_data';
-  const fieldKey = config?.dimensionField || 'order_date';
+  const table = config?.table || tables[0]?.name || '';
+  const fieldKey = config?.dimensionField || '';
   const filterKey = `${table}.${fieldKey}`;
 
   // Current active filter bounds if set
@@ -41,21 +41,26 @@ export const DateRangeSlicer: React.FC<DateRangeSlicerProps> = ({ widget, onOpen
     let isCancelled = false;
 
     const fetchRange = async () => {
-      if (!table || !fieldKey) return;
+      if (!table || !fieldKey || !tables.some((t) => t.name === table)) {
+        setBuckets([]);
+        setIsLoading(false);
+        return;
+      }
       setIsLoading(true);
 
       try {
         const engine = ParallaxEngine.getInstance();
         await engine.init();
 
-        const cleanCol = fieldKey.includes('.') ? fieldKey.split('.').pop()! : fieldKey;
+        const cleanCol = (fieldKey.includes('.') ? fieldKey.split('.').pop()! : fieldKey).replace(/"/g, '""');
+        const safeTable = table.replace(/"/g, '""');
 
         // Query chronological min & max (with automatic temporal conversion)
         const rangeSql = `
           SELECT 
             COALESCE(STRFTIME(MIN(TRY_CAST("${cleanCol}" AS DATE)), '%Y-%m-%d'), MIN(TRY_CAST("${cleanCol}" AS VARCHAR))) as min_val,
             COALESCE(STRFTIME(MAX(TRY_CAST("${cleanCol}" AS DATE)), '%Y-%m-%d'), MAX(TRY_CAST("${cleanCol}" AS VARCHAR))) as max_val
-          FROM "${table}"
+          FROM "${safeTable}"
           WHERE "${cleanCol}" IS NOT NULL;
         `;
         const rangeRes = await engine.rawQuery(rangeSql);
@@ -67,7 +72,7 @@ export const DateRangeSlicer: React.FC<DateRangeSlicerProps> = ({ widget, onOpen
           SELECT 
             COALESCE(STRFTIME(TRY_CAST("${cleanCol}" AS DATE), '%Y-%m-%d'), SUBSTRING(TRY_CAST("${cleanCol}" AS VARCHAR), 1, 10)) as bucket_date,
             COUNT(*)::INT as cnt
-          FROM "${table}"
+          FROM "${safeTable}"
           WHERE "${cleanCol}" IS NOT NULL
           GROUP BY bucket_date
           ORDER BY bucket_date ASC
@@ -106,7 +111,7 @@ export const DateRangeSlicer: React.FC<DateRangeSlicerProps> = ({ widget, onOpen
     return () => {
       isCancelled = true;
     };
-  }, [table, fieldKey]);
+  }, [table, fieldKey, tables]);
 
   // Sync with store when external clear or filter changes
   useEffect(() => {
