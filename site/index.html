@@ -11,42 +11,545 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
 
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            canvas: '#F5F6F7',
-            ink: '#111315',
-            slate: '#5A5E66',
-            hairline: '#DCDFE4',
-          },
-          fontFamily: {
-            display: ['Space Grotesk', 'system-ui', 'sans-serif'],
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
-          },
-        },
-      },
-    };
-  </script>
-</head>
-<body class="bg-canvas text-ink font-sans antialiased selection:bg-ink selection:text-white">
+  <style>
+    /* ===================================================================== */
+    /* 1. DESIGN TOKENS & RESET (@sisstem88 Swiss-Grid Architectural System) */
+    /* ===================================================================== */
+    :root {
+      --bg-canvas: #F5F6F7;
+      --text-ink: #111315;
+      --text-slate: #5A5E66;
+      --border-hairline: #DCDFE4;
+      --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
 
-  <!-- ======================================================================= -->
-  <!-- 1. TOP HEADER                                                           -->
-  <!-- ======================================================================= -->
-  <header class="px-6">
-    <div class="max-w-[960px] mx-auto h-16 border-b border-hairline flex items-center justify-between">
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background-color: var(--bg-canvas);
+      color: var(--text-ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    ::selection {
+      background-color: var(--text-ink);
+      color: #FFFFFF;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--text-ink);
+      outline-offset: 4px;
+    }
+
+    /* ===================================================================== */
+    /* 2. LAYOUT SHELL & TOP HEADER                                          */
+    /* ===================================================================== */
+    .page-shell {
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 24px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .site-header {
+      height: 64px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+    }
+
+    .brand-wordmark {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.75rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--text-ink);
+    }
+
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .header-link {
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text-slate);
+      padding: 8px 0;
+      transition: color 0.15s ease;
+    }
+
+    .header-link:hover {
+      color: var(--text-ink);
+    }
+
+    /* ===================================================================== */
+    /* 3. TWO-COLUMN ASYMMETRIC HERO SECTION                                 */
+    /* ===================================================================== */
+    .hero-section {
+      padding: clamp(96px, 11vw, 112px) 0;
+      display: grid;
+      grid-template-columns: 140px minmax(0, 1fr);
+      gap: 48px;
+      align-items: center;
+    }
+
+    .hero-icon-col {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: visible;
+    }
+
+    /* 3D Exploded Isometric App Icon */
+    .parallax-iso-stage {
+      perspective: 800px;
+      width: 84px;
+      height: 84px;
+      border-radius: 19px;
+      overflow: visible;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .parallax-iso-stack {
+      position: relative;
+      width: 84px;
+      height: 84px;
+      transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: rotateX(0deg) rotateZ(0deg);
+      overflow: visible;
+    }
+
+    .parallax-iso-layer {
+      position: absolute;
+      inset: 0;
+      width: 84px;
+      height: 84px;
+      pointer-events: none;
+      transform-style: preserve-3d;
+      transition:
+        transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+        filter 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: translateZ(0px);
+    }
+
+    .parallax-iso-axis {
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+
+    @media (hover: hover) {
+      .parallax-iso-stage:hover .parallax-iso-stack {
+        transform: rotateX(52deg) rotateZ(-36deg) translateY(-4px);
+      }
+      .parallax-iso-stage:hover .parallax-layer-base {
+        transform: translateZ(0px);
+        filter: drop-shadow(0 18px 22px rgba(17, 19, 21, 0.22));
+      }
+      .parallax-iso-stage:hover .parallax-layer-1 {
+        transform: translateZ(18px);
+        filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));
+      }
+      .parallax-iso-stage:hover .parallax-layer-2 {
+        transform: translateZ(36px);
+        filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.38));
+      }
+      .parallax-iso-stage:hover .parallax-layer-3 {
+        transform: translateZ(54px);
+        filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.42));
+      }
+      .parallax-iso-stage:hover .parallax-layer-4 {
+        transform: translateZ(72px);
+        filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.45));
+      }
+      .parallax-iso-stage:hover .parallax-iso-axis {
+        opacity: 1;
+      }
+    }
+
+    .parallax-iso-stage.is-exploded .parallax-iso-stack,
+    .parallax-iso-stage:focus-visible .parallax-iso-stack {
+      transform: rotateX(52deg) rotateZ(-36deg) translateY(-4px);
+    }
+    .parallax-iso-stage.is-exploded .parallax-layer-base,
+    .parallax-iso-stage:focus-visible .parallax-layer-base {
+      transform: translateZ(0px);
+      filter: drop-shadow(0 18px 22px rgba(17, 19, 21, 0.22));
+    }
+    .parallax-iso-stage.is-exploded .parallax-layer-1,
+    .parallax-iso-stage:focus-visible .parallax-layer-1 {
+      transform: translateZ(18px);
+      filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));
+    }
+    .parallax-iso-stage.is-exploded .parallax-layer-2,
+    .parallax-iso-stage:focus-visible .parallax-layer-2 {
+      transform: translateZ(36px);
+      filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.38));
+    }
+    .parallax-iso-stage.is-exploded .parallax-layer-3,
+    .parallax-iso-stage:focus-visible .parallax-layer-3 {
+      transform: translateZ(54px);
+      filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.42));
+    }
+    .parallax-iso-stage.is-exploded .parallax-layer-4,
+    .parallax-iso-stage:focus-visible .parallax-layer-4 {
+      transform: translateZ(72px);
+      filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.45));
+    }
+    .parallax-iso-stage.is-exploded .parallax-iso-axis,
+    .parallax-iso-stage:focus-visible .parallax-iso-axis {
+      opacity: 1;
+    }
+
+    .hero-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text-slate);
+      margin-bottom: 16px;
+    }
+
+    .hero-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: clamp(3rem, 6vw, 4.5rem);
+      line-height: 1.04;
+      letter-spacing: -0.03em;
+      color: var(--text-ink);
+      margin-bottom: 20px;
+    }
+
+    .hero-description {
+      font-family: var(--font-sans);
+      font-size: clamp(1.125rem, 1.6vw, 1.25rem);
+      font-weight: 400;
+      line-height: 1.6;
+      color: var(--text-slate);
+      max-width: 54ch;
+      margin-bottom: 40px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 28px;
+      background-color: var(--text-ink);
+      color: #FFFFFF;
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      font-weight: 500;
+      border-radius: 2px;
+      transition: background-color 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      background-color: #272B30;
+    }
+
+    .btn-primary:focus-visible {
+      outline: 2px solid var(--text-ink);
+      outline-offset: 2px;
+    }
+
+    .os-meta-stack {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .os-selector-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-sans);
+      font-size: 0.75rem;
+      color: var(--text-slate);
+    }
+
+    .os-selector-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      padding: 6px 4px;
+      font-family: var(--font-sans);
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: var(--text-slate);
+      cursor: pointer;
+      transition: color 0.15s ease;
+    }
+
+    .os-selector-btn:hover {
+      color: var(--text-ink);
+    }
+
+    .os-selector-btn[aria-pressed="true"] {
+      font-weight: 600;
+      color: var(--text-ink);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    .os-selector-btn:focus-visible,
+    .releases-link:focus-visible {
+      outline: 2px solid var(--text-ink);
+      outline-offset: 2px;
+    }
+
+    .os-sep {
+      color: var(--border-hairline);
+      user-select: none;
+    }
+
+    .releases-link {
+      font-family: var(--font-sans);
+      font-size: 0.75rem;
+      color: var(--text-slate);
+      padding: 6px 4px;
+      transition: color 0.15s ease;
+    }
+
+    .releases-link:hover {
+      color: var(--text-ink);
+    }
+
+    .primary-format-detail {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: var(--text-slate);
+    }
+
+    /* ===================================================================== */
+    /* 4. SINGLE-COLUMN VERTICAL LIST SWISS-GRID PILLARS SECTION             */
+    /* ===================================================================== */
+    .pillars-section {
+      width: 100%;
+      border-top: 1px solid var(--border-hairline);
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pillar-row {
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr);
+      gap: 28px;
+      align-items: flex-start;
+      padding: 36px 0;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .pillar-row:last-child {
+      border-bottom: none;
+    }
+
+    .pillar-icon-wrap {
+      width: 64px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-start;
+      padding-top: 2px;
+    }
+
+    .pillar-icon {
+      display: block;
+      height: 36px;
+      width: auto;
+      flex-shrink: 0;
+    }
+
+    .pillar-content {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .pillar-heading {
+      font-family: var(--font-sans);
+      font-weight: 500;
+      font-size: 0.6875rem;
+      line-height: 1.4;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text-ink);
+      margin-bottom: 12px;
+    }
+
+    .pillar-heading .pillar-num {
+      font-family: var(--font-mono);
+      font-weight: 500;
+    }
+
+    .pillar-body {
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      font-weight: 400;
+      line-height: 1.625;
+      color: var(--text-slate);
+      max-width: 58ch;
+    }
+
+    /* Stabilise character widths during cipher scramble decode */
+    [data-cipher] {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ===================================================================== */
+    /* 5. MINIMAL FOOTER                                                     */
+    /* ===================================================================== */
+    .site-footer {
+      padding: 40px 0;
+      margin-top: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .footer-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 0;
+    }
+
+    .footer-wordmark {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.6875rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--text-ink);
+    }
+
+    .footer-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      font-family: var(--font-sans);
+      font-size: 0.75rem;
+      color: var(--text-slate);
+    }
+
+    .footer-github-link {
+      padding: 4px 0;
+      color: var(--text-ink);
+      transition: color 0.15s ease;
+    }
+
+    .footer-github-link:hover {
+      color: var(--text-slate);
+    }
+
+    /* ===================================================================== */
+    /* 6. RESPONSIVE BREAKPOINTS & REDUCED MOTION                            */
+    /* ===================================================================== */
+    @media (max-width: 720px) {
+      .hero-section {
+        grid-template-columns: 1fr;
+        gap: 32px;
+        align-items: flex-start;
+      }
+
+      .hero-icon-col {
+        align-items: flex-start;
+        justify-content: flex-start;
+      }
+    }
+
+    @media (max-width: 540px) {
+      .pillar-row {
+        grid-template-columns: 1fr;
+        gap: 18px;
+        padding: 32px 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .parallax-iso-stack,
+      .parallax-iso-layer,
+      .parallax-iso-axis {
+        transition: none !important;
+        transform: none !important;
+        filter: none !important;
+      }
+      .parallax-iso-axis {
+        opacity: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+
+    <!-- ===================================================================== -->
+    <!-- 1. TOP HEADER                                                         -->
+    <!-- ===================================================================== -->
+    <header class="site-header">
       <!-- Left: Flat Monochrome 2x2 Stacked SS88 Geometric Monogram + SISSTEM88 Wordmark -->
       <a href="https://github.com/Sisstem88"
          target="_blank"
          rel="noopener noreferrer"
          aria-label="SISSTEM88 on GitHub"
-         class="inline-flex items-center gap-3 py-2 text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">
-        <svg viewBox="0 0 28 28" class="w-6 h-6 shrink-0" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+         class="brand-lockup">
+        <svg viewBox="0 0 28 28" width="24" height="24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <!-- Top-left S -->
           <path d="M12.2 3.5H5.8C4.8 3.5 4 4.3 4 5.3V6.9C4 7.9 4.8 8.7 5.8 8.7H10.4C11.4 8.7 12.2 9.5 12.2 10.5V11.2C12.2 12.2 11.4 13 10.4 13H4" stroke="#111315" stroke-width="2.2" stroke-linecap="square" />
           <!-- Top-right S -->
@@ -58,246 +561,276 @@
           <rect x="16" y="15.8" width="7.8" height="4.2" rx="1.6" stroke="#111315" stroke-width="2.1" />
           <rect x="16" y="20" width="7.8" height="4.5" rx="1.7" stroke="#111315" stroke-width="2.1" />
         </svg>
-        <span class="font-display font-bold text-xs uppercase tracking-[0.22em] text-ink">
-          SISSTEM88
-        </span>
+        <span class="brand-wordmark">SISSTEM88</span>
       </a>
 
       <!-- Right: Minimal GitHub & Releases Navigation -->
-      <nav aria-label="Primary repository links" class="flex items-center gap-6">
+      <nav aria-label="Primary repository links" class="header-nav">
         <a href="https://github.com/Sisstem88/Parallax"
            target="_blank"
            rel="noopener noreferrer"
-           class="text-sm font-medium text-slate hover:text-ink transition-colors duration-150 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">
+           class="header-link">
           GitHub
         </a>
         <a href="https://github.com/Sisstem88/Parallax/releases"
            target="_blank"
            rel="noopener noreferrer"
-           class="text-sm font-medium text-slate hover:text-ink transition-colors duration-150 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">
+           class="header-link">
           Releases
         </a>
       </nav>
-    </div>
-  </header>
+    </header>
 
-  <!-- ======================================================================= -->
-  <!-- 2. SPACIOUS HERO SECTION                                                -->
-  <!-- ======================================================================= -->
-  <main class="px-6">
-    <section aria-labelledby="hero-title" class="max-w-[960px] mx-auto pt-24 pb-24 sm:pt-28 sm:pb-28">
+    <!-- ===================================================================== -->
+    <!-- 2. TWO-COLUMN ASYMMETRIC HERO SECTION                                 -->
+    <!-- ===================================================================== -->
+    <main>
+      <section aria-labelledby="hero-title" class="hero-section">
 
-      <!-- 84x84px Monochrome Parallax App Icon -->
-      <div class="mb-9">
-        <svg viewBox="0 0 84 84" class="w-[84px] h-[84px] block" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Parallax monochrome application icon">
-          <defs>
-            <!-- Subtle monochrome radial luminance behind inner triangles -->
-            <radialGradient id="parallax-mono-glow" cx="50%" cy="54%" r="44%">
-              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16" />
-              <stop offset="65%" stop-color="#969BA3" stop-opacity="0.05" />
-              <stop offset="100%" stop-color="#18191B" stop-opacity="0" />
-            </radialGradient>
-          </defs>
-          <!-- Matte charcoal/obsidian rounded squircle (#18191B) with subtle monochrome border -->
-          <rect x="1.5" y="1.5" width="81" height="81" rx="19" fill="#18191B" stroke="#2D3035" stroke-width="1.25" />
-          <!-- Soft monochrome depth glow -->
-          <circle cx="43" cy="46" r="32" fill="url(#parallax-mono-glow)" />
-          <!-- Outer upright rounded-join triangle: slate grey (#6E7278) -->
-          <polygon points="42,15 16,60 68,60" stroke="#6E7278" stroke-width="4.2" stroke-linejoin="round" />
-          <!-- Middle rotated rounded-join triangle: silver grey (#969BA3) -->
-          <polygon points="47.5,24.5 22.5,51.5 58.5,61.5" stroke="#969BA3" stroke-width="4.2" stroke-linejoin="round" />
-          <!-- Inner rotated rounded-join triangle: mist grey (#B4B9C1) -->
-          <polygon points="48.5,35.5 31.5,45.5 48.5,55.5" stroke="#B4B9C1" stroke-width="4.4" stroke-linejoin="round" />
-          <!-- Central mist grey circular dot (#B4B9C1) -->
-          <circle cx="42.5" cy="45.5" r="4.2" fill="#B4B9C1" />
-        </svg>
-      </div>
+        <!-- Left Column: Exploded Isometric App Icon (No Caption/Label Below) -->
+        <div class="hero-icon-col">
+          <div id="parallax-iso-trigger"
+               class="parallax-iso-stage"
+               role="button"
+               tabindex="0"
+               aria-pressed="false"
+               aria-label="Parallax monochrome application icon — hover or tap to inspect geometric layers in exploded isometric view">
+            <div class="parallax-iso-stack">
 
-      <!-- Eyebrow Label -->
-      <p class="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-slate mb-4">
-        LOCAL-FIRST BUSINESS INTELLIGENCE
-      </p>
+              <!-- Layer 1 (Z = 0px): Matte Charcoal/Obsidian Rounded Squircle Base & Radial Glow -->
+              <svg viewBox="0 0 84 84" width="84" height="84" fill="none" xmlns="http://www.w3.org/2000/svg" class="parallax-iso-layer parallax-layer-base" aria-hidden="true">
+                <defs>
+                  <radialGradient id="parallax-mono-glow" cx="50%" cy="54%" r="44%">
+                    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16" />
+                    <stop offset="65%" stop-color="#969BA3" stop-opacity="0.05" />
+                    <stop offset="100%" stop-color="#18191B" stop-opacity="0" />
+                  </radialGradient>
+                </defs>
+                <rect x="1.5" y="1.5" width="81" height="81" rx="19" fill="#18191B" stroke="#2D3035" stroke-width="1.25" />
+                <circle cx="43" cy="46" r="32" fill="url(#parallax-mono-glow)" />
+                <g class="parallax-iso-axis" stroke="#6E7278" stroke-width="0.75" stroke-opacity="0.55">
+                  <line x1="42" y1="9" x2="42" y2="12" />
+                  <line x1="42" y1="72" x2="42" y2="75" />
+                  <line x1="9" y1="42" x2="12" y2="42" />
+                  <line x1="72" y1="42" x2="75" y2="42" />
+                </g>
+              </svg>
 
-      <!-- Main Heading -->
-      <h1 id="hero-title" class="font-display font-bold text-[clamp(3rem,6vw,4.5rem)] leading-[1.04] tracking-[-0.03em] text-ink mb-5">
-        Parallax
-      </h1>
+              <!-- Layer 2 (Z = 18px): Outer Upright Rounded-Join Triangle (#6E7278) -->
+              <svg viewBox="0 0 84 84" width="84" height="84" fill="none" xmlns="http://www.w3.org/2000/svg" class="parallax-iso-layer parallax-layer-1" aria-hidden="true">
+                <polygon points="42,15 16,60 68,60" stroke="#6E7278" stroke-width="4.2" stroke-linejoin="round" />
+              </svg>
 
-      <!-- Updated Hero Paragraph -->
-      <p class="max-w-[54ch] text-lg sm:text-xl font-normal leading-[1.6] text-slate mb-10">
-        A fast, private BI that runs locally on your desktop... and free.
-      </p>
+              <!-- Layer 3 (Z = 36px): Middle Rotated Rounded-Join Triangle (#969BA3) -->
+              <svg viewBox="0 0 84 84" width="84" height="84" fill="none" xmlns="http://www.w3.org/2000/svg" class="parallax-iso-layer parallax-layer-2" aria-hidden="true">
+                <polygon points="47.5,24.5 22.5,51.5 58.5,61.5" stroke="#969BA3" stroke-width="4.2" stroke-linejoin="round" />
+              </svg>
 
-      <!-- Primary Download Action Block -->
-      <div>
-        <!-- Sharp-Edged Primary CTA Button (2px border-radius, zero drop shadow) -->
-        <a id="primary-download-btn"
-           href="https://github.com/Sisstem88/Parallax/releases/latest"
-           target="_blank"
-           rel="noopener noreferrer"
-           class="inline-flex items-center justify-center px-7 py-3.5 bg-ink text-white text-sm font-medium rounded-[2px] transition-colors duration-150 hover:bg-[#272B30] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
-          <span id="primary-download-label">Download for macOS</span>
-        </a>
+              <!-- Layer 4 (Z = 54px): Inner Rotated Rounded-Join Triangle (#B4B9C1) -->
+              <svg viewBox="0 0 84 84" width="84" height="84" fill="none" xmlns="http://www.w3.org/2000/svg" class="parallax-iso-layer parallax-layer-3" aria-hidden="true">
+                <polygon points="48.5,35.5 31.5,45.5 48.5,55.5" stroke="#B4B9C1" stroke-width="4.4" stroke-linejoin="round" />
+              </svg>
 
-        <!-- Subtle Inline Platform Switcher + Installer Format Detail -->
-        <div class="mt-4 flex flex-col gap-2">
-          <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate" role="group" aria-label="Choose desktop operating system">
-            <button type="button"
-                    data-os="macos"
-                    aria-pressed="true"
-                    class="os-selector-btn py-1.5 px-1 font-semibold text-ink underline underline-offset-4 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
-              macOS
-            </button>
-            <span aria-hidden="true" class="text-hairline select-none">&middot;</span>
-            <button type="button"
-                    data-os="windows"
-                    aria-pressed="false"
-                    class="os-selector-btn py-1.5 px-1 font-normal text-slate hover:text-ink transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
-              Windows
-            </button>
-            <span aria-hidden="true" class="text-hairline select-none">&middot;</span>
-            <button type="button"
-                    data-os="linux"
-                    aria-pressed="false"
-                    class="os-selector-btn py-1.5 px-1 font-normal text-slate hover:text-ink transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
-              Linux
-            </button>
-            <span aria-hidden="true" class="text-hairline select-none">&middot;</span>
-            <a href="https://github.com/Sisstem88/Parallax/releases"
+              <!-- Layer 5 (Z = 72px): Central Mist-Grey Circular Dot (#B4B9C1) -->
+              <svg viewBox="0 0 84 84" width="84" height="84" fill="none" xmlns="http://www.w3.org/2000/svg" class="parallax-iso-layer parallax-layer-4" aria-hidden="true">
+                <circle cx="42.5" cy="45.5" r="4.2" fill="#B4B9C1" />
+              </svg>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Eyebrow, Cipher Title, Subtitle & OS Download Selector -->
+        <div>
+          <p class="hero-eyebrow">
+            LOCAL-FIRST BUSINESS INTELLIGENCE
+          </p>
+
+          <h1 id="hero-title"
+              data-cipher="Parallax"
+              data-cipher-duration="620"
+              tabindex="0"
+              class="hero-title">
+            Parallax
+          </h1>
+
+          <p class="hero-description">
+            A fast, private BI that runs locally on your desktop... and free.
+          </p>
+
+          <!-- Primary Download Action Block -->
+          <div class="hero-actions">
+            <!-- Sharp-Edged Primary CTA Button (2px border-radius, zero drop shadow) -->
+            <a id="primary-download-btn"
+               href="https://github.com/Sisstem88/Parallax/releases/latest"
                target="_blank"
                rel="noopener noreferrer"
-               class="py-1.5 px-1 text-slate hover:text-ink transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
-              All Releases &#8599;
+               class="btn-primary">
+              <span id="primary-download-label">Download for macOS</span>
             </a>
+
+            <!-- Subtle Inline Platform Switcher + Installer Format Detail -->
+            <div class="os-meta-stack">
+              <div class="os-selector-row" role="group" aria-label="Choose desktop operating system">
+                <button type="button"
+                        data-os="macos"
+                        aria-pressed="true"
+                        class="os-selector-btn">
+                  macOS
+                </button>
+                <span aria-hidden="true" class="os-sep">&middot;</span>
+                <button type="button"
+                        data-os="windows"
+                        aria-pressed="false"
+                        class="os-selector-btn">
+                  Windows
+                </button>
+                <span aria-hidden="true" class="os-sep">&middot;</span>
+                <button type="button"
+                        data-os="linux"
+                        aria-pressed="false"
+                        class="os-selector-btn">
+                  Linux
+                </button>
+                <span aria-hidden="true" class="os-sep">&middot;</span>
+                <a href="https://github.com/Sisstem88/Parallax/releases"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="releases-link">
+                  All Releases &#8599;
+                </a>
+              </div>
+
+              <p id="primary-format-detail" class="primary-format-detail" aria-live="polite">
+                .dmg &middot; Apple Silicon &amp; Intel
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- 3. SINGLE-COLUMN VERTICAL LIST SWISS-GRID PILLARS SECTION           -->
+      <!-- =================================================================== -->
+      <section aria-label="Core Principles" class="pillars-section">
+
+        <!-- Row 01: Local-First -->
+        <article class="pillar-row">
+          <div class="pillar-icon-wrap" aria-hidden="true">
+            <!-- Monochrome Icon 01 (48x36): Desktop Workstation with Padlock Locked Inside Screen -->
+            <svg viewBox="0 0 48 36" width="48" height="36" fill="none" xmlns="http://www.w3.org/2000/svg" class="pillar-icon">
+              <!-- Desktop Display Frame -->
+              <rect x="5" y="3" width="38" height="26" rx="2" stroke="#111315" stroke-width="1.5" />
+              <!-- Workstation Base Stand -->
+              <line x1="2" y1="33" x2="46" y2="33" stroke="#111315" stroke-width="1.5" stroke-linecap="round" />
+              <line x1="20" y1="29" x2="28" y2="29" stroke="#111315" stroke-width="1.5" />
+              <!-- Padlock Shackle & Solid Body Inside Display -->
+              <path d="M20.5 15.5V12.8C20.5 10.87 22.07 9.3 24 9.3C25.93 9.3 27.5 10.87 27.5 12.8V15.5" stroke="#111315" stroke-width="1.5" stroke-linecap="round" />
+              <rect x="18.5" y="15.5" width="11" height="8.5" rx="1.25" fill="#111315" />
+              <circle cx="24" cy="19.75" r="1.15" fill="#F5F6F7" />
+            </svg>
           </div>
 
-          <p id="primary-format-detail" class="font-mono text-xs text-slate" aria-live="polite">
-            .dmg &middot; Apple Silicon &amp; Intel
-          </p>
-        </div>
-      </div>
-
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- 3. THREE-COLUMN ARCHITECTURAL SPEC STRIP                              -->
-    <!-- ===================================================================== -->
-    <section aria-label="Core Principles" class="max-w-[960px] mx-auto border-y border-hairline">
-      <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-hairline">
-
-        <!-- Column 01: Local-First -->
-        <div class="py-10 md:pr-8 flex flex-col justify-between">
-          <div>
-            <!-- Monochrome Icon 01: Desktop Workstation with Padlock Locked Inside Screen -->
-            <div class="mb-6" aria-hidden="true">
-              <svg viewBox="0 0 120 40" class="w-[120px] h-[40px] block" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <!-- Desktop Display Frame -->
-                <rect x="6" y="4" width="38" height="26" rx="2" stroke="#111315" stroke-width="1.5" />
-                <!-- Laptop / Workstation Base -->
-                <line x1="2" y1="33.5" x2="48" y2="33.5" stroke="#111315" stroke-width="1.5" stroke-linecap="round" />
-                <line x1="21" y1="30" x2="29" y2="30" stroke="#111315" stroke-width="1.5" />
-                <!-- Padlock Shackle & Solid Body Inside Display -->
-                <path d="M21.5 16.5V13.8C21.5 11.87 23.07 10.3 25 10.3C26.93 10.3 28.5 11.87 28.5 13.8V16.5" stroke="#111315" stroke-width="1.5" stroke-linecap="round" />
-                <rect x="19.5" y="16.5" width="11" height="8.5" rx="1.25" fill="#111315" />
-                <circle cx="25" cy="20.75" r="1.15" fill="#F5F6F7" />
-              </svg>
-            </div>
-
-            <h2 class="text-[11px] font-medium uppercase tracking-[0.16em] text-ink mb-3">
-              <span class="font-mono">01 &mdash;</span> LOCAL-FIRST
+          <div class="pillar-content">
+            <h2 data-cipher="01 — LOCAL-FIRST"
+                data-cipher-duration="680"
+                tabindex="0"
+                class="pillar-heading">
+              <span class="pillar-num">01 &mdash;</span> LOCAL-FIRST
             </h2>
-            <p class="text-sm leading-relaxed text-slate">
+            <p class="pillar-body">
               Zero cloud telemetry or external servers. Your datasets and models stay on your machine.
             </p>
           </div>
-        </div>
+        </article>
 
-        <!-- Column 02: High-Performance -->
-        <div class="py-10 md:px-8 flex flex-col justify-between">
-          <div>
-            <!-- Monochrome Icon 02: Precision Query Bar & Latency Grid -->
-            <div class="mb-6" aria-hidden="true">
-              <svg viewBox="0 0 120 40" class="w-[120px] h-[40px] block" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <!-- Reference baseline & hairline grid -->
-                <line x1="2" y1="7" x2="86" y2="7" stroke="#DCDFE4" stroke-width="1" />
-                <line x1="2" y1="21" x2="86" y2="21" stroke="#DCDFE4" stroke-width="1" />
-                <line x1="2" y1="35" x2="86" y2="35" stroke="#111315" stroke-width="1.5" />
-                <!-- Monochrome execution bars -->
-                <rect x="6" y="23" width="7" height="12" fill="#969BA3" />
-                <rect x="18" y="16" width="7" height="19" fill="#5A5E66" />
-                <rect x="30" y="9" width="7" height="26" fill="#111315" />
-                <rect x="42" y="19" width="7" height="16" fill="#969BA3" />
-                <rect x="54" y="5" width="7" height="30" fill="#111315" />
-                <rect x="66" y="13" width="7" height="22" fill="#5A5E66" />
-                <rect x="78" y="8" width="7" height="27" fill="#111315" />
-              </svg>
-            </div>
+        <!-- Row 02: High-Performance -->
+        <article class="pillar-row">
+          <div class="pillar-icon-wrap" aria-hidden="true">
+            <!-- Monochrome Icon 02 (36x36): Precision Query Bar & Latency Grid -->
+            <svg viewBox="0 0 36 36" width="36" height="36" fill="none" xmlns="http://www.w3.org/2000/svg" class="pillar-icon">
+              <!-- Reference Hairline Grid & Solid Baseline -->
+              <line x1="2" y1="7" x2="34" y2="7" stroke="#DCDFE4" stroke-width="1" />
+              <line x1="2" y1="20" x2="34" y2="20" stroke="#DCDFE4" stroke-width="1" />
+              <line x1="2" y1="33" x2="34" y2="33" stroke="#111315" stroke-width="1.5" stroke-linecap="square" />
+              <!-- Monochrome Execution Bars -->
+              <rect x="4" y="21" width="4.5" height="12" fill="#969BA3" />
+              <rect x="11.5" y="14" width="4.5" height="19" fill="#5A5E66" />
+              <rect x="19" y="6" width="4.5" height="27" fill="#111315" />
+              <rect x="26.5" y="10" width="4.5" height="23" fill="#111315" />
+            </svg>
+          </div>
 
-            <h2 class="text-[11px] font-medium uppercase tracking-[0.16em] text-ink mb-3">
-              <span class="font-mono">02 &mdash;</span> HIGH-PERFORMANCE
+          <div class="pillar-content">
+            <h2 data-cipher="02 — HIGH-PERFORMANCE"
+                data-cipher-duration="680"
+                tabindex="0"
+                class="pillar-heading">
+              <span class="pillar-num">02 &mdash;</span> HIGH-PERFORMANCE
             </h2>
-            <p class="text-sm leading-relaxed text-slate">
+            <p class="pillar-body">
               Engineered for instant querying, responsive visuals, and smooth rendering on large files.
             </p>
           </div>
-        </div>
+        </article>
 
-        <!-- Column 03: Cross-Platform -->
-        <div class="py-10 md:pl-8 flex flex-col justify-between">
-          <div>
-            <!-- Monochrome Icon 03: Tri-Platform Native Windows & Unified Core -->
-            <div class="mb-6" aria-hidden="true">
-              <svg viewBox="0 0 120 40" class="w-[120px] h-[40px] block" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <!-- Unified core bus line -->
-                <line x1="16" y1="35" x2="94" y2="35" stroke="#111315" stroke-width="1.5" />
-                <line x1="16" y1="28" x2="16" y2="35" stroke="#5A5E66" stroke-width="1.5" />
-                <line x1="55" y1="28" x2="55" y2="35" stroke="#111315" stroke-width="1.5" />
-                <line x1="94" y1="28" x2="94" y2="35" stroke="#5A5E66" stroke-width="1.5" />
-                <circle cx="55" cy="35" r="2.5" fill="#111315" />
+        <!-- Row 03: Cross-Platform -->
+        <article class="pillar-row">
+          <div class="pillar-icon-wrap" aria-hidden="true">
+            <!-- Monochrome Icon 03 (44x36): Tri-Platform Native Windows & Unified Core -->
+            <svg viewBox="0 0 44 36" width="44" height="36" fill="none" xmlns="http://www.w3.org/2000/svg" class="pillar-icon">
+              <!-- Unified Core Bus Line -->
+              <line x1="7.5" y1="33" x2="36.5" y2="33" stroke="#111315" stroke-width="1.5" stroke-linecap="square" />
+              <line x1="7.5" y1="25" x2="7.5" y2="33" stroke="#5A5E66" stroke-width="1.5" />
+              <line x1="22" y1="25" x2="22" y2="33" stroke="#111315" stroke-width="1.5" />
+              <line x1="36.5" y1="25" x2="36.5" y2="33" stroke="#5A5E66" stroke-width="1.5" />
+              <circle cx="22" cy="33" r="2.2" fill="#111315" />
 
-                <!-- Frame 1: macOS -->
-                <rect x="2" y="4" width="28" height="24" rx="1.5" stroke="#5A5E66" stroke-width="1.5" />
-                <line x1="2" y1="10" x2="30" y2="10" stroke="#DCDFE4" stroke-width="1" />
-                <circle cx="6" cy="7" r="1" fill="#5A5E66" />
-                <circle cx="9.5" cy="7" r="1" fill="#969BA3" />
+              <!-- Frame 1: macOS -->
+              <rect x="2" y="4" width="11" height="21" rx="1.25" stroke="#5A5E66" stroke-width="1.5" />
+              <line x1="2" y1="9" x2="13" y2="9" stroke="#DCDFE4" stroke-width="1" />
+              <circle cx="5" cy="6.5" r="0.85" fill="#5A5E66" />
 
-                <!-- Frame 2: Windows (Active/Center) -->
-                <rect x="41" y="4" width="28" height="24" rx="1.5" stroke="#111315" stroke-width="1.5" />
-                <line x1="41" y1="10" x2="69" y2="10" stroke="#111315" stroke-width="1.25" />
-                <rect x="47" y="15" width="16" height="7" fill="#111315" />
+              <!-- Frame 2: Windows (Active/Center) -->
+              <rect x="16.5" y="4" width="11" height="21" rx="1.25" stroke="#111315" stroke-width="1.5" />
+              <line x1="16.5" y1="9" x2="27.5" y2="9" stroke="#111315" stroke-width="1.25" />
+              <rect x="19" y="13" width="6" height="6" fill="#111315" />
 
-                <!-- Frame 3: Linux -->
-                <rect x="80" y="4" width="28" height="24" rx="1.5" stroke="#5A5E66" stroke-width="1.5" />
-                <line x1="80" y1="10" x2="108" y2="10" stroke="#DCDFE4" stroke-width="1" />
-                <line x1="86" y1="16" x2="94" y2="16" stroke="#5A5E66" stroke-width="1.5" />
-                <line x1="86" y1="20" x2="100" y2="20" stroke="#969BA3" stroke-width="1.5" />
-              </svg>
-            </div>
+              <!-- Frame 3: Linux -->
+              <rect x="31" y="4" width="11" height="21" rx="1.25" stroke="#5A5E66" stroke-width="1.5" />
+              <line x1="31" y1="9" x2="42" y2="9" stroke="#DCDFE4" stroke-width="1" />
+              <line x1="33.5" y1="13.5" x2="38" y2="13.5" stroke="#5A5E66" stroke-width="1.4" />
+              <line x1="33.5" y1="17" x2="39.5" y2="17" stroke="#969BA3" stroke-width="1.4" />
+            </svg>
+          </div>
 
-            <h2 class="text-[11px] font-medium uppercase tracking-[0.16em] text-ink mb-3">
-              <span class="font-mono">03 &mdash;</span> CROSS-PLATFORM
+          <div class="pillar-content">
+            <h2 data-cipher="03 — CROSS-PLATFORM"
+                data-cipher-duration="680"
+                tabindex="0"
+                class="pillar-heading">
+              <span class="pillar-num">03 &mdash;</span> CROSS-PLATFORM
             </h2>
-            <p class="text-sm leading-relaxed text-slate">
+            <p class="pillar-body">
               Native desktop builds for macOS, Windows, and Linux.
             </p>
           </div>
-        </div>
+        </article>
 
-      </div>
-    </section>
-  </main>
+      </section>
+    </main>
 
-  <!-- ======================================================================= -->
-  <!-- 4. MINIMAL FOOTER                                                       -->
-  <!-- ======================================================================= -->
-  <footer class="px-6">
-    <div class="max-w-[960px] mx-auto py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <!-- ===================================================================== -->
+    <!-- 4. MINIMAL FOOTER                                                     -->
+    <!-- ===================================================================== -->
+    <footer class="site-footer">
       <!-- Left: Monochrome SS88 Mark + SISSTEM88 Attribution -->
       <a href="https://github.com/Sisstem88"
          target="_blank"
          rel="noopener noreferrer"
-         class="inline-flex items-center gap-2.5 py-1 text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">
-        <svg viewBox="0 0 28 28" class="w-4 h-4 shrink-0" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+         class="footer-brand">
+        <svg viewBox="0 0 28 28" width="16" height="16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <path d="M12.2 3.5H5.8C4.8 3.5 4 4.3 4 5.3V6.9C4 7.9 4.8 8.7 5.8 8.7H10.4C11.4 8.7 12.2 9.5 12.2 10.5V11.2C12.2 12.2 11.4 13 10.4 13H4" stroke="#111315" stroke-width="2.4" stroke-linecap="square" />
           <path d="M24 3.5H17.6C16.6 3.5 15.8 4.3 15.8 5.3V6.9C15.8 7.9 16.6 8.7 17.6 8.7H22.2C23.2 8.7 24 9.5 24 10.5V11.2C24 12.2 23.2 13 22.2 13H15.8" stroke="#111315" stroke-width="2.4" stroke-linecap="square" />
           <rect x="4.2" y="15.8" width="7.8" height="4.2" rx="1.6" stroke="#111315" stroke-width="2.2" />
@@ -305,35 +838,37 @@
           <rect x="16" y="15.8" width="7.8" height="4.2" rx="1.6" stroke="#111315" stroke-width="2.2" />
           <rect x="16" y="20" width="7.8" height="4.5" rx="1.7" stroke="#111315" stroke-width="2.2" />
         </svg>
-        <span class="font-display font-bold text-[11px] uppercase tracking-[0.2em] text-ink">
-          SISSTEM88
-        </span>
+        <span class="footer-wordmark">SISSTEM88</span>
       </a>
 
-      <!-- Right: GitHub Link -->
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate">
+      <!-- Right: Platforms & GitHub Link -->
+      <div class="footer-right">
         <span>macOS &middot; Windows &middot; Linux</span>
-        <span aria-hidden="true" class="text-hairline select-none">&middot;</span>
+        <span aria-hidden="true" class="os-sep">&middot;</span>
         <a href="https://github.com/Sisstem88/Parallax"
            target="_blank"
            rel="noopener noreferrer"
-           class="py-1 text-ink hover:text-slate transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">
+           class="footer-github-link">
           GitHub
         </a>
       </div>
-    </div>
-  </footer>
+    </footer>
+
+  </div>
 
   <!-- ======================================================================= -->
-  <!-- OS DETECTION & PLATFORM DOWNLOAD SELECTOR                               -->
+  <!-- STATIC OS DETECTION, PLATFORM SELECTOR & INTERACTIVE MOTION             -->
   <!-- ======================================================================= -->
   <script>
     (function () {
       'use strict';
 
-      const RELEASES_FALLBACK = 'https://github.com/Sisstem88/Parallax/releases/latest';
-      const RELEASES_API = 'https://api.github.com/repos/Sisstem88/Parallax/releases/latest';
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+      // =====================================================================
+      // 1. STATIC OS DETECTION & PLATFORM DOWNLOAD SELECTOR
+      // =====================================================================
+      const RELEASES_FALLBACK = 'https://github.com/Sisstem88/Parallax/releases/latest';
       const PLATFORM_TARGETS = {
         macos: {
           label: 'Download for macOS',
@@ -342,83 +877,231 @@
         },
         windows: {
           label: 'Download for Windows',
-          format: '.exe \u00B7 Windows 10/11 x64',
+          format: '.exe \u00B7 Windows 10 & 11 (x64)',
           url: RELEASES_FALLBACK,
         },
         linux: {
           label: 'Download for Linux',
-          format: '.AppImage / .deb \u00B7 x86_64',
+          format: '.AppImage \u00B7 x86_64',
           url: RELEASES_FALLBACK,
         },
       };
 
+      let activeOS = 'macos';
       const downloadBtn = document.getElementById('primary-download-btn');
       const downloadLabel = document.getElementById('primary-download-label');
       const formatDetail = document.getElementById('primary-format-detail');
-      const selectorButtons = document.querySelectorAll('.os-selector-btn');
+      const osButtons = document.querySelectorAll('.os-selector-btn[data-os]');
 
-      let activeOS = 'macos';
-
-      function detectOS() {
-        const ua = (navigator.userAgent || '').toLowerCase();
-        const platform = (navigator.platform || '').toLowerCase();
-        if (ua.includes('win') || platform.includes('win')) return 'windows';
-        if (ua.includes('linux') && !ua.includes('android')) return 'linux';
-        return 'macos';
-      }
-
-      function setPlatform(osKey) {
-        activeOS = osKey in PLATFORM_TARGETS ? osKey : 'macos';
+      function selectPlatform(osKey) {
+        activeOS = PLATFORM_TARGETS[osKey] ? osKey : 'macos';
         const target = PLATFORM_TARGETS[activeOS];
-        if (downloadBtn) downloadBtn.href = target.url;
-        if (downloadLabel) downloadLabel.textContent = target.label;
-        if (formatDetail) formatDetail.textContent = target.format;
 
-        selectorButtons.forEach((btn) => {
-          const isSelected = btn.dataset.os === activeOS;
-          btn.setAttribute('aria-pressed', String(isSelected));
-          if (isSelected) {
-            btn.classList.remove('font-normal', 'text-slate');
-            btn.classList.add('font-semibold', 'text-ink', 'underline', 'underline-offset-4');
-          } else {
-            btn.classList.remove('font-semibold', 'text-ink', 'underline', 'underline-offset-4');
-            btn.classList.add('font-normal', 'text-slate');
-          }
+        if (downloadBtn) {
+          downloadBtn.setAttribute('href', target.url);
+        }
+        if (downloadLabel) {
+          downloadLabel.textContent = target.label;
+        }
+        if (formatDetail) {
+          formatDetail.textContent = target.format;
+        }
+
+        osButtons.forEach(function (btn) {
+          const isMatch = btn.getAttribute('data-os') === activeOS;
+          btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
         });
       }
 
-      selectorButtons.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          setPlatform(btn.dataset.os);
+      osButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const chosenOS = btn.getAttribute('data-os');
+          if (chosenOS) {
+            selectPlatform(chosenOS);
+          }
         });
       });
 
-      // Resolve direct installer asset URLs from the latest published GitHub Release when available
+      function detectVisitorOS() {
+        const ua = (navigator.userAgent || '').toLowerCase();
+        const platform = (navigator.platform || '').toLowerCase();
+        if (ua.indexOf('win') !== -1 || platform.indexOf('win') !== -1) {
+          return 'windows';
+        }
+        if ((ua.indexOf('linux') !== -1 || platform.indexOf('linux') !== -1) && ua.indexOf('android') === -1) {
+          return 'linux';
+        }
+        return 'macos';
+      }
+
       async function resolveLatestReleaseAssets() {
         try {
-          const res = await fetch(RELEASES_API, {
+          const res = await fetch('https://api.github.com/repos/Sisstem88/Parallax/releases/latest', {
             headers: { Accept: 'application/vnd.github+json' },
           });
           if (!res.ok) return;
           const release = await res.json();
           const assets = Array.isArray(release.assets) ? release.assets : [];
 
-          const dmg = assets.find((a) => /\.dmg$/i.test(a.name));
-          const exe = assets.find((a) => /-setup\.exe$/i.test(a.name)) || assets.find((a) => /\.exe$/i.test(a.name));
-          const linuxPkg = assets.find((a) => /\.AppImage$/i.test(a.name)) || assets.find((a) => /\.deb$/i.test(a.name));
+          const dmg = assets.find(function (a) { return /\.dmg$/i.test(a.name); });
+          const exe = assets.find(function (a) { return /-setup\.exe$/i.test(a.name); }) ||
+                      assets.find(function (a) { return /\.exe$/i.test(a.name); });
+          const linuxAppImage = assets.find(function (a) { return /\.AppImage$/i.test(a.name); });
+          const linuxDeb = assets.find(function (a) { return /\.deb$/i.test(a.name); });
 
-          if (dmg?.browser_download_url) PLATFORM_TARGETS.macos.url = dmg.browser_download_url;
-          if (exe?.browser_download_url) PLATFORM_TARGETS.windows.url = exe.browser_download_url;
-          if (linuxPkg?.browser_download_url) PLATFORM_TARGETS.linux.url = linuxPkg.browser_download_url;
+          if (dmg && dmg.browser_download_url) PLATFORM_TARGETS.macos.url = dmg.browser_download_url;
+          if (exe && exe.browser_download_url) PLATFORM_TARGETS.windows.url = exe.browser_download_url;
+          if (linuxAppImage && linuxAppImage.browser_download_url) {
+            PLATFORM_TARGETS.linux.url = linuxAppImage.browser_download_url;
+          } else if (linuxDeb && linuxDeb.browser_download_url) {
+            PLATFORM_TARGETS.linux.url = linuxDeb.browser_download_url;
+            PLATFORM_TARGETS.linux.format = '.deb \u00B7 x86_64';
+          }
 
-          setPlatform(activeOS);
-        } catch {
-          // Keep RELEASES_FALLBACK when offline or before a release is published
+          selectPlatform(activeOS);
+        } catch (_) {
+          // Retain releases/latest fallback if private, offline, or unpublished
         }
       }
 
-      setPlatform(detectOS());
+      selectPlatform(detectVisitorOS());
       resolveLatestReleaseAssets();
+
+      // =====================================================================
+      // 2. HERO ICON EXPLODED ISOMETRIC TAP / KEYBOARD TOGGLE
+      // =====================================================================
+      const isoTrigger = document.getElementById('parallax-iso-trigger');
+
+      if (isoTrigger) {
+        function toggleExploded(forceState) {
+          if (prefersReducedMotion.matches) return;
+          const nextState =
+            typeof forceState === 'boolean'
+              ? forceState
+              : !isoTrigger.classList.contains('is-exploded');
+          isoTrigger.classList.toggle('is-exploded', nextState);
+          isoTrigger.setAttribute('aria-pressed', String(nextState));
+        }
+
+        isoTrigger.addEventListener('click', function () {
+          toggleExploded();
+        });
+
+        isoTrigger.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleExploded();
+          } else if (e.key === 'Escape') {
+            toggleExploded(false);
+          }
+        });
+      }
+
+      // =====================================================================
+      // 3. SCRAMBLE / CIPHER TEXT DECODE ON HEADINGS
+      // =====================================================================
+      const CIPHER_GLYPHS = '0123456789ABCDEF/\\|+-=#*';
+      const cipherHeadings = document.querySelectorAll('[data-cipher]');
+
+      function collectTextNodes(root) {
+        const nodes = [];
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+        let current;
+        while ((current = walker.nextNode())) {
+          if (current.nodeValue && current.nodeValue.trim().length > 0) {
+            nodes.push({
+              node: current,
+              original: current.nodeValue,
+            });
+          }
+        }
+        return nodes;
+      }
+
+      function decodeHeading(el) {
+        if (prefersReducedMotion.matches) return;
+
+        if (el._cipherFrameId) {
+          cancelAnimationFrame(el._cipherFrameId);
+        }
+
+        if (!el._cipherSegments) {
+          el._cipherSegments = collectTextNodes(el);
+        }
+
+        const segments = el._cipherSegments;
+        const totalChars = segments.reduce(function (sum, seg) {
+          return sum + seg.original.length;
+        }, 0);
+        const duration = Number(el.dataset.cipherDuration) || 650;
+        const startTime = performance.now();
+
+        function step(now) {
+          const elapsed = now - startTime;
+          const progress = Math.min(elapsed / duration, 1);
+          const eased = 1 - Math.pow(1 - progress, 2.2);
+          const resolvedCount = Math.floor(eased * totalChars);
+
+          let globalIndex = 0;
+          for (let s = 0; s < segments.length; s++) {
+            const seg = segments[s];
+            const original = seg.original;
+            let output = '';
+
+            for (let i = 0; i < original.length; i++) {
+              const ch = original[i];
+              if (/\s/.test(ch) || ch === '\u2014' || globalIndex < resolvedCount || progress >= 1) {
+                output += ch;
+              } else {
+                const glyphIdx = Math.floor(Math.random() * CIPHER_GLYPHS.length);
+                output += CIPHER_GLYPHS[glyphIdx];
+              }
+              globalIndex++;
+            }
+
+            seg.node.nodeValue = output;
+          }
+
+          if (progress < 1) {
+            el._cipherFrameId = requestAnimationFrame(step);
+          } else {
+            el._cipherFrameId = null;
+          }
+        }
+
+        el._cipherFrameId = requestAnimationFrame(step);
+      }
+
+      cipherHeadings.forEach(function (heading) {
+        heading.addEventListener('mouseenter', function () {
+          decodeHeading(heading);
+        });
+        heading.addEventListener('focus', function () {
+          decodeHeading(heading);
+        });
+      });
+
+      if ('IntersectionObserver' in window) {
+        const cipherObserver = new IntersectionObserver(
+          function (entries, observer) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) {
+                decodeHeading(entry.target);
+                observer.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.25 }
+        );
+
+        cipherHeadings.forEach(function (heading) {
+          cipherObserver.observe(heading);
+        });
+      } else {
+        cipherHeadings.forEach(function (heading) {
+          decodeHeading(heading);
+        });
+      }
     })();
   </script>
 </body>
