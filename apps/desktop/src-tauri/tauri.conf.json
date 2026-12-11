@@ -34,6 +34,11 @@
     "shortDescription": "High-performance OLAP engine and companion dashboard to Apogee",
     "longDescription": "Parallax is a lightweight, high-performance in-process OLAP reporting and dashboarding platform for small businesses, and a seamless companion to Apogee.",
     "targets": "all",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/64x64.png",
