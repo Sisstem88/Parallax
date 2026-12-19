@@ -43,19 +43,26 @@ export interface QuerySpec {
 }
 
 /**
- * Quotes an identifier (table or column name) safely for DuckDB SQL.
+ * Quotes a single SQL identifier (table, column, or alias) safely for DuckDB SQL.
  */
-function quoteIdent(ident: string): string {
+export function quoteIdent(ident: string): string {
+  return `"${String(ident).replace(/"/g, '""')}"`;
+}
+
+/**
+ * Quotes a potentially dot-qualified SQL identifier (`table.column`) safely for DuckDB SQL.
+ */
+export function quoteQualifiedIdent(ident: string): string {
   if (ident.includes('.')) {
-    return ident.split('.').map(p => `"${p.replace(/"/g, '""')}"`).join('.');
+    return ident.split('.').map((p) => quoteIdent(p)).join('.');
   }
-  return `"${ident.replace(/"/g, '""')}"`;
+  return quoteIdent(ident);
 }
 
 /**
  * Quotes a SQL literal value safely.
  */
-function quoteLiteral(val: string | number | boolean): string {
+export function quoteLiteral(val: string | number | boolean | null | undefined): string {
   if (val === null || val === undefined) return 'NULL';
   if (typeof val === 'number') return Number.isFinite(val) ? String(val) : 'NULL';
   if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
@@ -66,13 +73,13 @@ function quoteLiteral(val: string | number | boolean): string {
  * Builds an ANSI SQL aggregation expression from a MeasureSpec.
  */
 function buildMeasureSql(measure: MeasureSpec): string {
-  const alias = measure.alias ? ` AS "${measure.alias.replace(/"/g, '""')}"` : '';
+  const alias = measure.alias ? ` AS ${quoteIdent(measure.alias)}` : '';
 
   if (measure.sqlExpression) {
     return `${measure.sqlExpression}${alias}`;
   }
 
-  const col = !measure.field || measure.field === '*' ? '*' : quoteIdent(measure.field);
+  const col = !measure.field || measure.field === '*' ? '*' : quoteQualifiedIdent(measure.field);
 
   switch (measure.aggregation) {
     case 'COUNT':
@@ -96,7 +103,7 @@ function buildMeasureSql(measure: MeasureSpec): string {
  * Builds a WHERE condition predicate from a QueryFilter.
  */
 function buildFilterSql(filter: QueryFilter): string {
-  const colIdent = quoteIdent(filter.field || `${filter.table}.${filter.column}`);
+  const colIdent = quoteQualifiedIdent(filter.field || `${filter.table}.${filter.column}`);
   const vals = filter.values;
 
   if (!vals || vals.length === 0) return '1=1';
@@ -139,14 +146,14 @@ export function compileQuerySpecToSql(spec: QuerySpec): string {
   dims.forEach((d) => {
     if (typeof d === 'string') {
       if (d.includes('.')) {
-        selectParts.push(`${quoteIdent(d)} AS "${d.replace(/"/g, '""')}"`);
+        selectParts.push(`${quoteQualifiedIdent(d)} AS ${quoteIdent(d)}`);
       } else {
         selectParts.push(quoteIdent(d));
       }
-      autoGroupByParts.push(quoteIdent(d));
+      autoGroupByParts.push(quoteQualifiedIdent(d));
     } else {
       const alias = d.alias || d.field;
-      const colIdent = quoteIdent(d.field);
+      const colIdent = quoteQualifiedIdent(d.field);
       if (d.dateTrunc) {
         let dateExpr = '';
         switch (d.dateTrunc) {
@@ -168,13 +175,13 @@ export function compileQuerySpecToSql(spec: QuerySpec): string {
           default:
             dateExpr = `STRFTIME(TRY_CAST(${colIdent} AS TIMESTAMP), '%Y-%m-%d')`;
         }
-        selectParts.push(`${dateExpr} AS "${alias.replace(/"/g, '""')}"`);
+        selectParts.push(`${dateExpr} AS ${quoteIdent(alias)}`);
         autoGroupByParts.push(dateExpr);
       } else if (d.alias) {
-        selectParts.push(`${colIdent} AS "${d.alias.replace(/"/g, '""')}"`);
-        autoGroupByParts.push(`"${d.alias.replace(/"/g, '""')}"`);
+        selectParts.push(`${colIdent} AS ${quoteIdent(d.alias)}`);
+        autoGroupByParts.push(quoteIdent(d.alias));
       } else if (d.field.includes('.')) {
-        selectParts.push(`${colIdent} AS "${d.field.replace(/"/g, '""')}"`);
+        selectParts.push(`${colIdent} AS ${quoteIdent(d.field)}`);
         autoGroupByParts.push(colIdent);
       } else {
         selectParts.push(colIdent);
@@ -201,7 +208,7 @@ export function compileQuerySpecToSql(spec: QuerySpec): string {
       const joinType = j.type || 'LEFT';
       const [fromCol, toCol] = j.on;
       const sourceTable = j.fromTable || spec.table;
-      sql += `\n${joinType} JOIN ${quoteIdent(j.table)} ON ${quoteIdent(`${sourceTable}.${fromCol}`)} = ${quoteIdent(`${j.table}.${toCol}`)}`;
+      sql += `\n${joinType} JOIN ${quoteIdent(j.table)} ON ${quoteIdent(sourceTable)}.${quoteIdent(fromCol)} = ${quoteIdent(j.table)}.${quoteIdent(toCol)}`;
     });
   }
 
@@ -213,7 +220,7 @@ export function compileQuerySpecToSql(spec: QuerySpec): string {
 
   // Add GROUP BY
   const groupByCols = spec.groupBy
-    ? spec.groupBy.map(quoteIdent)
+    ? spec.groupBy.map(quoteQualifiedIdent)
     : (measures.length > 0 && autoGroupByParts.length > 0 ? autoGroupByParts : []);
   if (groupByCols.length > 0) {
     sql += `\nGROUP BY ${groupByCols.join(', ')}`;
@@ -221,7 +228,7 @@ export function compileQuerySpecToSql(spec: QuerySpec): string {
 
   // Add ORDER BY
   if (spec.orderBy && spec.orderBy.length > 0) {
-    const orderClauses = spec.orderBy.map((o) => `${quoteIdent(o.field)} ${o.direction}`);
+    const orderClauses = spec.orderBy.map((o) => `${quoteQualifiedIdent(o.field)} ${o.direction}`);
     sql += `\nORDER BY ${orderClauses.join(', ')}`;
   }
 

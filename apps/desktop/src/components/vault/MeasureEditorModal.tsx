@@ -250,7 +250,12 @@ export const MeasureEditorModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 select-none font-mono text-xs">
-      <div className="w-full max-w-2xl rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="measure-editor-modal-title"
+        className="w-full max-w-2xl rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl flex flex-col max-h-[92vh] overflow-hidden"
+      >
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
@@ -258,7 +263,7 @@ export const MeasureEditorModal: React.FC = () => {
               <Calculator className="w-4 h-4 text-[var(--prism-primary)]" />
             </div>
             <div>
-              <h3 className="font-display font-semibold text-sm text-[var(--plx-text)]">
+              <h3 id="measure-editor-modal-title" className="font-display font-semibold text-sm text-[var(--plx-text)]">
                 {editingMeasureId ? 'Edit Metric Definition' : 'Measure Authoring Studio'}
               </h3>
               <p className="text-[10px] text-[var(--plx-text-muted)]">
@@ -269,6 +274,7 @@ export const MeasureEditorModal: React.FC = () => {
 
           <button
             onClick={closeEditor}
+            aria-label="Close Measure Editor"
             className="p-1 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] transition-colors"
           >
             <X className="w-4 h-4" />

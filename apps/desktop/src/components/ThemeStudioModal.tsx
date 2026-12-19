@@ -100,7 +100,12 @@ export const ThemeStudioModal: React.FC = () => {
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto">
-      <div className="relative w-full max-w-4xl max-h-[94vh] my-auto flex flex-col rounded-xl sm:rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl overflow-hidden text-[var(--plx-text)]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="theme-studio-modal-title"
+        className="relative w-full max-w-4xl max-h-[94vh] my-auto flex flex-col rounded-xl sm:rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl overflow-hidden text-[var(--plx-text)]"
+      >
         {/* Modal Header */}
         <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between select-none shrink-0">
           <div className="flex items-center gap-3">
@@ -109,7 +114,7 @@ export const ThemeStudioModal: React.FC = () => {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-display font-bold tracking-wide">
+                <h3 id="theme-studio-modal-title" className="text-base font-display font-bold tracking-wide">
                   Parallax Theme Studio
                 </h3>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--prism-primary)]/20 text-[var(--prism-primary)] border border-[var(--prism-primary)]/30">
@@ -124,6 +129,7 @@ export const ThemeStudioModal: React.FC = () => {
 
           <button
             onClick={closeThemeStudio}
+            aria-label="Close Theme Studio"
             className="p-1.5 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--plx-border)] transition-colors"
           >
             <X className="w-5 h-5" />
@@ -252,7 +258,15 @@ export const ThemeStudioModal: React.FC = () => {
                         return (
                           <div
                             key={preset.id}
+                            role="button"
+                            tabIndex={0}
                             onClick={() => setTheme(preset.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setTheme(preset.id);
+                              }
+                            }}
                             className={`p-4 rounded-xl border transition-all cursor-pointer relative group flex flex-col justify-between ${
                               isSelected
                                 ? 'border-[var(--plx-border-focus)] shadow-lg ring-1 ring-[var(--prism-primary)]'

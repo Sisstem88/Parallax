@@ -98,6 +98,7 @@ export const StudioTextBoxWidget: React.FC<StudioTextBoxWidgetProps> = ({
           )}
           <button
             onClick={cycleFontSize}
+            aria-label={`Cycle font size (current: ${fontSize})`}
             title={`Font size: ${fontSize} (click to cycle)`}
             className="p-1 rounded hover:bg-[var(--plx-card)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors cursor-pointer"
           >
@@ -105,6 +106,7 @@ export const StudioTextBoxWidget: React.FC<StudioTextBoxWidgetProps> = ({
           </button>
           <button
             onClick={cycleAlignment}
+            aria-label={`Cycle text alignment (current: ${textAlignment})`}
             title={`Alignment: ${textAlignment} (click to cycle)`}
             className="p-1 rounded hover:bg-[var(--plx-card)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors cursor-pointer"
           >

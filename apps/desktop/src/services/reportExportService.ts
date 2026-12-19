@@ -6,7 +6,7 @@ import { useCatalogStore } from '../store/catalogStore';
 import { useThemeStore } from '../store/themeStore';
 import { useFilterStore } from '../store/filterStore';
 import { useBrandKitStore } from '../store/brandKitStore';
-import { ParallaxEngine } from '@parallax/query-client';
+import { ParallaxEngine, quoteIdent } from '@parallax/query-client';
 import { generateStandaloneHtml } from './standaloneHtmlExportService';
 
 export interface ExportReportOptions {
@@ -213,7 +213,7 @@ export async function exportExecutiveReport(options: ExportReportOptions): Promi
 
         let rows: any[] = [];
         try {
-          const res = await engine.rawQuery(`SELECT * FROM "${t.name}";`);
+          const res = await engine.rawQuery(`SELECT * FROM ${quoteIdent(t.name)};`);
           rows = res.rows || t.previewRows || [];
         } catch {
           rows = t.previewRows || [];

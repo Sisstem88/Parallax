@@ -1,4 +1,4 @@
-import { compileQuerySpecToSql, type QuerySpec } from '../sql/queryBuilder.ts';
+import { compileQuerySpecToSql, quoteIdent, quoteLiteral, type QuerySpec } from '../sql/queryBuilder.ts';
 
 export interface ColumnVector<T = any> {
   name: string;
@@ -329,7 +329,7 @@ export class ParallaxEngine {
     const fileName = `${tableName}_${Date.now()}.parquet`;
     if (this.db && typeof this.db.registerFileBuffer === 'function') {
       await this.db.registerFileBuffer(fileName, buffer);
-      await this.rawQuery(`CREATE OR REPLACE TABLE "${tableName}" AS SELECT * FROM read_parquet('${fileName}');`);
+      await this.rawQuery(`CREATE OR REPLACE TABLE ${quoteIdent(tableName)} AS SELECT * FROM read_parquet(${quoteLiteral(fileName)});`);
       this.registeredTables.add(tableName);
     } else {
       throw new Error('Parquet file buffer registration is not supported.');
@@ -348,7 +348,7 @@ export class ParallaxEngine {
       if (invoke) {
         if (!rows || rows.length === 0) {
           await invoke('duckdb_execute', {
-            sql: `CREATE OR REPLACE TABLE "${tableName.replace(/"/g, '""')}" (id INT);`,
+            sql: `CREATE OR REPLACE TABLE ${quoteIdent(tableName)} (id INT);`,
           });
         } else {
           try {
@@ -368,7 +368,7 @@ export class ParallaxEngine {
 
     if (!rows || rows.length === 0) {
       // Create empty table
-      await this.rawQuery(`CREATE OR REPLACE TABLE "${tableName}" (id INT);`);
+      await this.rawQuery(`CREATE OR REPLACE TABLE ${quoteIdent(tableName)} (id INT);`);
       this.registeredTables.add(tableName);
       return;
     }
@@ -378,7 +378,7 @@ export class ParallaxEngine {
 
     if (this.db && typeof this.db.registerFileText === 'function') {
       await this.db.registerFileText(fileName, jsonStr);
-      await this.rawQuery(`CREATE OR REPLACE TABLE "${tableName}" AS SELECT * FROM read_json_auto('${fileName}');`);
+      await this.rawQuery(`CREATE OR REPLACE TABLE ${quoteIdent(tableName)} AS SELECT * FROM read_json_auto(${quoteLiteral(fileName)});`);
     } else {
       // Client-side fallback: In-Memory JSON table injection
       await this.insertViaValues(tableName, rows);
@@ -409,7 +409,7 @@ export class ParallaxEngine {
     const fileName = `${tableName}_${Date.now()}.csv`;
     if (this.db && typeof this.db.registerFileText === 'function') {
       await this.db.registerFileText(fileName, csvContent);
-      await this.rawQuery(`CREATE OR REPLACE TABLE "${tableName}" AS SELECT * FROM read_csv_auto('${fileName}');`);
+      await this.rawQuery(`CREATE OR REPLACE TABLE ${quoteIdent(tableName)} AS SELECT * FROM read_csv_auto(${quoteLiteral(fileName)});`);
       this.registeredTables.add(tableName);
     } else {
       const { parseCsvText } = await import('../ingestion/csv.ts');
@@ -503,7 +503,7 @@ export class ParallaxEngine {
    * Returns metadata and column definitions for a registered table.
    */
   public async getTableColumns(tableName: string): Promise<TableColumnMetadata[]> {
-    const { rows } = await this.rawQuery(`PRAGMA table_info("${tableName}");`);
+    const { rows } = await this.rawQuery(`PRAGMA table_info(${quoteIdent(tableName)});`);
     return rows.map((r) => ({
       name: r.name,
       type: r.type,
@@ -579,10 +579,10 @@ export class ParallaxEngine {
     const colDefs = cols.map((c) => {
       const sampleVal = rows.find((r) => r[c] !== null && r[c] !== undefined)?.[c];
       const type = typeof sampleVal === 'number' ? 'DOUBLE' : typeof sampleVal === 'boolean' ? 'BOOLEAN' : 'VARCHAR';
-      return `"${c}" ${type}`;
+      return `${quoteIdent(c)} ${type}`;
     });
 
-    await this.rawQuery(`CREATE OR REPLACE TABLE "${tableName}" (${colDefs.join(', ')});`);
+    await this.rawQuery(`CREATE OR REPLACE TABLE ${quoteIdent(tableName)} (${colDefs.join(', ')});`);
 
     // Insert rows in batches of 50
     const batchSize = 50;
@@ -593,15 +593,15 @@ export class ParallaxEngine {
           const vals = cols.map((c) => {
             const v = r[c];
             if (v === null || v === undefined) return 'NULL';
-            if (typeof v === 'number') return String(v);
+            if (typeof v === 'number') return Number.isFinite(v) ? String(v) : 'NULL';
             if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
-            return `'${String(v).replace(/'/g, "''")}'`;
+            return quoteLiteral(String(v));
           });
           return `(${vals.join(', ')})`;
         })
         .join(',\n');
 
-      await this.rawQuery(`INSERT INTO "${tableName}" VALUES ${valuesSql};`);
+      await this.rawQuery(`INSERT INTO ${quoteIdent(tableName)} VALUES ${valuesSql};`);
     }
   }
 }

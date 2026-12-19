@@ -1,19 +1,213 @@
+use std::collections::HashSet;
+use std::collections::hash_map::RandomState;
+use std::fs::OpenOptions;
+use std::hash::{BuildHasher, Hasher};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
-use duckdb::{Connection, types::ValueRef};
+use duckdb::{
+    appender_params_from_iter,
+    core::LogicalTypeId,
+    types::{Value, ValueRef},
+    Connection,
+};
+
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+struct TempFileGuard {
+    path: PathBuf,
+}
+
+impl Drop for TempFileGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+fn create_unique_temp_file(prefix: &str, ext: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    let temp_dir = std::env::temp_dir();
+    let safe_prefix: String = prefix
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
+        .take(48)
+        .collect();
+    let safe_ext: String = ext
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '_')
+        .collect();
+    let pid = std::process::id();
+
+    for _ in 0..32 {
+        let seq = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let mut hasher = RandomState::new().build_hasher();
+        hasher.write_u64(seq);
+        hasher.write_u128(ts);
+        let rand_bits = hasher.finish();
+
+        let file_name = if safe_ext.is_empty() {
+            format!("parallax_{}_{}_{}_{:016x}", safe_prefix, pid, seq, rand_bits)
+        } else {
+            format!("parallax_{}_{}_{}_{:016x}.{}", safe_prefix, pid, seq, rand_bits, safe_ext.trim_start_matches('.'))
+        };
+        let candidate = temp_dir.join(file_name);
+
+        match OpenOptions::new().write(true).create_new(true).open(&candidate) {
+            Ok(mut file) => {
+                file.write_all(bytes).map_err(|e| e.to_string())?;
+                return Ok(candidate);
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(err) => return Err(err.to_string()),
+        }
+    }
+
+    Err("Failed to allocate unique temporary file".to_string())
+}
+
+fn logical_type_to_string(id: LogicalTypeId) -> String {
+    match id {
+        LogicalTypeId::Boolean => "BOOLEAN",
+        LogicalTypeId::Tinyint => "TINYINT",
+        LogicalTypeId::Smallint => "SMALLINT",
+        LogicalTypeId::Integer => "INTEGER",
+        LogicalTypeId::Bigint => "BIGINT",
+        LogicalTypeId::Hugeint => "HUGEINT",
+        LogicalTypeId::UTinyint => "UTINYINT",
+        LogicalTypeId::USmallint => "USMALLINT",
+        LogicalTypeId::UInteger => "UINTEGER",
+        LogicalTypeId::UBigint => "UBIGINT",
+        LogicalTypeId::UHugeint => "UHUGEINT",
+        LogicalTypeId::Float => "FLOAT",
+        LogicalTypeId::Double => "DOUBLE",
+        LogicalTypeId::Decimal => "DECIMAL",
+        LogicalTypeId::Varchar => "VARCHAR",
+        LogicalTypeId::Blob => "BLOB",
+        LogicalTypeId::Date => "DATE",
+        LogicalTypeId::Time => "TIME",
+        LogicalTypeId::TimeTZ => "TIMETZ",
+        LogicalTypeId::Timestamp => "TIMESTAMP",
+        LogicalTypeId::TimestampS => "TIMESTAMP_S",
+        LogicalTypeId::TimestampMs => "TIMESTAMP_MS",
+        LogicalTypeId::TimestampNs => "TIMESTAMP_NS",
+        LogicalTypeId::TimestampTZ => "TIMESTAMPTZ",
+        LogicalTypeId::Interval => "INTERVAL",
+        LogicalTypeId::Uuid => "UUID",
+        LogicalTypeId::List => "LIST",
+        LogicalTypeId::Struct => "STRUCT",
+        LogicalTypeId::Map => "MAP",
+        LogicalTypeId::Enum => "ENUM",
+        LogicalTypeId::Array => "ARRAY",
+        _ => "VARCHAR",
+    }
+    .to_string()
+}
 
 pub struct DuckDbState {
     pub conn: Mutex<Option<Connection>>,
+    pending_temp_files: Mutex<HashSet<PathBuf>>,
+}
+
+impl Drop for DuckDbState {
+    fn drop(&mut self) {
+        if let Ok(mut paths) = self.pending_temp_files.lock() {
+            for path in paths.drain() {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
 }
 
 impl DuckDbState {
     pub fn new() -> Self {
-        let conn = Connection::open_in_memory().ok();
+        let conn = Connection::open_in_memory().ok().and_then(|c| {
+            // Lock down external filesystem / network access on the user query connection.
+            c.execute_batch("SET enable_external_access = false;").ok()?;
+            Some(c)
+        });
         Self {
             conn: Mutex::new(conn),
+            pending_temp_files: Mutex::new(HashSet::new()),
         }
+    }
+
+    fn consume_tracked_temp_file(&self, file_path: &str) -> Option<TempFileGuard> {
+        let target = Path::new(file_path).to_path_buf();
+        let mut guard = self.pending_temp_files.lock().ok()?;
+        if guard.remove(&target) {
+            Some(TempFileGuard { path: target })
+        } else {
+            None
+        }
+    }
+
+    fn load_via_staging(&self, table_name: &str, staging_sql: &str) -> Result<NativeQueryResult, String> {
+        let staging_conn = Connection::open_in_memory().map_err(|e| e.to_string())?;
+        staging_conn.execute(staging_sql, []).map_err(|e| e.to_string())?;
+
+        // Extract declared schema from staging table
+        let mut schema_stmt = staging_conn
+            .prepare("PRAGMA table_info('__parallax_staging');")
+            .map_err(|e| e.to_string())?;
+        let mut schema_rows = schema_stmt.query([]).map_err(|e| e.to_string())?;
+        let mut col_defs = Vec::new();
+        while let Some(row) = schema_rows.next().map_err(|e| e.to_string())? {
+            let col_name: String = row.get(1).map_err(|e| e.to_string())?;
+            let col_type: String = row.get(2).map_err(|e| e.to_string())?;
+            let safe_col = col_name.replace('"', "\"\"");
+            let safe_type = if col_type.trim().is_empty() { "VARCHAR".to_string() } else { col_type };
+            col_defs.push(format!("\"{}\" {}", safe_col, safe_type));
+        }
+        drop(schema_rows);
+        drop(schema_stmt);
+
+        if col_defs.is_empty() {
+            return Err("Loaded source produced zero columns".to_string());
+        }
+
+        let safe_table = table_name.replace('"', "\"\"");
+        let create_sql = format!(
+            "CREATE OR REPLACE TABLE \"{}\" ({});",
+            safe_table,
+            col_defs.join(", ")
+        );
+
+        {
+            let guard = self.conn.lock().map_err(|e| e.to_string())?;
+            let main_conn = guard
+                .as_ref()
+                .ok_or_else(|| "DuckDB connection is not initialized".to_string())?;
+
+            main_conn.execute(&create_sql, []).map_err(|e| e.to_string())?;
+
+            let mut read_stmt = staging_conn
+                .prepare("SELECT * FROM __parallax_staging;")
+                .map_err(|e| e.to_string())?;
+            let mut rows_iter = read_stmt.query([]).map_err(|e| e.to_string())?;
+            let col_count = col_defs.len();
+
+            let mut appender = main_conn.appender(table_name).map_err(|e| e.to_string())?;
+            while let Some(row) = rows_iter.next().map_err(|e| e.to_string())? {
+                let mut vals: Vec<Value> = Vec::with_capacity(col_count);
+                for idx in 0..col_count {
+                    let val_ref = row.get_ref(idx).map_err(|e| e.to_string())?;
+                    vals.push(val_ref.to_owned());
+                }
+                appender
+                    .append_row(appender_params_from_iter(vals.iter()))
+                    .map_err(|e| e.to_string())?;
+            }
+            appender.flush().map_err(|e| e.to_string())?;
+        }
+
+        self.query(&format!("SELECT * FROM \"{}\" LIMIT 100;", safe_table))
     }
 
     pub fn query(&self, sql: &str) -> Result<NativeQueryResult, String> {
@@ -24,6 +218,14 @@ impl DuckDbState {
         let mut stmt = conn.prepare(sql).map_err(|e| e.to_string())?;
         let mut rows_iter = stmt.query([]).map_err(|e| e.to_string())?;
         let col_names = rows_iter.as_ref().map(|s| s.column_names()).unwrap_or_default();
+        let col_types: Vec<String> = rows_iter
+            .as_ref()
+            .map(|s| {
+                (0..col_names.len())
+                    .map(|idx| logical_type_to_string(s.column_logical_type(idx).id()))
+                    .collect()
+            })
+            .unwrap_or_else(|| vec!["VARCHAR".to_string(); col_names.len()]);
         let col_count = col_names.len();
         let mut result_rows = Vec::new();
 
@@ -40,10 +242,11 @@ impl DuckDbState {
         let latency_ms = (start.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
         let row_count = result_rows.len();
 
-        let columns = col_names.into_iter().map(|name| ColumnMeta {
-            name,
-            data_type: "VARCHAR".to_string(),
-        }).collect();
+        let columns = col_names
+            .into_iter()
+            .zip(col_types)
+            .map(|(name, data_type)| ColumnMeta { name, data_type })
+            .collect();
 
         Ok(NativeQueryResult {
             rows: result_rows,
@@ -96,101 +299,65 @@ impl DuckDbState {
     }
 
     pub fn load_csv_file(&self, table_name: &str, file_path: &str) -> Result<NativeQueryResult, String> {
+        let _temp_guard = self.consume_tracked_temp_file(file_path);
         let escaped_path = file_path.replace('\'', "''");
-        let safe_table = table_name.replace('"', "\"\"");
         let sql = format!(
-            "CREATE OR REPLACE TABLE \"{}\" AS SELECT * FROM read_csv_auto('{}');",
-            safe_table,
+            "CREATE TABLE __parallax_staging AS SELECT * FROM read_csv_auto('{}');",
             escaped_path
         );
-        let _ = self.execute(&sql)?;
-        self.query(&format!("SELECT * FROM \"{}\" LIMIT 100;", safe_table))
+        self.load_via_staging(table_name, &sql)
     }
 
     pub fn load_csv_text(&self, table_name: &str, csv_content: &str) -> Result<NativeQueryResult, String> {
-        let temp_dir = std::env::temp_dir();
-        let safe_prefix: String = table_name
-            .chars()
-            .map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' })
-            .collect();
-        let ts = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis();
-        let temp_file = temp_dir.join(format!("parallax_{}_{}.csv", safe_prefix, ts));
-        std::fs::write(&temp_file, csv_content).map_err(|e| e.to_string())?;
-
-        let res = self.load_csv_file(table_name, &temp_file.to_string_lossy());
-        let _ = std::fs::remove_file(temp_file);
-        res
+        let temp_file = create_unique_temp_file(table_name, "csv", csv_content.as_bytes())?;
+        let _guard = TempFileGuard { path: temp_file.clone() };
+        self.load_csv_file(table_name, &temp_file.to_string_lossy())
     }
 
     pub fn load_parquet_file(&self, table_name: &str, file_path: &str) -> Result<NativeQueryResult, String> {
+        let _temp_guard = self.consume_tracked_temp_file(file_path);
         let escaped_path = file_path.replace('\'', "''");
-        let safe_table = table_name.replace('"', "\"\"");
         let sql = format!(
-            "CREATE OR REPLACE TABLE \"{}\" AS SELECT * FROM read_parquet('{}');",
-            safe_table,
+            "CREATE TABLE __parallax_staging AS SELECT * FROM read_parquet('{}');",
             escaped_path
         );
-        let _ = self.execute(&sql)?;
-        self.query(&format!("SELECT * FROM \"{}\" LIMIT 100;", safe_table))
+        self.load_via_staging(table_name, &sql)
     }
 
     pub fn load_json_text(&self, table_name: &str, json_content: &str) -> Result<NativeQueryResult, String> {
-        let temp_dir = std::env::temp_dir();
-        let safe_prefix: String = table_name
-            .chars()
-            .map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' })
-            .collect();
-        let ts = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis();
-        let temp_file = temp_dir.join(format!("parallax_{}_{}.json", safe_prefix, ts));
-        std::fs::write(&temp_file, json_content).map_err(|e| e.to_string())?;
+        let temp_file = create_unique_temp_file(table_name, "json", json_content.as_bytes())?;
+        let _guard = TempFileGuard { path: temp_file.clone() };
 
         let escaped_path = temp_file.to_string_lossy().replace('\'', "''");
-        let safe_table = table_name.replace('"', "\"\"");
-        
+
         // Attempt 1: load with ignore_errors and generous object size
         let sql = format!(
-            "CREATE OR REPLACE TABLE \"{}\" AS SELECT * FROM read_json_auto('{}', ignore_errors=true, maximum_object_size=134217728);",
-            safe_table,
+            "CREATE TABLE __parallax_staging AS SELECT * FROM read_json_auto('{}', ignore_errors=true, maximum_object_size=134217728);",
             escaped_path
         );
-        let exec_result = self.execute(&sql);
-        
-        let final_result = match exec_result {
-            Ok(_) => self.query(&format!("SELECT * FROM \"{}\" LIMIT 100;", safe_table)),
-            Err(e) => {
+        match self.load_via_staging(table_name, &sql) {
+            Ok(res) => Ok(res),
+            Err(first_err) => {
                 // Fallback attempt: standard read_json_auto
                 let fallback_sql = format!(
-                    "CREATE OR REPLACE TABLE \"{}\" AS SELECT * FROM read_json_auto('{}');",
-                    safe_table,
+                    "CREATE TABLE __parallax_staging AS SELECT * FROM read_json_auto('{}');",
                     escaped_path
                 );
-                match self.execute(&fallback_sql) {
-                    Ok(_) => self.query(&format!("SELECT * FROM \"{}\" LIMIT 100;", safe_table)),
-                    Err(_) => Err(e),
-                }
+                self.load_via_staging(table_name, &fallback_sql).map_err(|_| first_err)
             }
-        };
-
-        let _ = std::fs::remove_file(temp_file);
-        final_result
+        }
     }
 
     pub fn load_file_bytes(&self, file_name: &str, bytes: &[u8]) -> Result<String, String> {
-        let temp_dir = std::env::temp_dir();
-        let safe_name = file_name.replace(|c: char| !c.is_alphanumeric() && c != '.' && c != '_', "_");
-        let temp_file = temp_dir.join(format!(
-            "parallax_bin_{}_{}",
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis(),
-            safe_name
-        ));
-        std::fs::write(&temp_file, bytes).map_err(|e| e.to_string())?;
-        Ok(temp_file.to_string_lossy().to_string())
+        let path_obj = Path::new(file_name);
+        let stem = path_obj.file_stem().and_then(|s| s.to_str()).unwrap_or("bin");
+        let ext = path_obj.extension().and_then(|s| s.to_str()).unwrap_or("");
+        let temp_file = create_unique_temp_file(&format!("bin_{}", stem), ext, bytes)?;
+        let path_str = temp_file.to_string_lossy().to_string();
+        if let Ok(mut pending) = self.pending_temp_files.lock() {
+            pending.insert(temp_file);
+        }
+        Ok(path_str)
     }
 
     pub fn get_table_columns(&self, table_name: &str) -> Result<Vec<TableColumnInfo>, String> {
@@ -447,5 +614,55 @@ mod tests {
         let json = r#"[{"id": 1, "name": "test"}, {"id": 2, "name": "demo"}]"#;
         let res = state.load_json_text("my_table", json);
         assert!(res.is_ok(), "load_json_text failed: {:?}", res.err());
+    }
+
+    #[test]
+    fn test_duckdb_blocks_external_access_in_user_queries() {
+        let state = DuckDbState::new();
+        let err = state.query("SELECT * FROM read_csv_auto('/etc/passwd');").unwrap_err();
+        assert!(
+            err.to_lowercase().contains("external") || err.to_lowercase().contains("disabled"),
+            "Unexpected error message: {err}"
+        );
+
+        let copy_err = state.execute("COPY (SELECT 1) TO '/tmp/parallax_should_fail.csv';").unwrap_err();
+        assert!(
+            copy_err.to_lowercase().contains("external") || copy_err.to_lowercase().contains("disabled"),
+            "Unexpected COPY error message: {copy_err}"
+        );
+    }
+
+    #[test]
+    fn test_duckdb_reports_real_column_types() {
+        let state = DuckDbState::new();
+        state
+            .execute("CREATE TABLE typed_tbl (id INTEGER, label VARCHAR, score DOUBLE);")
+            .unwrap();
+        state
+            .execute("INSERT INTO typed_tbl VALUES (1, 'alpha', 9.5);")
+            .unwrap();
+        let res = state.query("SELECT id, label, score FROM typed_tbl;").unwrap();
+        assert_eq!(res.columns.len(), 3);
+        assert_eq!(res.columns[0].data_type, "INTEGER");
+        assert_eq!(res.columns[1].data_type, "VARCHAR");
+        assert_eq!(res.columns[2].data_type, "DOUBLE");
+    }
+
+    #[test]
+    fn test_duckdb_load_file_bytes_creates_unique_and_cleans_up() {
+        let state = DuckDbState::new();
+        let csv_bytes = b"id,name\n1,Alice\n2,Bob\n";
+        let path1 = state.load_file_bytes("data.csv", csv_bytes).unwrap();
+        let path2 = state.load_file_bytes("data.csv", csv_bytes).unwrap();
+        assert_ne!(path1, path2);
+        assert!(Path::new(&path1).exists());
+        assert!(Path::new(&path2).exists());
+
+        let loaded = state.load_csv_file("people", &path1).unwrap();
+        assert_eq!(loaded.row_count, 2);
+        assert!(!Path::new(&path1).exists(), "Temp file should be cleaned up after load");
+
+        drop(state);
+        assert!(!Path::new(&path2).exists(), "Unused temp file should be cleaned up on drop");
     }
 }

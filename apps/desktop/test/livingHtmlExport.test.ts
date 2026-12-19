@@ -207,4 +207,69 @@ describe('Living HTML Application Export Engine', () => {
     assert.ok(!html.includes('</script ><script>alert(1)</script>'));
     assert.ok(html.includes('\\u003c/script >\\u003cscript>alert(1)\\u003c/script>'));
   });
+
+  it('uses delegated event listeners instead of inline event handler attributes and sanitises CSS/table defaults', async () => {
+    const html = await generateStandaloneHtml({
+      projectName: 'XSS_Sanitise_Test',
+      pages: [
+        {
+          id: 'p1',
+          title: 'Custom Table',
+          widgets: [
+            {
+              id: 'tbl-1',
+              title: 'Sales Table',
+              badge: 'LIVE',
+              badgeColor: 'red; background:url(https://evil.example)',
+              config: { chartType: 'table', table: 'sales_orders' },
+            },
+            {
+              id: 'txt-1',
+              title: 'Note',
+              config: { chartType: 'annotation_text', textAlignment: 'center;color:red' as any, textContent: 'Hello' },
+            },
+          ],
+        },
+      ] as any,
+      tables: [
+        {
+          name: 'sales_orders',
+          type: 'fact' as const,
+          sourceFile: 'sales.csv',
+          format: 'csv' as const,
+          rowCount: 1,
+          columnCount: 2,
+          memorySize: '1 KB',
+          loadedAt: 'now',
+          columns: [
+            { name: 'order_ref', type: 'VARCHAR' as const, nullPercentage: 0, distinctCount: 1 },
+            { name: 'total_gbp', type: 'FLOAT' as const, nullPercentage: 0, distinctCount: 1 },
+          ],
+          previewRows: [],
+        },
+      ] as any,
+      preloadedData: {
+        sales_orders: [{ order_ref: 'ORD-1', total_gbp: 99.5 }],
+      },
+      themeMode: 'light',
+      brandKit: {
+        primaryColor: '#38bdf8; } body { display:none',
+        cardBorderColor: '#ffffff; background: url(https://evil.example)',
+      } as any,
+    });
+
+    // No inline on* attributes in HTML markup or template strings
+    assert.doesNotMatch(html, /\son(?:click|mousemove|mouseenter|mouseleave|change|input)=/i);
+    assert.doesNotMatch(html, /['"]on(?:click|mousemove|mouseenter|mouseleave|change|input)=/i);
+    assert.ok(html.includes('setupDelegatedEventHandlers'));
+    assert.ok(html.includes('sanitizeExportCssColor'));
+    assert.ok(html.includes("const allowedAlignments = ['left', 'center', 'right']"));
+    const styleSection = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
+    assert.ok(!styleSection.includes('https://evil.example'));
+    assert.ok(!styleSection.includes('body { display:none'));
+    assert.ok(styleSection.includes('--border: #e2e8f0;'));
+    assert.ok(styleSection.includes('--primary: #38bdf8;'));
+    assert.ok(html.includes("let tableSortCol = '';"));
+    assert.ok(!html.includes("'Click row to filter status'"));
+  });
 });

@@ -1,4 +1,4 @@
-import { ParallaxEngine } from '@parallax/query-client';
+import { ParallaxEngine, quoteIdent } from '@parallax/query-client';
 import { useCatalogStore, TableSummary, syncMemoryCacheFromCatalog } from '../store/catalogStore';
 import { useRelationshipStore, TableNodePosition, SchemaRelationship } from '../store/relationshipStore';
 import { useMeasureStore, MetricDefinition } from '../store/measureStore';
@@ -71,7 +71,7 @@ export async function buildCurrentProjectBundle(
 
   for (const table of catalogState.tables) {
     try {
-      const res = await engine.rawQuery(`SELECT * FROM "${table.name}";`);
+      const res = await engine.rawQuery(`SELECT * FROM ${quoteIdent(table.name)};`);
       if (res && Array.isArray(res.rows) && res.rows.length > 0) {
         tableData[table.name] = res.rows;
       } else if (savedIdbData[table.name]) {

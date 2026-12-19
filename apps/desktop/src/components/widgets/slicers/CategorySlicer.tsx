@@ -171,6 +171,7 @@ export const CategorySlicer: React.FC<CategorySlicerProps> = ({ widget, onOpenCo
           {onOpenConfig && (
             <button
               onClick={onOpenConfig}
+              aria-label="Configure Slicer Settings"
               title="Configure Slicer Settings"
               className="p-1 rounded text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface)] transition-colors cursor-pointer"
             >
@@ -216,7 +217,15 @@ export const CategorySlicer: React.FC<CategorySlicerProps> = ({ widget, onOpenCo
             return (
               <div
                 key={cat.name}
+                role="button"
+                tabIndex={0}
                 onClick={() => toggleCategory(cat.name)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggleCategory(cat.name);
+                  }
+                }}
                 className={`flex items-center justify-between p-1.5 px-2 rounded-lg cursor-pointer transition-colors border ${
                   isChecked && activeValues.size > 0
                     ? 'bg-[var(--prism-primary)]/10 border-[var(--prism-primary)]/40 text-[var(--plx-text)] font-semibold'

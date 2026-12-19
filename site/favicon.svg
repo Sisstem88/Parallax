@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+  <!-- Parallax Application Icon (Apogee Sister Style: Monochrome Black & White) -->
+  <rect width="100" height="100" rx="22" ry="22" fill="#000000"/>
+  
+  <!-- Outer Orbit Triangle (0° Orientation) -->
+  <polygon
+    points="50,14 84,73 16,73"
+    stroke="#ffffff"
+    stroke-width="5"
+    stroke-linejoin="round"
+    opacity="0.5"
+    fill="none"
+  />
+
+  <!-- Middle Orbit Triangle (Scaled 0.68, Rotated 14° around centroid 50, 53.3) -->
+  <polygon
+    points="50,26.6 73.2,66.8 26.8,66.8"
+    stroke="#ffffff"
+    stroke-width="5.5"
+    stroke-linejoin="round"
+    opacity="0.85"
+    fill="none"
+    transform="rotate(14 50 53.3)"
+  />
+
+  <!-- Inner Core Triangle (Scaled 0.40, Rotated 28° around centroid 50, 53.3) -->
+  <polygon
+    points="50,37.6 63.6,61.2 36.4,61.2"
+    stroke="#ffffff"
+    stroke-width="6"
+    stroke-linejoin="round"
+    fill="#ffffff"
+    fill-opacity="0.25"
+    transform="rotate(28 50 53.3)"
+  />
+
+  <!-- Center Core Node -->
+  <circle cx="50" cy="53.3" r="5" fill="#ffffff"/>
+</svg>

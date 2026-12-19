@@ -11,7 +11,7 @@ export function createParallaxMcpServer(bridge: ParallaxBridgeServer) {
   const server = new Server(
     {
       name: 'parallax-mcp-server',
-      version: '0.1.0',
+      version: '0.2.1',
     },
     {
       capabilities: {
@@ -238,7 +238,7 @@ export function createParallaxMcpServer(bridge: ParallaxBridgeServer) {
                 tables: state.tables.map((t) => t.name),
                 widgetsOnCanvas: state.widgets.length,
                 activeBrandPreset: state.activeBrandPreset || 'Cosmic Cyan',
-                bridgePort: 7979,
+                bridgePort: bridge.getPort(),
               },
               null,
               2

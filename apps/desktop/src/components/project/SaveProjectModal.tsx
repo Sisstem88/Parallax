@@ -52,6 +52,9 @@ export const SaveProjectModal: React.FC<SaveProjectModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="save-project-modal-title"
         className="w-full max-w-md rounded-2xl bg-[var(--plx-surface)] border border-[var(--plx-border)] shadow-2xl overflow-hidden font-display flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
@@ -62,7 +65,7 @@ export const SaveProjectModal: React.FC<SaveProjectModalProps> = ({
               <Save className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-[var(--plx-text)] tracking-tight">Save Project (.plx)</h2>
+              <h2 id="save-project-modal-title" className="text-base font-bold text-[var(--plx-text)] tracking-tight">Save Project (.plx)</h2>
               <p className="text-xs text-[var(--plx-text-muted)] font-mono">
                 Local-first portable analytics package
               </p>
@@ -70,6 +73,7 @@ export const SaveProjectModal: React.FC<SaveProjectModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close save project modal"
             className="p-1.5 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />

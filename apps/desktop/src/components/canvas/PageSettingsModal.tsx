@@ -82,7 +82,7 @@ export const PageSettingsModal: React.FC<PageSettingsModalProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Page Settings"
+        aria-labelledby="page-settings-modal-title"
         className="relative w-full max-w-md bg-[var(--plx-surface)] border border-[var(--plx-border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
@@ -93,7 +93,7 @@ export const PageSettingsModal: React.FC<PageSettingsModalProps> = ({
               <Layers className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-display font-semibold text-sm text-[var(--plx-text)] tracking-wide">
+              <h3 id="page-settings-modal-title" className="font-display font-semibold text-sm text-[var(--plx-text)] tracking-wide">
                 Page Settings
               </h3>
               <p className="text-[11px] text-[var(--plx-text-muted)] font-mono">
@@ -103,6 +103,7 @@ export const PageSettingsModal: React.FC<PageSettingsModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close Page Settings"
             className="p-1.5 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] transition-colors cursor-pointer"
             title="Close"
           >

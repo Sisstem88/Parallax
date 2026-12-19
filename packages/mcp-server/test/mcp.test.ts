@@ -11,11 +11,12 @@ import {
 
 describe('Parallax MCP Server & WebSocket Bridge', () => {
   const TEST_PORT = 7985;
+  const TEST_TOKEN = 'test-bridge-secret-token';
   let bridge: ParallaxBridgeServer;
   let clientWs: WebSocket | null = null;
 
   before(async () => {
-    bridge = new ParallaxBridgeServer(TEST_PORT);
+    bridge = new ParallaxBridgeServer(TEST_PORT, { token: TEST_TOKEN });
     await bridge.start();
   });
 
@@ -60,9 +61,58 @@ describe('Parallax MCP Server & WebSocket Bridge', () => {
     assert.ok(toolNames.includes('parallax_show_toast'));
   });
 
-  test('connects to mock Parallax desktop and syncs state', async () => {
+  test('rejects disallowed browser Origin headers on WebSocket upgrade (CSWSH protection)', async () => {
+    const rejected = await new Promise<boolean>((resolve) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${TEST_PORT}`, {
+        headers: { Origin: 'https://evil.example' },
+      });
+      ws.on('unexpected-response', (_req, res) => {
+        resolve(res.statusCode === 403);
+      });
+      ws.on('error', () => {
+        resolve(true);
+      });
+      ws.on('open', () => {
+        ws.close();
+        resolve(false);
+      });
+    });
+
+    assert.strictEqual(rejected, true);
+    assert.strictEqual(bridge.isConnected(), false);
+  });
+
+  test('rejects unauthenticated HELLO or invalid bridge token', async () => {
+    const ws = new WebSocket(`ws://127.0.0.1:${TEST_PORT}`);
+    await new Promise((resolve) => ws.on('open', resolve));
+
+    const result = await new Promise<{ msg: any; code: number }>((resolve) => {
+      let lastMsg: any = null;
+      ws.on('message', (raw) => {
+        lastMsg = JSON.parse(raw.toString());
+      });
+      ws.on('close', (code) => {
+        resolve({ msg: lastMsg, code });
+      });
+      ws.send(JSON.stringify({ type: 'HELLO', token: 'wrong-token' }));
+    });
+
+    assert.strictEqual(result.code, 4001);
+    assert.strictEqual(result.msg?.type, 'AUTH_ERROR');
+    assert.strictEqual(bridge.isConnected(), false);
+  });
+
+  test('connects to mock Parallax desktop with valid HELLO token and syncs state', async () => {
     clientWs = new WebSocket(`ws://127.0.0.1:${TEST_PORT}`);
     await new Promise((resolve) => clientWs!.on('open', resolve));
+
+    const ackPromise = new Promise<any>((resolve) => {
+      clientWs!.once('message', (raw) => resolve(JSON.parse(raw.toString())));
+    });
+    clientWs.send(JSON.stringify({ type: 'HELLO', token: TEST_TOKEN }));
+    const ack = await ackPromise;
+    assert.strictEqual(ack.type, 'HELLO_ACK');
+    assert.strictEqual(ack.authenticated, true);
 
     // Send state sync
     clientWs.send(

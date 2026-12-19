@@ -221,6 +221,7 @@ export const DateRangeSlicer: React.FC<DateRangeSlicerProps> = ({ widget, onOpen
           {onOpenConfig && (
             <button
               onClick={onOpenConfig}
+              aria-label="Configure Slicer Settings"
               title="Configure Slicer Settings"
               className="p-1 rounded text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface)] transition-colors cursor-pointer"
             >

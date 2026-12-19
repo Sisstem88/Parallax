@@ -13,7 +13,7 @@ import {
 import { useFilterStore } from '../../store/filterStore';
 import { useCatalogStore } from '../../store/catalogStore';
 import { useThemeStore } from '../../store/themeStore';
-import { ParallaxEngine } from '@parallax/query-client';
+import { ParallaxEngine, quoteIdent } from '@parallax/query-client';
 import {
   DATE_PRESETS,
   findTemporalColumns,
@@ -86,12 +86,14 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({ className = ''
         const engine = ParallaxEngine.getInstance();
         await engine.init();
 
+        const qCol = quoteIdent(col);
+        const qTable = quoteIdent(table);
         const sql = `
           SELECT 
-            COALESCE(STRFTIME(MIN(TRY_CAST("${col}" AS DATE)), '%Y-%m-%d'), MIN(TRY_CAST("${col}" AS VARCHAR))) as min_v,
-            COALESCE(STRFTIME(MAX(TRY_CAST("${col}" AS DATE)), '%Y-%m-%d'), MAX(TRY_CAST("${col}" AS VARCHAR))) as max_v
-          FROM "${table}"
-          WHERE "${col}" IS NOT NULL;
+            COALESCE(STRFTIME(MIN(TRY_CAST(${qCol} AS DATE)), '%Y-%m-%d'), MIN(TRY_CAST(${qCol} AS VARCHAR))) as min_v,
+            COALESCE(STRFTIME(MAX(TRY_CAST(${qCol} AS DATE)), '%Y-%m-%d'), MAX(TRY_CAST(${qCol} AS VARCHAR))) as max_v
+          FROM ${qTable}
+          WHERE ${qCol} IS NOT NULL;
         `;
         const res = await engine.rawQuery(sql);
         if (!isCancelled && res.rows[0]) {
@@ -129,12 +131,14 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({ className = ''
         const engine = ParallaxEngine.getInstance();
         await engine.init();
 
+        const qCol = quoteIdent(col);
+        const qTable = quoteIdent(table);
         const sql = `
           SELECT 
-            CAST("${col}" AS VARCHAR) as val,
+            CAST(${qCol} AS VARCHAR) as val,
             COUNT(*)::INT as cnt
-          FROM "${table}"
-          WHERE "${col}" IS NOT NULL
+          FROM ${qTable}
+          WHERE ${qCol} IS NOT NULL
           GROUP BY val
           ORDER BY cnt DESC
           LIMIT 100;
@@ -352,6 +356,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({ className = ''
                     </span>
                     <button
                       onClick={() => setIsDatePopoverOpen(false)}
+                      aria-label="Close date range filter"
                       className="p-0.5 rounded text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -474,6 +479,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({ className = ''
                     </span>
                     <button
                       onClick={() => setIsAddFilterPopoverOpen(false)}
+                      aria-label="Close dimension filter"
                       className="p-0.5 rounded text-[var(--plx-text-muted)] hover:text-[var(--plx-text)]"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -531,7 +537,15 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({ className = ''
                             return (
                               <div
                                 key={v.value}
+                                role="button"
+                                tabIndex={0}
                                 onClick={() => handleToggleDimValue(v.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    handleToggleDimValue(v.value);
+                                  }
+                                }}
                                 className={`flex items-center justify-between p-1 px-2 rounded cursor-pointer transition-colors text-[11px] ${
                                   isChecked
                                     ? 'bg-[var(--prism-primary)]/15 text-[var(--plx-text)] font-semibold'
@@ -595,6 +609,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({ className = ''
                       clearFilter(key);
                       setToast(`Cleared filter on ${filter.column}`);
                     }}
+                    aria-label={`Remove filter on ${display.columnLabel}`}
                     className="p-0.5 rounded hover:bg-[var(--prism-primary)]/30 transition-colors cursor-pointer"
                     title="Remove filter"
                   >
@@ -627,6 +642,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({ className = ''
               setIsDatePopoverOpen(false);
               setIsAddFilterPopoverOpen(false);
             }}
+            aria-label="Collapse Filter Bar"
             className="p-1 rounded-lg hover:bg-[var(--plx-surface)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors cursor-pointer shrink-0 ml-auto"
             title="Collapse Filter Bar"
           >

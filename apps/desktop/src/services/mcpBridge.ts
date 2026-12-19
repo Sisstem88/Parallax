@@ -7,56 +7,166 @@ import { useWorkspaceStore } from '../store/workspaceStore';
 import { useThemeStore } from '../store/themeStore';
 
 interface McpState {
+  isEnabled: boolean;
   isConnected: boolean;
+  isConnecting: boolean;
   isModalOpen: boolean;
   lastAction: string | null;
+  authError: string | null;
   serverPort: number;
+  bridgeToken: string;
   setModalOpen: (open: boolean) => void;
   setConnected: (connected: boolean) => void;
+  setConnecting: (connecting: boolean) => void;
+  setEnabled: (enabled: boolean) => void;
+  setAuthError: (error: string | null) => void;
   setLastAction: (action: string) => void;
+  setBridgeConfig: (port: number, token: string) => void;
+  generateToken: () => string;
+  connectBridge: (port?: number, token?: string) => void;
+  disconnectBridge: () => void;
 }
 
-export const useMcpStore = create<McpState>((set) => ({
+function createRandomBridgeToken(): string {
+  const bytes = new Uint8Array(24);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export const useMcpStore = create<McpState>((set, get) => ({
+  isEnabled: false,
   isConnected: false,
+  isConnecting: false,
   isModalOpen: false,
   lastAction: null,
+  authError: null,
   serverPort: 7979,
+  bridgeToken: createRandomBridgeToken(),
   setModalOpen: (open) => set({ isModalOpen: open }),
   setConnected: (connected) => set({ isConnected: connected }),
+  setConnecting: (connecting) => set({ isConnecting: connecting }),
+  setEnabled: (enabled) => set({ isEnabled: enabled }),
+  setAuthError: (error) => set({ authError: error }),
   setLastAction: (action) => set({ lastAction: action }),
+  setBridgeConfig: (port, token) => set({ serverPort: port, bridgeToken: token }),
+  generateToken: () => {
+    const token = createRandomBridgeToken();
+    set({ bridgeToken: token, authError: null });
+    return token;
+  },
+  connectBridge: (port, token) => {
+    const nextPort = port ?? get().serverPort;
+    const nextToken = (token ?? get().bridgeToken).trim();
+    if (!nextToken) {
+      set({ authError: 'A bridge authentication token is required before connecting.' });
+      return;
+    }
+    set({ serverPort: nextPort, bridgeToken: nextToken, isEnabled: true, authError: null });
+    parallaxMcpBridge.connectWithAuth(nextPort, nextToken);
+  },
+  disconnectBridge: () => {
+    set({ isEnabled: false, isConnected: false, isConnecting: false, authError: null });
+    parallaxMcpBridge.disconnect();
+  },
 }));
 
 class ParallaxMcpClientBridge {
   private ws: WebSocket | null = null;
   private reconnectTimer: any = null;
   private isDestroyed = false;
+  private isAuthenticated = false;
+  private subscriptionsAttached = false;
   private port = 7979;
+  private token = '';
 
-  public init(port: number = 7979) {
+  public connectWithAuth(port: number = 7979, token: string = '') {
+    const cleanToken = token.trim();
+    if (!cleanToken) {
+      useMcpStore.getState().setAuthError('Bridge authentication token is required.');
+      return;
+    }
+
+    this.isDestroyed = false;
     this.port = port;
-    this.connect();
+    this.token = cleanToken;
 
-    // Subscribe to catalog and canvas changes to keep MCP server synced
-    useCatalogStore.subscribe(() => this.syncState());
-    useCanvasStore.subscribe(() => this.syncState());
-    useWorkspaceStore.subscribe(() => this.syncState());
-    useBrandKitStore.subscribe(() => this.syncState());
+    if (!this.subscriptionsAttached) {
+      this.subscriptionsAttached = true;
+      useCatalogStore.subscribe(() => this.syncState());
+      useCanvasStore.subscribe(() => this.syncState());
+      useWorkspaceStore.subscribe(() => this.syncState());
+      useBrandKitStore.subscribe(() => this.syncState());
+    }
+
+    this.disconnectSocketOnly();
+    this.connect();
+  }
+
+  public disconnect() {
+    this.isDestroyed = true;
+    this.token = '';
+    this.disconnectSocketOnly();
+  }
+
+  private disconnectSocketOnly() {
+    this.isAuthenticated = false;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.ws) {
+      try {
+        this.ws.close();
+      } catch {}
+      this.ws = null;
+    }
+    useMcpStore.getState().setConnected(false);
+    useMcpStore.getState().setConnecting(false);
   }
 
   private connect() {
-    if (this.isDestroyed) return;
+    if (this.isDestroyed || !useMcpStore.getState().isEnabled || !this.token) return;
 
+    useMcpStore.getState().setConnecting(true);
     try {
       this.ws = new WebSocket(`ws://127.0.0.1:${this.port}`);
 
       this.ws.onopen = () => {
-        useMcpStore.getState().setConnected(true);
-        this.syncState();
+        if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+        this.isAuthenticated = false;
+        this.ws.send(JSON.stringify({ type: 'HELLO', token: this.token }));
       };
 
       this.ws.onmessage = async (event) => {
         try {
           const msg = JSON.parse(event.data);
+          if (msg.type === 'HELLO_ACK' && msg.authenticated) {
+            this.isAuthenticated = true;
+            useMcpStore.getState().setConnecting(false);
+            useMcpStore.getState().setConnected(true);
+            useMcpStore.getState().setAuthError(null);
+            this.syncState();
+            return;
+          }
+
+          if (msg.type === 'AUTH_ERROR') {
+            this.isAuthenticated = false;
+            useMcpStore.getState().setAuthError(msg.error || 'Authentication failed');
+            useMcpStore.getState().setEnabled(false);
+            this.disconnectSocketOnly();
+            return;
+          }
+
+          if (!this.isAuthenticated || !useMcpStore.getState().isEnabled) {
+            return;
+          }
+
           if (msg.id && msg.action) {
             await this.handleAction(msg.id, msg.action, msg.params || {});
           }
@@ -65,21 +175,35 @@ class ParallaxMcpClientBridge {
         }
       };
 
-      this.ws.onclose = () => {
+      this.ws.onclose = (evt) => {
+        this.isAuthenticated = false;
         useMcpStore.getState().setConnected(false);
-        this.scheduleReconnect();
+        useMcpStore.getState().setConnecting(false);
+        if (evt.code === 4001) {
+          useMcpStore.getState().setEnabled(false);
+          if (!useMcpStore.getState().authError) {
+            useMcpStore.getState().setAuthError('Bridge rejected authentication token.');
+          }
+          return;
+        }
+        if (useMcpStore.getState().isEnabled) {
+          this.scheduleReconnect();
+        }
       };
 
       this.ws.onerror = () => {
         // Ignored: expected when MCP server is not currently running
       };
     } catch {
-      this.scheduleReconnect();
+      useMcpStore.getState().setConnecting(false);
+      if (useMcpStore.getState().isEnabled) {
+        this.scheduleReconnect();
+      }
     }
   }
 
   private scheduleReconnect() {
-    if (this.isDestroyed || this.reconnectTimer) return;
+    if (this.isDestroyed || this.reconnectTimer || !useMcpStore.getState().isEnabled) return;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       this.connect();
@@ -87,7 +211,7 @@ class ParallaxMcpClientBridge {
   }
 
   public syncState() {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.isAuthenticated) return;
 
     const catalogTables = useCatalogStore.getState().tables;
     const canvasWidgets = useCanvasStore.getState().widgets;

@@ -248,7 +248,12 @@ export const WidgetConfigModal: React.FC<WidgetConfigModalProps> = ({
 
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-sans select-none animate-in fade-in duration-150">
-        <div className="relative w-full max-w-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="editorial-config-modal-title"
+          className="relative w-full max-w-xl bg-[var(--plx-surface)] border border-[var(--plx-border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        >
           {/* Header */}
           <div className="p-4 border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -256,7 +261,7 @@ export const WidgetConfigModal: React.FC<WidgetConfigModalProps> = ({
                 <FileEdit className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="font-display font-semibold text-sm text-[var(--plx-text)] tracking-wide">
+                <h3 id="editorial-config-modal-title" className="font-display font-semibold text-sm text-[var(--plx-text)] tracking-wide">
                   Configure Editorial Content
                 </h3>
                 <p className="text-[11px] text-[var(--plx-text-muted)] font-mono">
@@ -266,6 +271,7 @@ export const WidgetConfigModal: React.FC<WidgetConfigModalProps> = ({
             </div>
             <button
               onClick={onClose}
+              aria-label="Close editorial configuration modal"
               className="p-1.5 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] transition-colors"
             >
               <X className="w-4 h-4" />
@@ -537,17 +543,23 @@ export const WidgetConfigModal: React.FC<WidgetConfigModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-mono select-none animate-in fade-in duration-150">
-      <div className="relative w-full max-w-lg bg-[var(--plx-surface)] border border-[var(--plx-border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="widget-config-modal-title"
+        className="relative w-full max-w-lg bg-[var(--plx-surface)] border border-[var(--plx-border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+      >
         {/* Header */}
         <div className="p-4 border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Sliders className="w-4 h-4 text-[var(--prism-primary)]" />
-            <h3 className="font-display font-semibold text-sm text-[var(--plx-text)] tracking-wide">
+            <h3 id="widget-config-modal-title" className="font-display font-semibold text-sm text-[var(--plx-text)] tracking-wide">
               Configure Visual Widget
             </h3>
           </div>
           <button
             onClick={onClose}
+            aria-label="Close widget configuration modal"
             className="p-1 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] transition-colors"
           >
             <X className="w-4 h-4" />

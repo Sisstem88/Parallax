@@ -567,6 +567,7 @@ export const ConstellationView: React.FC = () => {
               setZoom(1.0);
               setToast('Reset to clean Star Schema layout for active data');
             }}
+            aria-label="Reset Model to Clean Layout"
             className="p-1 rounded-md bg-[var(--plx-card)] hover:bg-[var(--plx-surface)] border border-[var(--plx-border)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors"
             title="Reset Model to Clean Layout"
           >
@@ -579,6 +580,7 @@ export const ConstellationView: React.FC = () => {
           <div className="flex items-center rounded-md bg-[var(--plx-card)] border border-[var(--plx-border)] p-0.5">
             <button
               onClick={handleZoomIn}
+              aria-label="Zoom In"
               className="p-1 rounded text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface)] transition-colors"
               title="Zoom In"
             >
@@ -586,6 +588,7 @@ export const ConstellationView: React.FC = () => {
             </button>
             <button
               onClick={handleZoomOut}
+              aria-label="Zoom Out"
               className="p-1 rounded text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface)] transition-colors"
               title="Zoom Out"
             >
@@ -600,6 +603,7 @@ export const ConstellationView: React.FC = () => {
             </button>
             <button
               onClick={handleZoomFit}
+              aria-label="Zoom to Fit"
               className="p-1 rounded text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-surface)] transition-colors"
               title="Zoom to Fit"
             >
@@ -883,7 +887,12 @@ export const ConstellationView: React.FC = () => {
       {/* Schema Validation Dialog */}
       {validationModal.isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="w-full max-w-lg rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl p-6 font-mono text-xs">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="schema-validation-modal-title"
+            className="w-full max-w-lg rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl p-6 font-mono text-xs"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--plx-border)] mb-4">
               <div className="flex items-center gap-2">
                 {validationModal.isValid ? (
@@ -891,12 +900,13 @@ export const ConstellationView: React.FC = () => {
                 ) : (
                   <AlertTriangle className="w-5 h-5 text-[var(--prism-danger)]" />
                 )}
-                <h3 className="font-display font-semibold text-sm text-[var(--plx-text)]">
+                <h3 id="schema-validation-modal-title" className="font-display font-semibold text-sm text-[var(--plx-text)]">
                   Star-Schema Topology Validation
                 </h3>
               </div>
               <button
                 onClick={() => setValidationModal((prev) => ({ ...prev, isOpen: false }))}
+                aria-label="Close schema validation modal"
                 className="text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] p-1 rounded hover:bg-[var(--plx-card)]"
               >
                 <X className="w-4 h-4" />

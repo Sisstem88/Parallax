@@ -439,7 +439,7 @@ export const useThemeStore = create<ThemeState>((set, get) => {
 
       const exportData = {
         name: active.name,
-        parallax_version: '0.1.0',
+        parallax_version: '0.2.1',
         exported_at: new Date().toISOString(),
         tokens: active.tokens,
         apogee_compatible: {

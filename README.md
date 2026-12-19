@@ -28,7 +28,7 @@ Most BI tools require cloud accounts, expensive seats, servers, or complex formu
 Parallax is organised into four workspaces:
 
 1. **The Forge (Import & Clean Data)**
-   Drop in CSV, Excel (`.xlsx`, `.xls`), Parquet, JSON, SQLite, or `.apogee` files. Inspect column types, distribution histograms, and nulls, create calculated columns, or split wide spreadsheets into linked tables.
+   Drop in CSV, Excel (`.xlsx`, `.xls`), Parquet, JSON, Arrow, or `.apogee` files. Inspect column types, distribution histograms, and nulls, create calculated columns, or split wide spreadsheets into linked tables.
 
 2. **The Constellation (Connect Tables)**
    A visual diagram showing how your tables relate. Automatically detects matching ID columns or lets you drag connections between tables to set up `LEFT` or `INNER` joins.
@@ -62,7 +62,7 @@ Pre-built installers for **macOS** (`.dmg`), **Windows** (`.exe` / `.msi`), and 
 
 ### Requirements
 * **Node.js** 22+ and **pnpm** (`npm install -g pnpm`)
-* **Rust** 1.88+ (`rustup default stable`)
+* **Rust** 1.77+ (`rustup default stable`)
 
 ### Setup & Run
 

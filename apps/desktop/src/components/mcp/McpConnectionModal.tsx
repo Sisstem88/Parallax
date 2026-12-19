@@ -11,15 +11,44 @@ import {
   Palette,
   Sparkles,
   Activity,
+  KeyRound,
+  RefreshCw,
+  Eye,
+  EyeOff,
+  Plug,
+  Unplug,
 } from 'lucide-react';
 import { useMcpStore } from '../../services/mcpBridge';
 import { useThemeStore } from '../../store/themeStore';
 
 export const McpConnectionModal: React.FC = () => {
-  const { isModalOpen, setModalOpen } = useMcpStore();
+  const {
+    isModalOpen,
+    setModalOpen,
+    isEnabled,
+    isConnected,
+    isConnecting,
+    authError,
+    serverPort,
+    bridgeToken,
+    generateToken,
+    connectBridge,
+    disconnectBridge,
+  } = useMcpStore();
   const { setToast } = useThemeStore();
   const [activeTab, setActiveTab] = useState<'claude' | 'antigravity' | 'cli' | 'capabilities'>('claude');
   const [copied, setCopied] = useState<string | null>(null);
+  const [portInput, setPortInput] = useState<string>(String(serverPort));
+  const [tokenInput, setTokenInput] = useState<string>(bridgeToken);
+  const [showToken, setShowToken] = useState<boolean>(false);
+
+  useEffect(() => {
+    setPortInput(String(serverPort));
+  }, [serverPort]);
+
+  useEffect(() => {
+    setTokenInput(bridgeToken);
+  }, [bridgeToken]);
 
   // Close on Escape key
   useEffect(() => {
@@ -36,6 +65,15 @@ export const McpConnectionModal: React.FC = () => {
 
   // Path placeholder to the MCP server executable
   const mcpBinPath = '<path-to-Parallax>/packages/mcp-server/bin/parallax-mcp.js';
+  const effectivePort = parseInt(portInput, 10) || 7979;
+  const effectiveToken = tokenInput.trim() || bridgeToken;
+
+  const envBlock: Record<string, string> = {
+    PARALLAX_BRIDGE_TOKEN: effectiveToken,
+  };
+  if (effectivePort !== 7979) {
+    envBlock.PARALLAX_BRIDGE_PORT = String(effectivePort);
+  }
 
   const claudeConfig = JSON.stringify(
     {
@@ -43,6 +81,7 @@ export const McpConnectionModal: React.FC = () => {
         parallax: {
           command: 'node',
           args: [mcpBinPath],
+          env: envBlock,
         },
       },
     },
@@ -56,6 +95,7 @@ export const McpConnectionModal: React.FC = () => {
         parallax: {
           command: 'node',
           args: [mcpBinPath],
+          env: envBlock,
         },
       },
     },
@@ -63,7 +103,7 @@ export const McpConnectionModal: React.FC = () => {
     2
   );
 
-  const cliCommand = `node "${mcpBinPath}"`;
+  const cliCommand = `PARALLAX_BRIDGE_PORT=${effectivePort} PARALLAX_BRIDGE_TOKEN="${effectiveToken}" node "${mcpBinPath}"`;
 
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -125,7 +165,12 @@ export const McpConnectionModal: React.FC = () => {
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200 overflow-y-auto">
-      <div className="relative w-full max-w-3xl max-h-[92vh] my-auto flex flex-col rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl overflow-hidden text-[var(--plx-text)]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="mcp-modal-title"
+        className="relative w-full max-w-3xl max-h-[92vh] my-auto flex flex-col rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl overflow-hidden text-[var(--plx-text)]"
+      >
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between select-none shrink-0">
           <div className="flex items-center gap-3">
@@ -133,7 +178,7 @@ export const McpConnectionModal: React.FC = () => {
               <Bot className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-display font-bold tracking-wide">
+              <h3 id="mcp-modal-title" className="text-base font-display font-bold tracking-wide">
                 Connect to AI (MCP)
               </h3>
               <p className="text-xs text-[var(--plx-text-muted)]">
@@ -144,10 +189,135 @@ export const McpConnectionModal: React.FC = () => {
 
           <button
             onClick={() => setModalOpen(false)}
+            aria-label="Close MCP connection modal"
             className="p-1.5 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--plx-border)] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
+        </div>
+
+        {/* Authenticated Bridge Opt-In Control */}
+        <div className="px-6 py-3.5 border-b border-[var(--plx-border)] bg-[var(--plx-card)]/40 space-y-2.5 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs">
+              <KeyRound className="w-4 h-4 text-[var(--prism-primary)]" />
+              <span className="font-semibold">Local WebSocket Bridge</span>
+              <span
+                className={`text-[10px] font-mono px-2 py-0.5 rounded border uppercase font-bold ${
+                  isConnected
+                    ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                    : isConnecting || isEnabled
+                    ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                    : 'bg-[var(--plx-surface)] border-[var(--plx-border)] text-[var(--plx-text-muted)]'
+                }`}
+              >
+                {isConnected
+                  ? 'Connected'
+                  : isConnecting || isEnabled
+                  ? 'Connecting...'
+                  : 'Disabled (Opt-In)'}
+              </span>
+            </div>
+
+            {isEnabled || isConnected ? (
+              <button
+                type="button"
+                onClick={() => {
+                  disconnectBridge();
+                  setToast('Disconnected Parallax MCP bridge');
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Unplug className="w-3.5 h-3.5" />
+                <span>Disconnect Bridge</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  connectBridge(effectivePort, effectiveToken);
+                  setToast(`Connecting to authenticated MCP bridge on port ${effectivePort}...`);
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--prism-primary)] text-[var(--plx-bg)] hover:opacity-90 text-xs font-semibold transition-opacity cursor-pointer"
+              >
+                <Plug className="w-3.5 h-3.5" />
+                <span>Enable & Connect Bridge</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-[120px_1fr] gap-2 items-center">
+            <div>
+              <label htmlFor="mcp-bridge-port" className="block text-[10px] font-mono text-[var(--plx-text-muted)] mb-1">
+                Bridge Port
+              </label>
+              <input
+                id="mcp-bridge-port"
+                type="number"
+                min={1024}
+                max={65535}
+                value={portInput}
+                onChange={(e) => setPortInput(e.target.value)}
+                disabled={isEnabled}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--plx-border)] bg-[var(--plx-surface)] text-xs font-mono disabled:opacity-60"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="mcp-bridge-token" className="block text-[10px] font-mono text-[var(--plx-text-muted)] mb-1">
+                Bridge Auth Token (<code className="text-[var(--prism-primary)]">PARALLAX_BRIDGE_TOKEN</code>)
+              </label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  id="mcp-bridge-token"
+                  type={showToken ? 'text' : 'password'}
+                  value={tokenInput}
+                  onChange={(e) => setTokenInput(e.target.value)}
+                  disabled={isEnabled}
+                  placeholder="Enter or generate shared bridge token"
+                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-[var(--plx-border)] bg-[var(--plx-surface)] text-xs font-mono disabled:opacity-60"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowToken((prev) => !prev)}
+                  aria-label={showToken ? 'Hide bridge token' : 'Show bridge token'}
+                  title={showToken ? 'Hide token' : 'Show token'}
+                  className="p-1.5 rounded-lg border border-[var(--plx-border)] bg-[var(--plx-surface)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] cursor-pointer"
+                >
+                  {showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = generateToken();
+                    setTokenInput(next);
+                    setToast('Generated new bridge auth token');
+                  }}
+                  disabled={isEnabled}
+                  aria-label="Regenerate bridge auth token"
+                  title="Generate new token"
+                  className="p-1.5 rounded-lg border border-[var(--plx-border)] bg-[var(--plx-surface)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] disabled:opacity-50 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => copyToClipboard(effectiveToken, 'Bridge Token')}
+                  aria-label="Copy bridge auth token"
+                  title="Copy token"
+                  className="p-1.5 rounded-lg border border-[var(--plx-border)] bg-[var(--plx-surface)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] cursor-pointer"
+                >
+                  {copied === 'Bridge Token' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {authError && (
+            <div className="text-[11px] font-mono text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-1.5">
+              {authError}
+            </div>
+          )}
         </div>
 
         {/* Navigation Tabs */}

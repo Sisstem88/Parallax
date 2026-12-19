@@ -81,9 +81,16 @@ export const CanvasPageTabBar: React.FC = () => {
             <div
               key={page.id}
               role="tab"
+              tabIndex={0}
               aria-selected={isActive}
               onClick={() => {
                 if (!isEditing && !isActive) {
+                  setActivePage(page.id);
+                }
+              }}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !isEditing && !isActive) {
+                  e.preventDefault();
                   setActivePage(page.id);
                 }
               }}

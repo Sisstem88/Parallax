@@ -10,6 +10,7 @@ import {
 import { useCatalogStore } from '../../store/catalogStore';
 import { useRelationshipStore } from '../../store/relationshipStore';
 import { useThemeStore } from '../../store/themeStore';
+import { quoteIdent } from '@parallax/query-client';
 
 interface ExtractDimensionModalProps {
   tableName: string;
@@ -106,16 +107,19 @@ export const ExtractDimensionModal: React.FC<ExtractDimensionModalProps> = ({
   // Generated DuckDB SQL string for preview
   const generatedSql = useMemo(() => {
     const colsArray = Array.from(selectedCols);
-    const colsSql = colsArray.map((c) => `"${c}"`).join(', ');
-    let sql = `-- 1. Extract Unique Records into Dimension Satellite\nCREATE OR REPLACE TABLE "${dimName}" AS\nSELECT DISTINCT ${colsSql}\nFROM "${tableName}"\nWHERE "${primaryKey}" IS NOT NULL;`;
+    const colsSql = colsArray.map((c) => quoteIdent(c)).join(', ');
+    const qDim = quoteIdent(dimName);
+    const qTable = quoteIdent(tableName);
+    const qPk = quoteIdent(primaryKey);
+    let sql = `-- 1. Extract Unique Records into Dimension Satellite\nCREATE OR REPLACE TABLE ${qDim} AS\nSELECT DISTINCT ${colsSql}\nFROM ${qTable}\nWHERE ${qPk} IS NOT NULL;`;
 
     if (removeFromSource) {
       const dropped = colsArray.filter((c) => c !== primaryKey);
       const remaining = columns
         .map((c) => c.name)
         .filter((c) => !dropped.includes(c));
-      const remSql = remaining.map((c) => `"${c}"`).join(', ');
-      sql += `\n\n-- 2. Clean Source Table to Lean Fact Table (Retaining FK "${primaryKey}")\nCREATE OR REPLACE TABLE "${tableName}" AS\nSELECT ${remSql}\nFROM "${tableName}";`;
+      const remSql = remaining.map((c) => quoteIdent(c)).join(', ');
+      sql += `\n\n-- 2. Clean Source Table to Lean Fact Table (Retaining FK ${qPk})\nCREATE OR REPLACE TABLE ${qTable} AS\nSELECT ${remSql}\nFROM ${qTable};`;
     }
 
     return sql;
@@ -184,7 +188,12 @@ export const ExtractDimensionModal: React.FC<ExtractDimensionModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-150 select-none">
-      <div className="w-full max-w-2xl rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="extract-dimension-modal-title"
+        className="w-full max-w-2xl rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+      >
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
@@ -192,7 +201,7 @@ export const ExtractDimensionModal: React.FC<ExtractDimensionModalProps> = ({
               <GitFork className="w-4 h-4 rotate-90" />
             </div>
             <div>
-              <h3 className="font-display font-bold text-sm text-[var(--plx-text)] tracking-wide">
+              <h3 id="extract-dimension-modal-title" className="font-display font-bold text-sm text-[var(--plx-text)] tracking-wide">
                 Extract Dimension
               </h3>
               <p className="font-mono text-[10px] text-[var(--plx-text-muted)] mt-0.5">
@@ -202,6 +211,7 @@ export const ExtractDimensionModal: React.FC<ExtractDimensionModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close Extract Dimension modal"
             className="p-1.5 rounded-lg hover:bg-[var(--plx-card)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -289,7 +299,15 @@ export const ExtractDimensionModal: React.FC<ExtractDimensionModalProps> = ({
                   return (
                     <div
                       key={col.name}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => toggleColumn(col.name)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          toggleColumn(col.name);
+                        }
+                      }}
                       className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer ${
                         isChecked
                           ? 'bg-[var(--prism-secondary)]/15 border-[var(--prism-secondary)]/50 text-[var(--plx-text)]'

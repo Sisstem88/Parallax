@@ -47,7 +47,12 @@ export const ComputedColumnModal: React.FC<ComputedColumnModalProps> = ({ tableN
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="w-full max-w-lg rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl overflow-hidden flex flex-col">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="computed-column-modal-title"
+        className="w-full max-w-lg rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl overflow-hidden flex flex-col"
+      >
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -55,7 +60,7 @@ export const ComputedColumnModal: React.FC<ComputedColumnModalProps> = ({ tableN
               <Sparkles className="w-4 h-4 text-[var(--prism-primary)]" />
             </div>
             <div>
-              <h3 className="font-display font-semibold text-sm text-[var(--plx-text)]">
+              <h3 id="computed-column-modal-title" className="font-display font-semibold text-sm text-[var(--plx-text)]">
                 Create DuckDB Computed Column
               </h3>
               <p className="font-mono text-[10px] text-[var(--plx-text-muted)]">
@@ -65,6 +70,7 @@ export const ComputedColumnModal: React.FC<ComputedColumnModalProps> = ({ tableN
           </div>
           <button
             onClick={onClose}
+            aria-label="Close computed column modal"
             className="p-1 rounded-lg hover:bg-[var(--plx-card)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] transition-colors"
           >
             <X className="w-4 h-4" />

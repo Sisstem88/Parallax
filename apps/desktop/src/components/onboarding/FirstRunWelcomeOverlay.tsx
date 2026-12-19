@@ -38,7 +38,7 @@ export const FirstRunWelcomeOverlay: React.FC = () => {
 
   const processFile = async (file: File) => {
     const ext = file.name.split('.').pop()?.toLowerCase();
-    const validExtensions = ['xlsx', 'xls', 'parquet', 'csv', 'arrow', 'json', 'apogee', 'db', 'sqlite'];
+    const validExtensions = ['xlsx', 'xls', 'parquet', 'csv', 'arrow', 'json', 'apogee'];
     if (!ext || !validExtensions.includes(ext)) {
       setToast(`Unsupported file: .${ext || 'unknown'}. Allowed: ${validExtensions.join(', ')}`);
       return;
@@ -117,7 +117,7 @@ export const FirstRunWelcomeOverlay: React.FC = () => {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".xlsx,.xls,.parquet,.csv,.arrow,.json,.apogee,.db,.sqlite"
+        accept=".xlsx,.xls,.parquet,.csv,.arrow,.json,.apogee"
         onChange={handleFileInputChange}
         className="hidden"
       />
@@ -142,10 +142,19 @@ export const FirstRunWelcomeOverlay: React.FC = () => {
 
         {/* Section 1: Dropzone Box */}
         <div
+          role="button"
+          tabIndex={0}
+          aria-label="Upload analytical data file"
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
           className={`w-full rounded-2xl border-2 border-dashed p-6 text-center cursor-pointer transition-all flex flex-col items-center justify-center relative overflow-hidden group mb-6 ${
             isDragOver
               ? 'border-[var(--prism-primary)] bg-[var(--prism-primary)]/10 shadow-[0_0_24px_var(--prism-primary)] scale-[1.01]'
@@ -159,7 +168,7 @@ export const FirstRunWelcomeOverlay: React.FC = () => {
             {isIngesting ? 'Mounting file into DuckDB...' : 'Drop your analytical data file here'}
           </div>
           <p className="font-mono text-xs text-[var(--plx-text-muted)] mb-3">
-            Supports <strong className="text-[var(--plx-text)]">.parquet, .csv, .xlsx, .sqlite, .json, .apogee</strong>
+            Supports <strong className="text-[var(--plx-text)]">.parquet, .csv, .xlsx, .json, .arrow, .apogee</strong>
           </p>
           <button
             type="button"
@@ -184,7 +193,15 @@ export const FirstRunWelcomeOverlay: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {/* Starter 1: Apogee Mission Telemetry */}
             <div
+              role="button"
+              tabIndex={0}
               onClick={() => handleSelectStarter('apogee')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleSelectStarter('apogee');
+                }
+              }}
               className={`p-4 rounded-xl border border-[var(--plx-border)] bg-[var(--plx-card)]/50 hover:bg-[var(--plx-card)] hover:border-[var(--prism-primary)]/60 cursor-pointer transition-all flex flex-col justify-between group ${
                 loadingDataset === 'apogee' ? 'opacity-50 pointer-events-none' : ''
               }`}
@@ -213,7 +230,15 @@ export const FirstRunWelcomeOverlay: React.FC = () => {
 
             {/* Starter 2: B2B SaaS Subscriptions & Revenue */}
             <div
+              role="button"
+              tabIndex={0}
               onClick={() => handleSelectStarter('sales')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleSelectStarter('sales');
+                }
+              }}
               className={`p-4 rounded-xl border border-[var(--plx-border)] bg-[var(--plx-card)]/50 hover:bg-[var(--plx-card)] hover:border-[var(--prism-secondary)]/60 cursor-pointer transition-all flex flex-col justify-between group ${
                 loadingDataset === 'sales' ? 'opacity-50 pointer-events-none' : ''
               }`}

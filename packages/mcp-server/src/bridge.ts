@@ -1,9 +1,22 @@
+import crypto from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import type {
   ParallaxDesktopState,
   BridgeMessageRequest,
-  BridgeMessageResponse,
 } from './types.js';
+
+const DEFAULT_ALLOWED_ORIGINS = [
+  'tauri://localhost',
+  'http://tauri.localhost',
+  'https://tauri.localhost',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+];
+
+export interface ParallaxBridgeOptions {
+  token?: string;
+  allowedOrigins?: string[];
+}
 
 export class ParallaxBridgeServer {
   private wss: WebSocketServer | null = null;
@@ -21,32 +34,106 @@ export class ParallaxBridgeServer {
   };
 
   private port: number;
+  private token: string;
+  private allowedOrigins: Set<string>;
 
-  constructor(port: number = 7979) {
+  constructor(port: number = 7979, options: ParallaxBridgeOptions = {}) {
     this.port = port;
+    const envToken = process.env.PARALLAX_BRIDGE_TOKEN?.trim();
+    this.token = options.token?.trim() || envToken || crypto.randomBytes(24).toString('hex');
+
+    const envOrigins = (process.env.PARALLAX_ALLOWED_ORIGINS || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    this.allowedOrigins = new Set(
+      options.allowedOrigins ?? [...DEFAULT_ALLOWED_ORIGINS, ...envOrigins]
+    );
+  }
+
+  public getPort(): number {
+    return this.port;
+  }
+
+  public getToken(): string {
+    return this.token;
+  }
+
+  private verifyToken(candidate: unknown): boolean {
+    if (typeof candidate !== 'string' || !candidate) return false;
+    const expected = Buffer.from(this.token, 'utf8');
+    const actual = Buffer.from(candidate, 'utf8');
+    if (expected.length !== actual.length) return false;
+    return crypto.timingSafeEqual(expected, actual);
+  }
+
+  private isOriginAllowed(originHeader: string | undefined): boolean {
+    // Non-browser clients (e.g. Node.js/CLI) do not send an Origin header
+    if (!originHeader) return true;
+    return this.allowedOrigins.has(originHeader);
   }
 
   public start(): Promise<void> {
     return new Promise((resolve, reject) => {
       try {
-        this.wss = new WebSocketServer({ host: '127.0.0.1', port: this.port });
+        this.wss = new WebSocketServer({
+          host: '127.0.0.1',
+          port: this.port,
+          verifyClient: (info, done) => {
+            const origin = info.origin || info.req.headers.origin;
+            if (!this.isOriginAllowed(typeof origin === 'string' ? origin : undefined)) {
+              console.warn(`[Parallax Bridge] Rejected WebSocket upgrade from disallowed Origin: ${origin}`);
+              done(false, 403, 'Forbidden Origin');
+              return;
+            }
+            done(true);
+          },
+        });
 
         this.wss.on('listening', () => {
           resolve();
         });
 
         this.wss.on('error', (err) => {
-          // If port is already in use by another instance, log warning
           console.error(`[Parallax Bridge] WebSocket error on port ${this.port}:`, err.message);
           reject(err);
         });
 
         this.wss.on('connection', (ws) => {
-          this.activeSocket = ws;
+          let isAuthenticated = false;
+          const authTimeout = setTimeout(() => {
+            if (!isAuthenticated && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: 'AUTH_ERROR', error: 'Authentication timeout' }));
+              ws.close(4001, 'Authentication timeout');
+            }
+          }, 5000);
 
           ws.on('message', (data) => {
             try {
               const msg = JSON.parse(data.toString());
+
+              if (!isAuthenticated) {
+                if ((msg.type === 'HELLO' || msg.type === 'AUTH') && this.verifyToken(msg.token)) {
+                  isAuthenticated = true;
+                  clearTimeout(authTimeout);
+                  if (this.activeSocket && this.activeSocket !== ws && this.activeSocket.readyState === WebSocket.OPEN) {
+                    this.activeSocket.close(4000, 'Replaced by new authenticated session');
+                  }
+                  this.activeSocket = ws;
+                  ws.send(JSON.stringify({ type: 'HELLO_ACK', authenticated: true }));
+                  return;
+                }
+
+                clearTimeout(authTimeout);
+                ws.send(
+                  JSON.stringify({
+                    type: 'AUTH_ERROR',
+                    error: 'Unauthorized: invalid or missing bridge token',
+                  })
+                );
+                ws.close(4001, 'Unauthorized');
+                return;
+              }
 
               // Handle state synchronization push from Parallax desktop
               if (msg.type === 'PARALLAX_STATE_SYNC' && msg.payload) {
@@ -71,10 +158,15 @@ export class ParallaxBridgeServer {
               }
             } catch (err: any) {
               console.error('[Parallax Bridge] Failed to parse incoming message:', err);
+              if (!isAuthenticated) {
+                clearTimeout(authTimeout);
+                ws.close(4001, 'Invalid handshake');
+              }
             }
           });
 
           ws.on('close', () => {
+            clearTimeout(authTimeout);
             if (this.activeSocket === ws) {
               this.activeSocket = null;
             }

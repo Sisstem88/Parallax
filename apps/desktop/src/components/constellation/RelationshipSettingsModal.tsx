@@ -19,6 +19,9 @@ export const RelationshipSettingsModal: React.FC<RelationshipSettingsModalProps>
 }) => {
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="relationship-settings-modal-title"
       data-no-pan="true"
       data-edge-element="true"
       onClick={(e) => e.stopPropagation()}
@@ -36,11 +39,12 @@ export const RelationshipSettingsModal: React.FC<RelationshipSettingsModalProps>
       <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-[var(--plx-border)]">
         <div className="flex items-center gap-1.5 text-[var(--prism-primary)] font-semibold text-[11px]">
           <GitCommit className="w-3.5 h-3.5" />
-          <span>Relationship Settings</span>
+          <span id="relationship-settings-modal-title">Relationship Settings</span>
         </div>
         <button
           type="button"
           onClick={onClose}
+          aria-label="Close relationship settings"
           className="text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] p-1 rounded-md transition-colors cursor-pointer"
           title="Close Settings"
         >

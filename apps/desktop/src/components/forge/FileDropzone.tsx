@@ -28,7 +28,7 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({ isModal = false, onC
 
   const processFile = async (file: File) => {
     const ext = file.name.split('.').pop()?.toLowerCase();
-    const validExtensions = ['xlsx', 'xls', 'parquet', 'csv', 'arrow', 'json', 'apogee', 'db', 'sqlite'];
+    const validExtensions = ['xlsx', 'xls', 'parquet', 'csv', 'arrow', 'json', 'apogee'];
     if (!ext || !validExtensions.includes(ext)) {
       setToast(`Unsupported file extension: .${ext || 'unknown'}. Allowed: ${validExtensions.join(', ')}`);
       return;
@@ -77,17 +77,26 @@ export const FileDropzone: React.FC<FileDropzoneProps> = ({ isModal = false, onC
       <input
         ref={fileInputRef}
         type="file"
-        accept=".xlsx,.xls,.parquet,.csv,.arrow,.json,.apogee,.db,.sqlite"
+        accept=".xlsx,.xls,.parquet,.csv,.arrow,.json,.apogee"
         onChange={handleFileInputChange}
         className="hidden"
       />
 
       {/* Drop Zone Box */}
       <div
+        role="button"
+        tabIndex={0}
+        aria-label="Upload analytical data file"
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={handleTriggerBrowse}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleTriggerBrowse();
+          }
+        }}
         className={`w-full max-w-2xl rounded-2xl border-2 border-dashed transition-all cursor-pointer flex flex-col items-center text-center p-8 sm:p-10 relative overflow-hidden group ${
           isDragOver
             ? 'border-[var(--prism-primary)] bg-[var(--prism-primary)]/10 shadow-[0_0_30px_var(--prism-primary)] scale-[1.01]'

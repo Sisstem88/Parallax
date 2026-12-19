@@ -7,9 +7,9 @@
   "packageManager": "pnpm@12.15.0",
   "scripts": {
     "dev": "pnpm --filter parallax-desktop dev",
-    "dev:desktop": "pnpm --filter parallax-desktop dev",
+    "dev:desktop": "pnpm --filter parallax-desktop desktop",
     "build": "pnpm --filter @parallax/mcp-server build && pnpm --filter parallax-desktop build",
-    "build:desktop": "pnpm --filter parallax-desktop build",
+    "build:desktop": "pnpm --filter parallax-desktop build:desktop",
     "preview": "pnpm --filter parallax-desktop preview",
     "mcp": "node packages/mcp-server/bin/parallax-mcp.js",
     "test:mcp": "pnpm --filter @parallax/mcp-server test",

@@ -1221,9 +1221,17 @@ export const UniversalChartRenderer: React.FC<UniversalChartRendererProps> = ({
             {slices.map((s, idx) => (
               <div
                 key={idx}
+                role="button"
+                tabIndex={0}
                 onMouseEnter={() => setHoveredIdx(idx)}
                 onMouseLeave={() => setHoveredIdx(null)}
                 onClick={() => handleSliceClick(s.label)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleSliceClick(s.label);
+                  }
+                }}
                 className={`flex items-center justify-between p-1 rounded cursor-pointer transition-colors ${
                   hoveredIdx === idx ? 'bg-[var(--plx-surface)]' : 'hover:bg-[var(--plx-surface)]/50'
                 }`}

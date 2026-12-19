@@ -379,6 +379,9 @@ export const StudioBrandKitModal: React.FC = () => {
       className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150 select-none font-sans overflow-y-auto"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="studio-brand-kit-modal-title"
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-6xl h-[95vh] sm:h-[92vh] max-h-[860px] my-auto flex flex-col rounded-xl sm:rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl overflow-hidden text-[var(--plx-text)]"
       >
@@ -390,7 +393,7 @@ export const StudioBrandKitModal: React.FC = () => {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <h2 className="text-xs sm:text-sm font-bold text-[var(--plx-text)] tracking-tight font-display truncate">
+                <h2 id="studio-brand-kit-modal-title" className="text-xs sm:text-sm font-bold text-[var(--plx-text)] tracking-tight font-display truncate">
                   Corporate Brand Kit & Theme Studio
                 </h2>
                 <span className="text-[9px] sm:text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--prism-primary)]/15 text-[var(--prism-primary)] border border-[var(--prism-primary)]/30 font-medium shrink-0">
@@ -411,6 +414,7 @@ export const StudioBrandKitModal: React.FC = () => {
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={handleDiscard}
+              aria-label="Close Brand Kit Studio"
               title="Close without saving (Esc)"
               className="p-1 sm:p-1.5 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] border border-transparent hover:border-[var(--plx-border)] transition-colors cursor-pointer"
             >
@@ -500,7 +504,15 @@ export const StudioBrandKitModal: React.FC = () => {
                       return (
                         <div
                           key={preset.id}
+                          role="button"
+                          tabIndex={0}
                           onClick={() => handleApplyPreset(preset)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleApplyPreset(preset);
+                            }
+                          }}
                           className={`p-2.5 rounded-xl border text-left flex flex-col justify-between gap-2 transition-all cursor-pointer relative group ${
                             isSelected
                               ? 'bg-[var(--plx-card)] border-[var(--prism-primary)] ring-1 ring-[var(--prism-primary)]/50 shadow-md'
@@ -747,6 +759,7 @@ export const StudioBrandKitModal: React.FC = () => {
 
                         <button
                           onClick={handleRemoveLogo}
+                          aria-label="Remove Logo"
                           title="Remove Logo"
                           className="p-2 rounded-lg hover:bg-rose-500/15 text-rose-400 transition-colors shrink-0 cursor-pointer"
                         >
@@ -755,9 +768,18 @@ export const StudioBrandKitModal: React.FC = () => {
                       </div>
                     ) : (
                       <div
+                        role="button"
+                        tabIndex={0}
+                        aria-label="Upload corporate logo"
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={handleFileDrop}
                         onClick={() => fileInputRef.current?.click()}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            fileInputRef.current?.click();
+                          }
+                        }}
                         className="border-2 border-dashed border-[var(--plx-border-hover)] hover:border-[var(--prism-primary)] rounded-xl p-4 text-center cursor-pointer bg-[var(--plx-card)]/50 hover:bg-[var(--plx-card)] transition-all group"
                       >
                         <input

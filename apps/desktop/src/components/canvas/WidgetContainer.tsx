@@ -264,6 +264,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({
             {/* Auto-Fit Height to Content */}
             <button
               onClick={handleAutoFit}
+              aria-label="Auto-Fit Height to Content"
               title="Auto-Fit Height to Content (or double-click bottom resize handle)"
               className="p-1 rounded text-[var(--plx-text-muted)] hover:text-[var(--prism-primary)] hover:bg-[var(--plx-card)] transition-colors cursor-pointer"
             >

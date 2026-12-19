@@ -66,7 +66,8 @@ Add to your MCP settings or workspace configuration:
         "/path/to/Parallax/packages/mcp-server/bin/parallax-mcp.js"
       ],
       "env": {
-        "PARALLAX_PORT": "7979"
+        "PARALLAX_BRIDGE_PORT": "7979",
+        "PARALLAX_BRIDGE_TOKEN": "<your-bridge-token>"
       }
     }
   }

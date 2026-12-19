@@ -1,7 +1,7 @@
 import type { CanvasPage, BrandKitConfig } from '../components/canvas/canvasTypes.ts';
 import type { TableSummary } from '../store/catalogStore.ts';
 import { isColorDark } from '../store/brandKitStore.ts';
-import { ParallaxEngine } from '../../../../packages/query-client/src/index.ts';
+import { ParallaxEngine, quoteIdent } from '../../../../packages/query-client/src/index.ts';
 
 export interface StandaloneExportOptions {
   projectName: string;
@@ -102,9 +102,14 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     brandKit,
   } = options;
 
-  const sanitizeCssColor = (val: string, fallback: string): string => {
-    const cleaned = String(val || '').replace(/[;{}<>]/g, '').trim();
-    return cleaned || fallback;
+  const sanitizeCssColor = (val: string | undefined, fallback: string): string => {
+    const raw = String(val || '').trim();
+    if (!raw) return fallback;
+    if (/^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(raw)) return raw;
+    if (/^(rgb|rgba|hsl|hsla)\(\s*[0-9.,%\s/+-]+\s*\)$/i.test(raw)) return raw;
+    if (/^var\(--[a-zA-Z0-9_-]+\)$/.test(raw)) return raw;
+    if (/^[a-zA-Z]{1,25}$/.test(raw)) return raw;
+    return fallback;
   };
 
   const displayTitle = (brandKit?.reportTitle || dashboardTitle || projectName).replace(/_/g, ' ').trim() || 'Executive Analytics';
@@ -152,9 +157,12 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     '#ffffff'
   );
   const lightSurface = '#ffffff';
-  const lightBorder = (brandKit?.cardBorderColor && !isColorDark(brandKit.cardBorderColor))
-    ? brandKit.cardBorderColor
-    : '#e2e8f0';
+  const lightBorder = sanitizeCssColor(
+    (brandKit?.cardBorderColor && !isColorDark(brandKit.cardBorderColor))
+      ? brandKit.cardBorderColor
+      : '#e2e8f0',
+    '#e2e8f0'
+  );
 
   // Extract all table rows from DuckDB engine (or use preloaded data)
   const engine = ParallaxEngine.getInstance();
@@ -163,7 +171,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
   if (!preloadedData) {
     for (const t of tables) {
       try {
-        const res = await engine.rawQuery(`SELECT * FROM "${t.name.replace(/"/g, '""')}";`);
+        const res = await engine.rawQuery(`SELECT * FROM ${quoteIdent(t.name)};`);
         tablesData[t.name] = res.rows;
       } catch {
         tablesData[t.name] = t.previewRows || [];
@@ -1715,9 +1723,9 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       </div>
     </div>
     <div class="header-meta">
-      <button class="header-action-btn" onclick="triggerScenarioFileInput()" title="Upload or drop CSV to compare scenarios">📥 Drop / Upload CSV</button>
-      <input type="file" id="scenario-file-input" accept=".csv" style="display:none;" onchange="handleScenarioFileSelect(event)" />
-      <button class="header-action-btn" onclick="toggleReportTheme()" title="Toggle Dark/Light Mode" id="theme-toggle-btn">☀️ / 🌙</button>
+      <button class="header-action-btn" data-action="trigger-scenario-input" title="Upload or drop CSV to compare scenarios">📥 Drop / Upload CSV</button>
+      <input type="file" id="scenario-file-input" accept=".csv" style="display:none;" />
+      <button class="header-action-btn" data-action="toggle-theme" title="Toggle Dark/Light Mode" id="theme-toggle-btn">☀️ / 🌙</button>
       <span>${escapeHtml(new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }))}</span>
     </div>
   </header>
@@ -1730,14 +1738,14 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     <span class="scenario-tag">SCENARIO ACTIVE</span>
     <span id="scenario-filename" style="font-weight:600; color:var(--text);"></span>
     <span id="scenario-details" style="color:var(--text-muted);"></span>
-    <button class="scenario-toggle-btn" id="scenario-toggle-btn" onclick="toggleScenarioView()" style="display:none;">👁️ View Baseline</button>
-    <button class="scenario-revert-btn" onclick="revertToBaseline()">✕ Revert to Baseline</button>
+    <button class="scenario-toggle-btn" id="scenario-toggle-btn" data-action="toggle-scenario-view" style="display:none;">👁️ View Baseline</button>
+    <button class="scenario-revert-btn" data-action="revert-baseline">✕ Revert to Baseline</button>
   </div>
 
   <div class="active-filters-bar" id="active-filters-bar">
     <span class="filter-label">Active Filters:</span>
     <div id="filter-pills-wrap" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"></div>
-    <button class="clear-all-btn" onclick="clearAllFilters()">Clear All Filters</button>
+    <button class="clear-all-btn" data-action="clear-all-filters">Clear All Filters</button>
   </div>
 
   <nav class="tab-bar" id="tab-bar"></nav>
@@ -1777,17 +1785,156 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     const activeFilters = {};
     const activeParameters = {};
     let tableSearchQuery = '';
-    let tableSortCol = 'task_id';
+    let tableSortCol = '';
     let tableSortAsc = true;
     let tablePageIndex = 0;
     const tablePageSize = 25;
     let radarSweepActive = true;
 
+    function sanitizeExportCssColor(val, fallback) {
+      const raw = String(val || '').trim();
+      if (!raw) return fallback;
+      if (/^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(raw)) return raw;
+      if (/^(rgb|rgba|hsl|hsla)\\(\\s*[0-9.,%\\s/+-]+\\s*\\)$/i.test(raw)) return raw;
+      if (/^var\\(--[a-zA-Z0-9_-]+\\)$/.test(raw)) return raw;
+      if (/^[a-zA-Z]{1,25}$/.test(raw)) return raw;
+      return fallback;
+    }
+
     function init() {
       setupDragDrop();
+      setupDelegatedEventHandlers();
       renderTabs();
       renderActivePage();
       updateActiveFiltersBanner();
+    }
+
+    function setupDelegatedEventHandlers() {
+      const fileInput = document.getElementById('scenario-file-input');
+      if (fileInput) {
+        fileInput.addEventListener('change', handleScenarioFileSelect);
+      }
+
+      document.addEventListener('click', (e) => {
+        const targetEl = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+        if (!targetEl) return;
+
+        // Ignore backdrop click when clicking inside modal dialog content
+        if (targetEl.getAttribute('data-action') === 'close-scenario-modal' && e.target !== targetEl && targetEl.classList.contains('scenario-modal-backdrop')) {
+          return;
+        }
+
+        const action = targetEl.getAttribute('data-action');
+        switch (action) {
+          case 'trigger-scenario-input':
+            triggerScenarioFileInput();
+            break;
+          case 'toggle-theme':
+            toggleReportTheme();
+            break;
+          case 'toggle-scenario-view':
+            toggleScenarioView();
+            break;
+          case 'revert-baseline':
+            revertToBaseline();
+            break;
+          case 'clear-all-filters':
+            clearAllFilters();
+            break;
+          case 'close-scenario-modal':
+            closeScenarioModal();
+            break;
+          case 'apply-scenario':
+            executeScenarioApply(targetEl.getAttribute('data-mode') || 'swap', targetEl.getAttribute('data-filename') || '');
+            break;
+          case 'toggle-radar-sweep':
+            toggleRadarSweep();
+            break;
+          case 'toggle-filter':
+            toggleFilter(targetEl.getAttribute('data-field') || '', targetEl.getAttribute('data-value') || '');
+            break;
+          case 'clear-filter':
+            clearFilter(targetEl.getAttribute('data-field') || '');
+            break;
+          case 'table-sort':
+            handleTableSort(targetEl.getAttribute('data-col') || '');
+            break;
+          case 'prev-table-page':
+            prevTablePage();
+            break;
+          case 'next-table-page':
+            nextTablePage(Number(targetEl.getAttribute('data-total-pages') || '1'));
+            break;
+          case 'date-preset':
+            handleDatePreset(
+              targetEl.getAttribute('data-field') || '',
+              targetEl.getAttribute('data-preset') || 'all',
+              targetEl.getAttribute('data-min') || '',
+              targetEl.getAttribute('data-max') || ''
+            );
+            break;
+          case 'reset-param':
+            resetParam(targetEl.getAttribute('data-param') || '', Number(targetEl.getAttribute('data-value') || '0'));
+            break;
+          case 'set-param':
+            setParam(targetEl.getAttribute('data-param') || '', Number(targetEl.getAttribute('data-value') || '0'));
+            break;
+        }
+      });
+
+      document.addEventListener('input', (e) => {
+        const targetEl = e.target;
+        if (!targetEl || !targetEl.getAttribute) return;
+        if (targetEl.getAttribute('data-action') === 'table-search') {
+          handleTableSearch(targetEl.value || '');
+        }
+      });
+
+      document.addEventListener('change', (e) => {
+        const targetEl = e.target;
+        if (!targetEl || !targetEl.getAttribute) return;
+        const action = targetEl.getAttribute('data-action');
+        if (action === 'date-range-min') {
+          handleDateRangeFilter(targetEl.getAttribute('data-field') || '', targetEl.value || '', targetEl.getAttribute('data-other') || '');
+        } else if (action === 'date-range-max') {
+          handleDateRangeFilter(targetEl.getAttribute('data-field') || '', targetEl.getAttribute('data-other') || '', targetEl.value || '');
+        }
+      });
+
+      document.addEventListener('mousemove', (e) => {
+        const tipEl = e.target && e.target.closest ? e.target.closest('[data-tooltip]') : null;
+        if (tipEl) {
+          showTooltip(e, tipEl.getAttribute('data-tooltip') || '');
+        } else {
+          hideTooltip();
+        }
+      });
+
+      document.addEventListener('mouseover', (e) => {
+        const donutEl = e.target && e.target.closest ? e.target.closest('[data-donut-widget]') : null;
+        if (donutEl) {
+          hoverDonutSlice(
+            donutEl.getAttribute('data-donut-widget') || '',
+            Number(donutEl.getAttribute('data-donut-idx') || '0'),
+            donutEl.getAttribute('data-value') || '',
+            Number(donutEl.getAttribute('data-donut-val') || '0'),
+            Number(donutEl.getAttribute('data-donut-pct') || '0')
+          );
+        }
+      });
+
+      document.addEventListener('mouseout', (e) => {
+        const donutEl = e.target && e.target.closest ? e.target.closest('[data-donut-widget]') : null;
+        if (donutEl) {
+          const related = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('[data-donut-widget]') : null;
+          if (related !== donutEl) {
+            unhoverDonutSlice(
+              donutEl.getAttribute('data-donut-widget') || '',
+              Number(donutEl.getAttribute('data-donut-total') || '0')
+            );
+          }
+        }
+      });
     }
 
     // --- Scenario Dropzone & CSV Engine ---
@@ -1936,8 +2083,8 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         tableOptions += '<option value="' + escapeHtml(t) + '">' + escapeHtml(t) + ' (' + count.toLocaleString() + ' baseline rows)</option>';
       });
 
-      modalWrap.innerHTML = '<div class="scenario-modal-backdrop" onclick="closeScenarioModal()">' +
-        '<div class="scenario-modal" onclick="event.stopPropagation()">' +
+      modalWrap.innerHTML = '<div class="scenario-modal-backdrop" data-action="close-scenario-modal">' +
+        '<div class="scenario-modal">' +
           '<div class="scenario-modal-title">📥 Scenario Data Imported</div>' +
           '<div class="scenario-meta-box">' +
             '<div><b>File:</b> ' + escapeHtml(filename) + '</div>' +
@@ -1949,21 +2096,21 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
             tableOptions +
           '</select>' +
           '<div class="scenario-options">' +
-            '<button class="scenario-option-btn" onclick="executeScenarioApply(\\'swap\\', \\'' + escapeHtml(filename).replace(/'/g, "\\'") + '\\')">' +
+            '<button class="scenario-option-btn" data-action="apply-scenario" data-mode="swap" data-filename="' + escapeHtml(filename) + '">' +
               '<div class="scenario-option-title">⚡ Swap Table Data</div>' +
               '<div class="scenario-option-desc">Replace active table with this new dataset to test all charts against it.</div>' +
             '</button>' +
-            '<button class="scenario-option-btn" onclick="executeScenarioApply(\\'compare\\', \\'' + escapeHtml(filename).replace(/'/g, "\\'") + '\\')">' +
+            '<button class="scenario-option-btn" data-action="apply-scenario" data-mode="compare" data-filename="' + escapeHtml(filename) + '">' +
               '<div class="scenario-option-title">📊 Scenario Comparison Mode</div>' +
               '<div class="scenario-option-desc">Load as a scenario with a 1-click toggle to switch between Baseline and Scenario.</div>' +
             '</button>' +
-            '<button class="scenario-option-btn" onclick="executeScenarioApply(\\'append\\', \\'' + escapeHtml(filename).replace(/'/g, "\\'") + '\\')">' +
+            '<button class="scenario-option-btn" data-action="apply-scenario" data-mode="append" data-filename="' + escapeHtml(filename) + '">' +
               '<div class="scenario-option-title">➕ Append to Table</div>' +
               '<div class="scenario-option-desc">Add these new records to the current baseline dataset.</div>' +
             '</button>' +
           '</div>' +
           '<div style="display:flex; justify-content:flex-end; margin-top:6px;">' +
-            '<button class="header-action-btn" onclick="closeScenarioModal()">Cancel</button>' +
+            '<button class="header-action-btn" data-action="close-scenario-modal">Cancel</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -2299,8 +2446,9 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         const header = document.createElement('div');
         header.className = 'widget-header';
         
+        const safeBadgeColor = widget.badgeColor ? sanitizeExportCssColor(widget.badgeColor, 'var(--primary)') : 'var(--primary)';
         const badgeHtml = (widget.badge && !isEditorial)
-          ? '<span class="widget-badge" style="color:' + (widget.badgeColor || 'var(--primary)') + '; background:' + (widget.badgeColor ? 'rgba(56,189,248,0.08)' : 'transparent') + '">' + escapeHtml(widget.badge) + '</span>'
+          ? '<span class="widget-badge" style="color:' + safeBadgeColor + '; background:' + (widget.badgeColor ? 'rgba(56,189,248,0.08)' : 'transparent') + '">' + escapeHtml(widget.badge) + '</span>'
           : '';
 
         header.innerHTML = '<div>' +
@@ -2415,7 +2563,9 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
     function renderAnnotationText(widget, container) {
       const text = widget.config?.textContent || 'Executive Takeaways: Key observations and analytical insights.';
       const lines = text.split('\\n');
-      let html = '<div class="annotation-text-content" style="text-align:' + (widget.config?.textAlignment || 'left') + ';">';
+      const allowedAlignments = ['left', 'center', 'right'];
+      const safeAlign = allowedAlignments.includes(widget.config?.textAlignment) ? widget.config.textAlignment : 'left';
+      let html = '<div class="annotation-text-content" style="text-align:' + safeAlign + ';">';
       
       lines.forEach(line => {
         const trimmed = line.trim();
@@ -2596,21 +2746,22 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       const isInnerSel = activeFilters[dimField]?.selected?.has('Inner Orbit');
       const isOuterSel = activeFilters[dimField]?.selected?.has('Outer Orbit');
 
+      const safeDimField = escapeHtml(dimField);
       const radarHtml = '<div class="radar-wrapper">' +
         '<div class="radar-top-meta">' +
           '<span style="color:var(--primary); font-weight:600;">Apogee Orbital Reticle</span>' +
-          '<button class="radar-sweep-toggle' + (radarSweepActive ? ' active' : '') + '" onclick="toggleRadarSweep()">' +
+          '<button class="radar-sweep-toggle' + (radarSweepActive ? ' active' : '') + '" data-action="toggle-radar-sweep">' +
             (radarSweepActive ? 'Sweep On' : 'Sweep Off') +
           '</button>' +
         '</div>' +
         '<div class="radar-pills">' +
-          '<span class="radar-pill' + (isCoreSel ? ' selected' : '') + '" onclick="toggleFilter(\\'' + dimField + '\\', \\'Core\\')">' +
+          '<span class="radar-pill' + (isCoreSel ? ' selected' : '') + '" data-action="toggle-filter" data-field="' + safeDimField + '" data-value="Core">' +
             '<span style="width:6px; height:6px; border-radius:50%; background:var(--primary);"></span>Core (' + counts.Core + ')' +
           '</span>' +
-          '<span class="radar-pill' + (isInnerSel ? ' selected' : '') + '" onclick="toggleFilter(\\'' + dimField + '\\', \\'Inner Orbit\\')">' +
+          '<span class="radar-pill' + (isInnerSel ? ' selected' : '') + '" data-action="toggle-filter" data-field="' + safeDimField + '" data-value="Inner Orbit">' +
             '<span style="width:6px; height:6px; border-radius:50%; background:var(--secondary);"></span>Inner Orbit (' + counts['Inner Orbit'] + ')' +
           '</span>' +
-          '<span class="radar-pill' + (isOuterSel ? ' selected' : '') + '" onclick="toggleFilter(\\'' + dimField + '\\', \\'Outer Orbit\\')">' +
+          '<span class="radar-pill' + (isOuterSel ? ' selected' : '') + '" data-action="toggle-filter" data-field="' + safeDimField + '" data-value="Outer Orbit">' +
             '<span style="width:6px; height:6px; border-radius:50%; background:var(--prism-warning);"></span>Outer Orbit (' + counts['Outer Orbit'] + ')' +
           '</span>' +
         '</div>' +
@@ -2633,11 +2784,11 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
             // Outer dashed ring: Lagrange
             '<circle cx="120" cy="120" r="105" fill="none" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3 3" opacity="0.35" />' +
             // Ring 3: Outer Orbit
-            '<circle class="radar-ring" cx="120" cy="120" r="88" stroke="' + (isOuterSel ? 'var(--prism-warning)' : 'var(--prism-warning)') + '" stroke-width="' + (isOuterSel ? 3 : 1.5) + '" opacity="' + (isFilterOnOrbit && !isOuterSel ? '0.35' : '0.8') + '" onclick="toggleFilter(\\'' + dimField + '\\', \\'Outer Orbit\\')" />' +
+            '<circle class="radar-ring" cx="120" cy="120" r="88" stroke="var(--prism-warning)" stroke-width="' + (isOuterSel ? 3 : 1.5) + '" opacity="' + (isFilterOnOrbit && !isOuterSel ? '0.35' : '0.8') + '" data-action="toggle-filter" data-field="' + safeDimField + '" data-value="Outer Orbit" />' +
             // Ring 2: Inner Orbit
-            '<circle class="radar-ring" cx="120" cy="120" r="62" stroke="' + (isInnerSel ? 'var(--prism-warning)' : 'var(--secondary)') + '" stroke-width="' + (isInnerSel ? 3 : 1.5) + '" opacity="' + (isFilterOnOrbit && !isInnerSel ? '0.35' : '0.85') + '" onclick="toggleFilter(\\'' + dimField + '\\', \\'Inner Orbit\\')" />' +
+            '<circle class="radar-ring" cx="120" cy="120" r="62" stroke="' + (isInnerSel ? 'var(--prism-warning)' : 'var(--secondary)') + '" stroke-width="' + (isInnerSel ? 3 : 1.5) + '" opacity="' + (isFilterOnOrbit && !isInnerSel ? '0.35' : '0.85') + '" data-action="toggle-filter" data-field="' + safeDimField + '" data-value="Inner Orbit" />' +
             // Ring 1: Core
-            '<circle class="radar-ring" cx="120" cy="120" r="35" fill="url(#centerGlow)" stroke="' + (isCoreSel ? 'var(--prism-warning)' : 'var(--primary)') + '" stroke-width="' + (isCoreSel ? 3 : 1.5) + '" opacity="' + (isFilterOnOrbit && !isCoreSel ? '0.35' : '1.0') + '" onclick="toggleFilter(\\'' + dimField + '\\', \\'Core\\')" />' +
+            '<circle class="radar-ring" cx="120" cy="120" r="35" fill="url(#centerGlow)" stroke="' + (isCoreSel ? 'var(--prism-warning)' : 'var(--primary)') + '" stroke-width="' + (isCoreSel ? 3 : 1.5) + '" opacity="' + (isFilterOnOrbit && !isCoreSel ? '0.35' : '1.0') + '" data-action="toggle-filter" data-field="' + safeDimField + '" data-value="Core" />' +
             // Core Center dot
             '<circle cx="120" cy="120" r="3.5" fill="var(--primary)" />' +
             // Rotating Sweep Beam
@@ -2652,7 +2803,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         '</div>' +
         '<div class="radar-footer">' +
           '<span>Click ring or pill to cross-filter</span>' +
-          (isFilterOnOrbit ? '<span style="color:var(--prism-warning); cursor:pointer;" onclick="clearFilter(\\'' + dimField + '\\')">Clear Orbit Filter</span>' : '') +
+          (isFilterOnOrbit ? '<span style="color:var(--prism-warning); cursor:pointer;" data-action="clear-filter" data-field="' + safeDimField + '">Clear Orbit Filter</span>' : '') +
         '</div>' +
       '</div>';
 
@@ -2719,8 +2870,8 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
           }
 
           svg += '<rect class="' + barClass + '" x="' + x + '" y="' + y + '" width="' + barWidth + '" height="' + h + '" rx="4" ' +
-            'onclick="toggleFilter(\\'' + escapeHtml(dim) + '\\', \\'' + escapeHtml(label) + '\\')" ' +
-            'onmousemove="showTooltip(event, \\'' + escapeHtml(label) + ': ' + val.toLocaleString() + ' (Click to filter)\\')" onmouseleave="hideTooltip()" />';
+            'data-action="toggle-filter" data-field="' + escapeHtml(dim) + '" data-value="' + escapeHtml(label) + '" ' +
+            'data-tooltip="' + escapeHtml(label + ': ' + val.toLocaleString() + ' (Click to filter)') + '" />';
           
           svg += '<text class="axis-text" x="' + slotCenter + '" y="' + (height - 10) + '" text-anchor="middle">' + escapeHtml(label.slice(0, 10)) + '</text>';
         });
@@ -2752,8 +2903,8 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         pts.forEach(pt => {
           const isSelected = activeFilters[dim]?.selected?.has(pt.label);
           svg += '<circle cx="' + pt.x + '" cy="' + pt.y + '" r="' + (isSelected ? 5.5 : 3.5) + '" fill="' + (isSelected ? 'var(--prism-warning)' : 'var(--primary)') + '" ' +
-            'onclick="toggleFilter(\\'' + escapeHtml(dim) + '\\', \\'' + escapeHtml(pt.label) + '\\')" ' +
-            'onmousemove="showTooltip(event, \\'' + escapeHtml(pt.label) + ': ' + pt.val.toLocaleString() + '\\')" onmouseleave="hideTooltip()" style="cursor:pointer;" />';
+            'data-action="toggle-filter" data-field="' + escapeHtml(dim) + '" data-value="' + escapeHtml(pt.label) + '" ' +
+            'data-tooltip="' + escapeHtml(pt.label + ': ' + pt.val.toLocaleString()) + '" style="cursor:pointer;" />';
           svg += '<text class="axis-text" x="' + pt.x + '" y="' + (height - 10) + '" text-anchor="middle">' + escapeHtml(pt.label.slice(0, 10)) + '</text>';
         });
         svg += '</svg>';
@@ -2830,12 +2981,11 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         const strokeColor = isSelected ? '#ffffff' : 'var(--card)';
         const strokeWidth = isSelected ? '2.5' : '1.5';
 
-        pathsHtml += '<path class="donut-slice donut-slice-' + widget.id + '-' + idx + '" d="' + pathData + '" fill="' + color + '" ' +
+        pathsHtml += '<path class="donut-slice donut-slice-' + escapeHtml(widget.id) + '-' + idx + '" d="' + pathData + '" fill="' + color + '" ' +
           'opacity="' + sliceOpacity + '" stroke="' + strokeColor + '" stroke-width="' + strokeWidth + '" ' +
           'style="cursor:pointer; transition:opacity 0.15s ease, transform 0.15s ease;" ' +
-          'onclick="toggleFilter(\\'' + escapeHtml(dim) + '\\', \\'' + escapeHtml(label) + '\\')" ' +
-          'onmouseenter="hoverDonutSlice(\\'' + widget.id + '\\', ' + idx + ', \\'' + escapeHtml(label) + '\\', ' + val + ', ' + Math.round(pct * 100) + ')" ' +
-          'onmouseleave="unhoverDonutSlice(\\'' + widget.id + '\\', ' + total + ')" />';
+          'data-action="toggle-filter" data-field="' + escapeHtml(dim) + '" data-value="' + escapeHtml(label) + '" ' +
+          'data-donut-widget="' + escapeHtml(widget.id) + '" data-donut-idx="' + idx + '" data-donut-val="' + val + '" data-donut-pct="' + Math.round(pct * 100) + '" data-donut-total="' + total + '" />';
 
         startAngle = endAngle;
       });
@@ -2846,9 +2996,8 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       sliceDataList.forEach((s, idx) => {
         const isSelected = s.isSelected;
         legendHtml += '<div class="donut-legend-item' + (isSelected ? ' selected' : '') + '" ' +
-          'onclick="toggleFilter(\\'' + escapeHtml(dim) + '\\', \\'' + escapeHtml(s.label) + '\\')" ' +
-          'onmouseenter="hoverDonutSlice(\\'' + widget.id + '\\', ' + idx + ', \\'' + escapeHtml(s.label) + '\\', ' + s.val + ', ' + s.percent + ')" ' +
-          'onmouseleave="unhoverDonutSlice(\\'' + widget.id + '\\', ' + total + ')" ' +
+          'data-action="toggle-filter" data-field="' + escapeHtml(dim) + '" data-value="' + escapeHtml(s.label) + '" ' +
+          'data-donut-widget="' + escapeHtml(widget.id) + '" data-donut-idx="' + idx + '" data-donut-val="' + s.val + '" data-donut-pct="' + s.percent + '" data-donut-total="' + total + '" ' +
           'title="' + escapeHtml(s.label) + ': ' + s.val.toLocaleString() + ' (' + s.percent + '%)">' +
             '<span class="donut-legend-dot" style="background:' + s.color + '"></span>' +
             '<span class="donut-legend-label">' + escapeHtml(s.label) + '</span>' +
@@ -2889,14 +3038,25 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
 
     // 5. INTERACTIVE VIRTUAL DATA TABLE
     function renderTable(widget, rows, container, tableName) {
-      // Determine columns to display
-      let displayCols = ['task_id', 'title', 'project_name', 'orbit_level', 'burn_rate', 'status'];
-      if (tableName !== 'fact_tasks') {
-        displayCols = Object.keys(rows[0] || {}).slice(0, 6);
+      // Determine columns dynamically from table schema or row keys
+      const tableMeta = (window.__PARALLAX_DATA__.tables || []).find(t => t.name === tableName);
+      const schemaCols = (tableMeta && Array.isArray(tableMeta.columns)) ? tableMeta.columns.map(c => c.name) : [];
+      const rowCols = Object.keys(rows[0] || {});
+      const allCols = rowCols.length > 0 ? rowCols : schemaCols;
+      const preferredApogeeCols = ['task_id', 'title', 'project_name', 'orbit_level', 'burn_rate', 'status'];
+      let displayCols = allCols.slice(0, 6);
+      if (tableName === 'fact_tasks' && preferredApogeeCols.every(c => allCols.includes(c))) {
+        displayCols = preferredApogeeCols;
       }
 
+      if (!tableSortCol || !displayCols.includes(tableSortCol)) {
+        tableSortCol = displayCols[0] || '';
+      }
+
+      const filterCol = widget.config?.dimensionField || (displayCols.includes('status') ? 'status' : (displayCols.find(c => rows[0] && typeof resolveFieldValue(rows[0], tableName, c) === 'string') || ''));
+
       // Filter by search query
-      let filtered = rows;
+      let filtered = rows.slice();
       if (tableSearchQuery.trim()) {
         const q = tableSearchQuery.toLowerCase();
         filtered = filtered.filter(r => {
@@ -2908,13 +3068,18 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       }
 
       // Sort rows
-      filtered.sort((a, b) => {
-        const valA = resolveFieldValue(a, tableName, tableSortCol);
-        const valB = resolveFieldValue(b, tableName, tableSortCol);
-        if (valA < valB) return tableSortAsc ? -1 : 1;
-        if (valA > valB) return tableSortAsc ? 1 : -1;
-        return 0;
-      });
+      if (tableSortCol) {
+        filtered.sort((a, b) => {
+          const valA = resolveFieldValue(a, tableName, tableSortCol);
+          const valB = resolveFieldValue(b, tableName, tableSortCol);
+          if (valA === valB) return 0;
+          if (valA === undefined || valA === null) return 1;
+          if (valB === undefined || valB === null) return -1;
+          if (valA < valB) return tableSortAsc ? -1 : 1;
+          if (valA > valB) return tableSortAsc ? 1 : -1;
+          return 0;
+        });
+      }
 
       const totalRows = filtered.length;
       const totalPages = Math.max(1, Math.ceil(totalRows / tablePageSize));
@@ -2924,10 +3089,10 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       let html = '<div class="table-wrapper">' +
         '<div class="table-toolbar">' +
           '<div style="display:flex; align-items:center; gap:8px;">' +
-            '<input type="text" class="table-search-input" placeholder="Search rows..." value="' + escapeHtml(tableSearchQuery) + '" oninput="handleTableSearch(this.value)" />' +
+            '<input type="text" class="table-search-input" placeholder="Search rows..." value="' + escapeHtml(tableSearchQuery) + '" data-action="table-search" />' +
             '<span class="table-meta-tag">' + totalRows + ' rows</span>' +
           '</div>' +
-          '<span class="table-meta-tag">Click row to filter status</span>' +
+          (filterCol ? '<span class="table-meta-tag">Click row to filter ' + escapeHtml(filterCol.replace(/_/g, ' ')) + '</span>' : '') +
         '</div>' +
         '<div class="table-scroll-container">' +
           '<table class="data-table">' +
@@ -2936,24 +3101,28 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       displayCols.forEach(col => {
         const isCurrentSort = tableSortCol === col;
         const arrow = isCurrentSort ? (tableSortAsc ? ' ▲' : ' ▼') : '';
-        html += '<th onclick="handleTableSort(\\'' + col + '\\')">' + escapeHtml(col.replace(/_/g, ' ').toUpperCase()) + arrow + '</th>';
+        html += '<th data-action="table-sort" data-col="' + escapeHtml(col) + '">' + escapeHtml(col.replace(/_/g, ' ').toUpperCase()) + arrow + '</th>';
       });
 
       html += '</tr></thead><tbody>';
 
       if (pageRows.length === 0) {
-        html += '<tr><td colspan="' + displayCols.length + '" style="text-align:center; padding:24px; color:var(--text-muted);">No matching records</td></tr>';
+        html += '<tr><td colspan="' + Math.max(1, displayCols.length) + '" style="text-align:center; padding:24px; color:var(--text-muted);">No matching records</td></tr>';
       } else {
         pageRows.forEach(r => {
-          const statusVal = resolveFieldValue(r, tableName, 'status');
-          const isSelected = activeFilters['status']?.selected?.has(statusVal);
+          const filterVal = filterCol ? resolveFieldValue(r, tableName, filterCol) : undefined;
+          const filterValStr = filterVal !== undefined && filterVal !== null ? String(filterVal) : '';
+          const isSelected = Boolean(filterCol && activeFilters[filterCol]?.selected?.has(filterValStr));
+          const rowAttrs = filterCol && filterValStr
+            ? ' data-action="toggle-filter" data-field="' + escapeHtml(filterCol) + '" data-value="' + escapeHtml(filterValStr) + '"'
+            : '';
 
-          html += '<tr class="' + (isSelected ? 'selected' : '') + '" onclick="toggleFilter(\\'status\\', \\'' + escapeHtml(statusVal) + '\\')">';
+          html += '<tr class="' + (isSelected ? 'selected' : '') + '"' + rowAttrs + '>';
           displayCols.forEach(col => {
             const raw = resolveFieldValue(r, tableName, col);
             let displayVal = escapeHtml(typeof raw === 'number' ? raw.toLocaleString() : String(raw ?? ''));
             if (col === 'status') {
-              displayVal = '<span class="status-tag status-' + escapeHtml(raw) + '">' + displayVal + '</span>';
+              displayVal = '<span class="status-tag status-' + escapeHtml(String(raw ?? '')) + '">' + displayVal + '</span>';
             } else if (col === 'task_id') {
               displayVal = '<span style="color:var(--primary); font-weight:600;">#' + displayVal + '</span>';
             } else if (col === 'burn_rate') {
@@ -2969,8 +3138,8 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
         '<div class="table-pagination">' +
           '<span>Page ' + (tablePageIndex + 1) + ' of ' + totalPages + '</span>' +
           '<div style="display:flex; gap:6px;">' +
-            '<button class="page-btn" onclick="prevTablePage()" ' + (tablePageIndex === 0 ? 'disabled' : '') + '>&larr; Prev</button>' +
-            '<button class="page-btn" onclick="nextTablePage(' + totalPages + ')" ' + (tablePageIndex >= totalPages - 1 ? 'disabled' : '') + '>Next &rarr;</button>' +
+            '<button class="page-btn" data-action="prev-table-page" ' + (tablePageIndex === 0 ? 'disabled' : '') + '>&larr; Prev</button>' +
+            '<button class="page-btn" data-action="next-table-page" data-total-pages="' + totalPages + '" ' + (tablePageIndex >= totalPages - 1 ? 'disabled' : '') + '>Next &rarr;</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -2995,13 +3164,13 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       let html = '<div class="slicer-category-container">' +
         '<div class="slicer-header">' +
           '<span class="slicer-title">' + escapeHtml(cleanField.replace(/_/g, ' ').toUpperCase()) + '</span>' +
-          '<button class="slicer-clear-btn" onclick="clearFilter(\\'' + field + '\\')">Reset</button>' +
+          '<button class="slicer-clear-btn" data-action="clear-filter" data-field="' + escapeHtml(field) + '">Reset</button>' +
         '</div>' +
         '<div class="slicer-pills-list">';
 
       Object.entries(counts).forEach(([val, count]) => {
         const isSelected = selectedSet.has(val);
-        html += '<button class="slicer-pill' + (isSelected ? ' active' : '') + '" onclick="toggleFilter(\\'' + field + '\\', \\'' + escapeHtml(val).replace(/'/g, "\\'") + '\\')">' +
+        html += '<button class="slicer-pill' + (isSelected ? ' active' : '') + '" data-action="toggle-filter" data-field="' + escapeHtml(field) + '" data-value="' + escapeHtml(val) + '">' +
           '<span class="slicer-pill-label">' + escapeHtml(val) + '</span>' +
           '<span class="slicer-pill-count">' + count + '</span>' +
         '</button>';
@@ -3033,16 +3202,16 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       let html = '<div class="slicer-date-container">' +
         '<div class="slicer-header">' +
           '<span class="slicer-title">' + escapeHtml(cleanField.replace(/_/g, ' ').toUpperCase()) + ' RANGE</span>' +
-          '<button class="slicer-clear-btn" onclick="clearFilter(\\'' + field + '\\')">Reset</button>' +
+          '<button class="slicer-clear-btn" data-action="clear-filter" data-field="' + escapeHtml(field) + '">Reset</button>' +
         '</div>' +
         '<div class="slicer-date-inputs">' +
-          '<div class="date-input-group"><label>FROM</label><input type="date" value="' + curMin + '" onchange="handleDateRangeFilter(\\'' + field + '\\', this.value, \\'' + curMax + '\\')" /></div>' +
-          '<div class="date-input-group"><label>TO</label><input type="date" value="' + curMax + '" onchange="handleDateRangeFilter(\\'' + field + '\\', \\'' + curMin + '\\', this.value)" /></div>' +
+          '<div class="date-input-group"><label>FROM</label><input type="date" value="' + escapeHtml(curMin) + '" data-action="date-range-min" data-field="' + escapeHtml(field) + '" data-other="' + escapeHtml(curMax) + '" /></div>' +
+          '<div class="date-input-group"><label>TO</label><input type="date" value="' + escapeHtml(curMax) + '" data-action="date-range-max" data-field="' + escapeHtml(field) + '" data-other="' + escapeHtml(curMin) + '" /></div>' +
         '</div>' +
         '<div class="date-quick-chips">' +
-          '<button class="date-chip" onclick="handleDatePreset(\\'' + field + '\\', \\'all\\', \\'' + minDate + '\\', \\'' + maxDate + '\\')">All Time</button>' +
-          '<button class="date-chip" onclick="handleDatePreset(\\'' + field + '\\', \\'30d\\', \\'' + minDate + '\\', \\'' + maxDate + '\\')">Last 30 Days</button>' +
-          '<button class="date-chip" onclick="handleDatePreset(\\'' + field + '\\', \\'90d\\', \\'' + minDate + '\\', \\'' + maxDate + '\\')">Last Quarter</button>' +
+          '<button class="date-chip" data-action="date-preset" data-field="' + escapeHtml(field) + '" data-preset="all" data-min="' + escapeHtml(minDate) + '" data-max="' + escapeHtml(maxDate) + '">All Time</button>' +
+          '<button class="date-chip" data-action="date-preset" data-field="' + escapeHtml(field) + '" data-preset="30d" data-min="' + escapeHtml(minDate) + '" data-max="' + escapeHtml(maxDate) + '">Last 30 Days</button>' +
+          '<button class="date-chip" data-action="date-preset" data-field="' + escapeHtml(field) + '" data-preset="90d" data-min="' + escapeHtml(minDate) + '" data-max="' + escapeHtml(maxDate) + '">Last Quarter</button>' +
         '</div>' +
       '</div>';
       container.innerHTML = html;
@@ -3184,7 +3353,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
       container.innerHTML = '<div class="param-slider-wrap">' +
         '<div class="param-slider-header">' +
           '<span class="param-badge">{{' + escapeHtml(paramName) + '}}</span>' +
-          (cur !== defaultVal ? '<button class="param-preset-btn" onclick="resetParam(\\'' + escapeHtml(paramName) + '\\', ' + defaultVal + ')">Reset</button>' : '') +
+          (cur !== defaultVal ? '<button class="param-preset-btn" data-action="reset-param" data-param="' + escapeHtml(paramName) + '" data-value="' + defaultVal + '">Reset</button>' : '') +
         '</div>' +
         '<div>' +
           '<div class="param-hero-val" id="param-val-' + escapeHtml(paramName) + '">' + formatVal(cur) + '</div>' +
@@ -3194,7 +3363,7 @@ export async function generateStandaloneHtml(options: StandaloneExportOptions): 
           '<input type="range" class="param-range-input" id="param-input-' + escapeHtml(paramName) + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + cur + '">' +
           '<div class="param-ticks" style="margin-top: 6px;">' +
             '<span>' + min + unit + '</span>' +
-            '<button class="param-preset-btn" onclick="setParam(\\'' + escapeHtml(paramName) + '\\', ' + defaultVal + ')">Default (' + defaultVal + unit + ')</button>' +
+            '<button class="param-preset-btn" data-action="set-param" data-param="' + escapeHtml(paramName) + '" data-value="' + defaultVal + '">Default (' + defaultVal + unit + ')</button>' +
             '<span>' + max + unit + '</span>' +
           '</div>' +
         '</div>' +

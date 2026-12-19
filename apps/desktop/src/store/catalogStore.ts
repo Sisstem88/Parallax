@@ -5,6 +5,8 @@ import {
   parseCsvText,
   parseApogeeWorkspace,
   ParallaxEngine,
+  quoteIdent,
+  quoteLiteral,
   setCatalogTableResolver,
   setMemoryCatalogCache,
 } from '@parallax/query-client';
@@ -509,13 +511,19 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
 
   castColumnType: async (tableName: string, colName: string, newType: string): Promise<{ success: boolean; error?: string }> => {
     try {
+      const safeType = newType.trim();
+      if (!/^[A-Za-z][A-Za-z0-9_(),\s]*$/.test(safeType)) {
+        return { success: false, error: `Invalid target column type: ${newType}` };
+      }
       const engine = ParallaxEngine.getInstance();
       await engine.init();
+      const qTable = quoteIdent(tableName);
+      const qCol = quoteIdent(colName);
       // DuckDB idiomatic column cast replacing the table with TRY_CAST
-      const castSql = `CREATE OR REPLACE TABLE "${tableName}" AS SELECT * EXCLUDE ("${colName}"), TRY_CAST("${colName}" AS ${newType}) AS "${colName}" FROM "${tableName}";`;
+      const castSql = `CREATE OR REPLACE TABLE ${qTable} AS SELECT * EXCLUDE (${qCol}), TRY_CAST(${qCol} AS ${safeType}) AS ${qCol} FROM ${qTable};`;
       await engine.rawQuery(castSql);
 
-      const { rows: allRows } = await engine.rawQuery(`SELECT * FROM "${tableName}";`);
+      const { rows: allRows } = await engine.rawQuery(`SELECT * FROM ${qTable};`);
       const previewRows = allRows.slice(0, 100);
       const colProfiles = buildColumnProfilesFromRows(previewRows);
 
@@ -557,9 +565,8 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
         }
       })
       .catch(() => {});
-    const safeTable = name.replace(/"/g, '""');
     ParallaxEngine.getInstance()
-      .rawQuery(`DROP TABLE IF EXISTS "${safeTable}";`)
+      .rawQuery(`DROP TABLE IF EXISTS ${quoteIdent(name)};`)
       .catch(() => {});
   },
 
@@ -567,12 +574,12 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
     try {
       const engine = ParallaxEngine.getInstance();
       await engine.init();
-      const safeTable = tableName.replace(/"/g, '""');
-      const safeCol = colName.replace(/"/g, '""');
+      const qTable = quoteIdent(tableName);
+      const qCol = quoteIdent(colName);
       // Real DuckDB table transformation with computed expression
-      await engine.rawQuery(`CREATE OR REPLACE TABLE "${safeTable}" AS SELECT *, (${expr}) AS "${safeCol}" FROM "${safeTable}";`);
+      await engine.rawQuery(`CREATE OR REPLACE TABLE ${qTable} AS SELECT *, (${expr}) AS ${qCol} FROM ${qTable};`);
 
-      const { rows: allRows } = await engine.rawQuery(`SELECT * FROM "${safeTable}";`);
+      const { rows: allRows } = await engine.rawQuery(`SELECT * FROM ${qTable};`);
       const previewRows = allRows.slice(0, 100);
       const colProfiles = buildColumnProfilesFromRows(previewRows);
 
@@ -608,7 +615,7 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
       const engine = ParallaxEngine.getInstance();
       await engine.init();
 
-      const quote = (ident: string) => `"${ident.replace(/"/g, '""')}"`;
+      const quote = quoteIdent;
 
       // 1. Ensure PK is included in selected columns
       const allDimCols = selectedColumns.includes(primaryKey)
@@ -888,8 +895,8 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
 
         await engine.registerParquetBuffer(baseName, uint8);
 
-        const previewRes = await engine.rawQuery(`SELECT * FROM "${baseName}" LIMIT 100;`);
-        const countRes = await engine.rawQuery(`SELECT COUNT(*)::INT as cnt FROM "${baseName}";`);
+        const previewRes = await engine.rawQuery(`SELECT * FROM ${quoteIdent(baseName)} LIMIT 100;`);
+        const countRes = await engine.rawQuery(`SELECT COUNT(*)::INT as cnt FROM ${quoteIdent(baseName)};`);
         const totalCount = countRes.rows[0]?.cnt || previewRes.rows.length;
         const colProfiles = buildColumnProfilesFromRows(previewRes.rows);
 
@@ -913,10 +920,10 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
         const virtualFileName = `${baseName}_${Date.now()}.arrow`;
 
         await engine.registerFileBuffer(virtualFileName, uint8);
-        await engine.rawQuery(`CREATE OR REPLACE TABLE "${baseName}" AS SELECT * FROM read_ipc('${virtualFileName}');`);
+        await engine.rawQuery(`CREATE OR REPLACE TABLE ${quoteIdent(baseName)} AS SELECT * FROM read_ipc(${quoteLiteral(virtualFileName)});`);
 
-        const previewRes = await engine.rawQuery(`SELECT * FROM "${baseName}" LIMIT 100;`);
-        const countRes = await engine.rawQuery(`SELECT COUNT(*)::INT as cnt FROM "${baseName}";`);
+        const previewRes = await engine.rawQuery(`SELECT * FROM ${quoteIdent(baseName)} LIMIT 100;`);
+        const countRes = await engine.rawQuery(`SELECT COUNT(*)::INT as cnt FROM ${quoteIdent(baseName)};`);
         const totalCount = countRes.rows[0]?.cnt || previewRes.rows.length;
         const colProfiles = buildColumnProfilesFromRows(previewRes.rows);
 
@@ -961,7 +968,7 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
       const dataMap: Record<string, any[]> = {};
       for (const t of newTablesToAdd) {
         try {
-          const allRowsRes = await engine.rawQuery(`SELECT * FROM "${t.name}";`);
+          const allRowsRes = await engine.rawQuery(`SELECT * FROM ${quoteIdent(t.name)};`);
           dataMap[t.name] = allRowsRes.rows;
         } catch {
           dataMap[t.name] = t.previewRows;

@@ -142,6 +142,9 @@ export const FocusedEditorialEditorModal: React.FC<FocusedEditorialEditorModalPr
   const modalContent = (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs font-sans select-none animate-in fade-in duration-150">
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="focused-editorial-modal-title"
         className="relative w-full max-w-2xl bg-[var(--plx-surface)] border border-[var(--plx-border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] animate-in zoom-in-95 duration-150"
         style={{
           backgroundColor: 'var(--plx-surface, #12141a)',
@@ -170,7 +173,7 @@ export const FocusedEditorialEditorModal: React.FC<FocusedEditorialEditorModalPr
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-display font-semibold text-sm text-[var(--plx-text)] tracking-wide">
+                <h3 id="focused-editorial-modal-title" className="font-display font-semibold text-sm text-[var(--plx-text)] tracking-wide">
                   {isCallout ? 'Focused Callout Editor' : 'Focused Narrative Editor'}
                 </h3>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--plx-card)] border border-[var(--plx-border)] text-[var(--plx-text-muted)]">
@@ -189,6 +192,7 @@ export const FocusedEditorialEditorModal: React.FC<FocusedEditorialEditorModalPr
             </kbd>
             <button
               onClick={onClose}
+              aria-label="Close editorial editor"
               title="Close without saving"
               className="p-1.5 rounded-lg text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] hover:bg-[var(--plx-card)] transition-colors cursor-pointer"
             >

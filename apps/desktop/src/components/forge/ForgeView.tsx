@@ -107,7 +107,7 @@ export const ForgeView: React.FC = () => {
       <input
         ref={apogeeInputRef}
         type="file"
-        accept=".apogee,.json,.db,.sqlite"
+        accept=".apogee,.json"
         onChange={handleFileUpload}
         className="hidden"
       />
@@ -175,7 +175,7 @@ export const ForgeView: React.FC = () => {
                   <Database className="w-4 h-4 text-[var(--prism-secondary)]" />
                   <div>
                     <div className="font-medium text-[11px]">Apogee Workspace Bridge</div>
-                    <div className="text-[9px] text-[var(--plx-text-muted)]">.apogee or SQLite database</div>
+                    <div className="text-[9px] text-[var(--plx-text-muted)]">.apogee or JSON workspace</div>
                   </div>
                 </button>
 
@@ -567,11 +567,16 @@ export const ForgeView: React.FC = () => {
       {/* Modal Dropzone Dialog */}
       {isDropzoneModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="w-full max-w-2xl rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl overflow-hidden relative">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="forge-dropzone-modal-title"
+            className="w-full max-w-2xl rounded-2xl border border-[var(--plx-border)] bg-[var(--plx-surface)] shadow-2xl overflow-hidden relative"
+          >
             <div className="px-6 py-4 border-b border-[var(--plx-border)] bg-[var(--plx-card-header)] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Database className="w-4 h-4 text-[var(--prism-primary)]" />
-                <h3 className="font-display font-semibold text-sm text-[var(--plx-text)]">
+                <h3 id="forge-dropzone-modal-title" className="font-display font-semibold text-sm text-[var(--plx-text)]">
                   Mount Analytical Data Source in DuckDB
                 </h3>
               </div>
@@ -634,7 +639,15 @@ const TableTreeItem: React.FC<TableTreeItemProps> = ({
   return (
     <div className="relative group">
       <div
+        role="button"
+        tabIndex={0}
         onClick={onSelect}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelect();
+          }
+        }}
         className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between relative overflow-hidden ${
           isSelected
             ? 'bg-[var(--plx-card)] border-[var(--plx-border)] shadow-md text-[var(--plx-text)] ring-1 ring-[var(--prism-primary)]/40'
@@ -665,6 +678,7 @@ const TableTreeItem: React.FC<TableTreeItemProps> = ({
         {/* 3-Dots Context Menu Trigger */}
         <button
           onClick={onToggleContextMenu}
+          aria-label={`Table options for ${table.name}`}
           className="p-1 rounded hover:bg-[var(--plx-surface)] text-[var(--plx-text-muted)] hover:text-[var(--plx-text)] opacity-60 group-hover:opacity-100 transition-opacity"
         >
           <MoreVertical className="w-3.5 h-3.5" />

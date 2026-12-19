@@ -140,7 +140,16 @@ export const MeasureCatalogDrawer: React.FC = () => {
               <div key={category} className="rounded-xl border border-[var(--plx-border)] bg-[var(--plx-card)]/30 overflow-hidden">
                 {/* Category Folder Header */}
                 <div
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={isExpanded}
                   onClick={() => toggleCategory(category)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      toggleCategory(category);
+                    }
+                  }}
                   className={`px-3 py-2 bg-[var(--plx-card)]/60 hover:bg-[var(--plx-card)] flex items-center justify-between cursor-pointer transition-colors ${
                     isExpanded ? 'border-b border-[var(--plx-border)]/50' : ''
                   }`}
