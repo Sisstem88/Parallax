@@ -4,14 +4,76 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Parallax — Local-First Business Intelligence | SISSTEM88</title>
-  <meta name="description" content="A fast, private BI that runs locally on your desktop... and free." />
+  <meta name="description" content="A fast, private BI tool that runs locally on your desktop — offline and free." />
+  <meta name="theme-color" content="#F5F6F7" />
+  <link rel="canonical" href="https://sisstem88.github.io/Parallax/" />
 
-  <!-- Google Fonts: Space Grotesk (700), Inter (400, 500, 600), JetBrains Mono (400, 500) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
+  <!-- Open Graph & Twitter Card -->
+  <meta property="og:title" content="Parallax — Local-First Business Intelligence" />
+  <meta property="og:description" content="A fast, private BI tool that runs locally on your desktop — offline and free. Powered by embedded DuckDB." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://sisstem88.github.io/Parallax/" />
+  <meta property="og:image" content="https://sisstem88.github.io/Parallax/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Parallax — Local-First Business Intelligence" />
+  <meta name="twitter:description" content="A fast, private BI tool that runs locally on your desktop — offline and free." />
+  <meta name="twitter:image" content="https://sisstem88.github.io/Parallax/og-image.png" />
+
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Parallax",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "macOS, Windows, Linux",
+      "softwareVersion": "0.2.1",
+      "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+      "url": "https://sisstem88.github.io/Parallax/",
+      "downloadUrl": "https://github.com/Sisstem88/Parallax/releases",
+      "image": "https://sisstem88.github.io/Parallax/og-image.png",
+      "author": {
+        "@type": "Person",
+        "name": "James Edwards",
+        "url": "https://github.com/AnxAnd"
+      },
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "GBP"
+      }
+    }
+  </script>
 
   <style>
+    /* ===================================================================== */
+    /* 0. SELF-HOSTED FONTS (Zero third-party font requests)                 */
+    /* ===================================================================== */
+    @font-face {
+      font-family: 'Inter';
+      font-style: normal;
+      font-weight: 400 600;
+      font-display: swap;
+      src: url('./fonts/inter-400.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'JetBrains Mono';
+      font-style: normal;
+      font-weight: 400 500;
+      font-display: swap;
+      src: url('./fonts/jetbrains-mono-400.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Space Grotesk';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('./fonts/space-grotesk-700.woff2') format('woff2');
+    }
+
     /* ===================================================================== */
     /* 1. DESIGN TOKENS & RESET (@sisstem88 Swiss-Grid Architectural System) */
     /* ===================================================================== */
@@ -146,10 +208,15 @@
       perspective: 800px;
       width: 84px;
       height: 84px;
+      display: block;
       border-radius: 19px;
       overflow: visible;
       cursor: pointer;
       user-select: none;
+      background: none;
+      border: 0;
+      padding: 0;
+      font: inherit;
       -webkit-tap-highlight-color: transparent;
     }
 
@@ -374,6 +441,65 @@
       color: var(--text-slate);
     }
 
+    .install-hint {
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      line-height: 1.55;
+      color: var(--text-slate);
+      max-width: 56ch;
+    }
+
+    .preview-section {
+      padding-bottom: 56px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .preview-frame {
+      border: 1px solid var(--border-hairline);
+      border-radius: 4px;
+      overflow: hidden;
+      background-color: #111315;
+    }
+
+    .preview-frame img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .preview-caption-row {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      padding: 18px 20px;
+      background-color: #FFFFFF;
+      border: 1px solid var(--border-hairline);
+      border-radius: 3px;
+    }
+
+    .note-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-slate);
+      margin-bottom: 6px;
+    }
+
+    .note-body {
+      font-size: 0.9rem;
+      line-height: 1.55;
+      color: var(--text-ink);
+    }
+
+    @media (max-width: 720px) {
+      .preview-caption-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
     /* ===================================================================== */
     /* 4. SINGLE-COLUMN VERTICAL LIST SWISS-GRID PILLARS SECTION             */
     /* ===================================================================== */
@@ -589,12 +715,11 @@
 
         <!-- Left Column: Exploded Isometric App Icon (No Caption/Label Below) -->
         <div class="hero-icon-col">
-          <div id="parallax-iso-trigger"
-               class="parallax-iso-stage"
-               role="button"
-               tabindex="0"
-               aria-pressed="false"
-               aria-label="Parallax monochrome application icon — hover or tap to inspect geometric layers in exploded isometric view">
+          <button type="button"
+                  id="parallax-iso-trigger"
+                  class="parallax-iso-stage"
+                  aria-pressed="false"
+                  aria-label="Parallax monochrome application icon — hover or tap to inspect geometric layers in exploded isometric view">
             <div class="parallax-iso-stack">
 
               <!-- Layer 1 (Z = 0px): Matte Charcoal/Obsidian Rounded Squircle Base & Radial Glow -->
@@ -637,25 +762,25 @@
               </svg>
 
             </div>
-          </div>
+          </button>
         </div>
 
         <!-- Right Column: Eyebrow, Cipher Title, Subtitle & OS Download Selector -->
         <div>
           <p class="hero-eyebrow">
-            LOCAL-FIRST BUSINESS INTELLIGENCE
+            LOCAL-FIRST BUSINESS INTELLIGENCE &middot; BETA (v0.2.1)
           </p>
 
           <h1 id="hero-title"
               data-cipher="Parallax"
               data-cipher-duration="620"
-              tabindex="0"
+              aria-label="Parallax"
               class="hero-title">
             Parallax
           </h1>
 
           <p class="hero-description">
-            A fast, private BI that runs locally on your desktop... and free.
+            A fast, private BI tool that runs locally on your desktop&mdash;offline and free.
           </p>
 
           <!-- Primary Download Action Block -->
@@ -704,10 +829,40 @@
               <p id="primary-format-detail" class="primary-format-detail" aria-live="polite">
                 .dmg &middot; Apple Silicon &amp; Intel
               </p>
+              <p class="install-hint">
+                How to open unsigned builds: on macOS right-click &rarr; Open (or run <code>xattr -cr</code>); on Windows click <em>More info</em> &rarr; <em>Run anyway</em>.
+              </p>
             </div>
           </div>
         </div>
 
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- 2B. APPLICATION SCREENSHOT & PERSONAL NOTE                          -->
+      <!-- =================================================================== -->
+      <section aria-label="Application preview" class="preview-section">
+        <div class="preview-frame">
+          <img src="./assets/parallax-preview.png"
+               alt="Parallax desktop dashboard canvas showing DuckDB KPI cards, orbital radar widget, and data grid"
+               width="1440"
+               height="900"
+               loading="eager" />
+        </div>
+        <div class="preview-caption-row">
+          <div>
+            <p class="note-eyebrow">WHAT I USE IT FOR</p>
+            <p class="note-body">
+              I use Parallax to explore messy CSV, Excel, and Parquet exports locally with DuckDB SQL and send single-file interactive HTML reports without spinning up a cloud BI server.
+            </p>
+          </div>
+          <div>
+            <p class="note-eyebrow">STATUS &amp; SYSTEM REQUIREMENTS</p>
+            <p class="note-body">
+              Beta (v0.2.1, GPLv3). Requires macOS 12+, Windows 10/11 (x64), or Linux (x86_64), ~150 MB disk space, and RAM sized to your datasets.
+            </p>
+          </div>
+        </div>
       </section>
 
       <!-- =================================================================== -->
@@ -735,7 +890,7 @@
           <div class="pillar-content">
             <h2 data-cipher="01 — LOCAL-FIRST"
                 data-cipher-duration="680"
-                tabindex="0"
+                aria-label="01 — LOCAL-FIRST"
                 class="pillar-heading">
               <span class="pillar-num">01 &mdash;</span> LOCAL-FIRST
             </h2>
@@ -765,7 +920,7 @@
           <div class="pillar-content">
             <h2 data-cipher="02 — HIGH-PERFORMANCE"
                 data-cipher-duration="680"
-                tabindex="0"
+                aria-label="02 — HIGH-PERFORMANCE"
                 class="pillar-heading">
               <span class="pillar-num">02 &mdash;</span> HIGH-PERFORMANCE
             </h2>
@@ -808,7 +963,7 @@
           <div class="pillar-content">
             <h2 data-cipher="03 — CROSS-PLATFORM"
                 data-cipher-duration="680"
-                tabindex="0"
+                aria-label="03 — CROSS-PLATFORM"
                 class="pillar-heading">
               <span class="pillar-num">03 &mdash;</span> CROSS-PLATFORM
             </h2>
@@ -841,9 +996,18 @@
         <span class="footer-wordmark">SISSTEM88</span>
       </a>
 
-      <!-- Right: Platforms & GitHub Link -->
+      <!-- Right: Licence, Contact & GitHub Link -->
       <div class="footer-right">
-        <span>macOS &middot; Windows &middot; Linux</span>
+        <span>GPLv3 &middot; Built by someone who uses it every day</span>
+        <span aria-hidden="true" class="os-sep">&middot;</span>
+        <a href="mailto:sisstem88@gmail.com" class="footer-github-link">sisstem88@gmail.com</a>
+        <span aria-hidden="true" class="os-sep">&middot;</span>
+        <a href="https://github.com/Sisstem88/Parallax/issues"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="footer-github-link">
+          Issues
+        </a>
         <span aria-hidden="true" class="os-sep">&middot;</span>
         <a href="https://github.com/Sisstem88/Parallax"
            target="_blank"
@@ -934,38 +1098,7 @@
         return 'macos';
       }
 
-      async function resolveLatestReleaseAssets() {
-        try {
-          const res = await fetch('https://api.github.com/repos/Sisstem88/Parallax/releases/latest', {
-            headers: { Accept: 'application/vnd.github+json' },
-          });
-          if (!res.ok) return;
-          const release = await res.json();
-          const assets = Array.isArray(release.assets) ? release.assets : [];
-
-          const dmg = assets.find(function (a) { return /\.dmg$/i.test(a.name); });
-          const exe = assets.find(function (a) { return /-setup\.exe$/i.test(a.name); }) ||
-                      assets.find(function (a) { return /\.exe$/i.test(a.name); });
-          const linuxAppImage = assets.find(function (a) { return /\.AppImage$/i.test(a.name); });
-          const linuxDeb = assets.find(function (a) { return /\.deb$/i.test(a.name); });
-
-          if (dmg && dmg.browser_download_url) PLATFORM_TARGETS.macos.url = dmg.browser_download_url;
-          if (exe && exe.browser_download_url) PLATFORM_TARGETS.windows.url = exe.browser_download_url;
-          if (linuxAppImage && linuxAppImage.browser_download_url) {
-            PLATFORM_TARGETS.linux.url = linuxAppImage.browser_download_url;
-          } else if (linuxDeb && linuxDeb.browser_download_url) {
-            PLATFORM_TARGETS.linux.url = linuxDeb.browser_download_url;
-            PLATFORM_TARGETS.linux.format = '.deb \u00B7 x86_64';
-          }
-
-          selectPlatform(activeOS);
-        } catch (_) {
-          // Retain releases/latest fallback if private, offline, or unpublished
-        }
-      }
-
       selectPlatform(detectVisitorOS());
-      resolveLatestReleaseAssets();
 
       // =====================================================================
       // 2. HERO ICON EXPLODED ISOMETRIC TAP / KEYBOARD TOGGLE
@@ -973,6 +1106,23 @@
       const isoTrigger = document.getElementById('parallax-iso-trigger');
 
       if (isoTrigger) {
+        function syncIsoMotionAccessibility() {
+          if (prefersReducedMotion.matches) {
+            isoTrigger.classList.remove('is-exploded');
+            isoTrigger.disabled = true;
+            isoTrigger.removeAttribute('aria-pressed');
+          } else {
+            isoTrigger.disabled = false;
+            if (!isoTrigger.hasAttribute('aria-pressed')) {
+              isoTrigger.setAttribute('aria-pressed', 'false');
+            }
+          }
+        }
+        syncIsoMotionAccessibility();
+        if (typeof prefersReducedMotion.addEventListener === 'function') {
+          prefersReducedMotion.addEventListener('change', syncIsoMotionAccessibility);
+        }
+
         function toggleExploded(forceState) {
           if (prefersReducedMotion.matches) return;
           const nextState =
@@ -988,10 +1138,7 @@
         });
 
         isoTrigger.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            toggleExploded();
-          } else if (e.key === 'Escape') {
+          if (e.key === 'Escape') {
             toggleExploded(false);
           }
         });
@@ -1071,15 +1218,6 @@
 
         el._cipherFrameId = requestAnimationFrame(step);
       }
-
-      cipherHeadings.forEach(function (heading) {
-        heading.addEventListener('mouseenter', function () {
-          decodeHeading(heading);
-        });
-        heading.addEventListener('focus', function () {
-          decodeHeading(heading);
-        });
-      });
 
       if ('IntersectionObserver' in window) {
         const cipherObserver = new IntersectionObserver(
