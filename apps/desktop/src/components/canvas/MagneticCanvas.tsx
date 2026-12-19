@@ -40,6 +40,7 @@ import { useThemeStore } from '../../store/themeStore';
 import { useCanvasStore, DEFAULT_WIDGETS } from '../../store/canvasStore';
 import { useCatalogStore } from '../../store/catalogStore';
 import { useMeasureStore } from '../../store/measureStore';
+import { useWorkspaceStore } from '../../store/workspaceStore';
 
 export interface MagneticCanvasProps {
   containerId?: string;
@@ -51,6 +52,7 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
   const { setToast } = useThemeStore();
   const { tables } = useCatalogStore();
   const { measures } = useMeasureStore();
+  const { welcomeDismissed } = useWorkspaceStore();
 
   const {
     widgets,
@@ -667,8 +669,8 @@ export const MagneticCanvas: React.FC<MagneticCanvasProps> = ({
           </WidgetContainer>
         ))}
 
-        {/* First-Run Welcome Overlay when no tables exist in catalog */}
-        {tables.length === 0 && <FirstRunWelcomeOverlay />}
+        {/* First-Run Welcome Overlay when no tables exist in catalog and user has not skipped it */}
+        {tables.length === 0 && !welcomeDismissed && <FirstRunWelcomeOverlay />}
 
         {/* Empty Canvas State Prompt (when tables exist but canvas has no widgets) */}
         {tables.length > 0 && widgets.length === 0 && (

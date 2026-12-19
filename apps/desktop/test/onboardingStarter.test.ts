@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import {
   generateSampleSales,
   generateDimOrderDates,
@@ -7,6 +8,7 @@ import {
   generateDimCustomers,
   generateSalesDataset,
 } from '../src/store/catalogStore.ts';
+import { useWorkspaceStore } from '../src/store/workspaceStore.ts';
 
 describe('First-Run Onboarding Starter Datasets', () => {
   it('generates fully populated B2B SaaS revenue fact table', () => {
@@ -60,5 +62,32 @@ describe('First-Run Onboarding Starter Datasets', () => {
     assert.equal(dataset.dates.name, 'dim_order_dates');
     assert.equal(dataset.products.name, 'dim_products');
     assert.equal(dataset.customers.name, 'dim_customers');
+  });
+
+  it('persists skipping and resetting the welcome overlay', async () => {
+    const store = useWorkspaceStore.getState();
+    store.resetWelcome();
+    assert.equal(useWorkspaceStore.getState().welcomeDismissed, false);
+    assert.equal(localStorage.getItem('parallax_welcome_dismissed_v1'), null);
+
+    store.dismissWelcome();
+    assert.equal(useWorkspaceStore.getState().welcomeDismissed, true);
+    assert.equal(localStorage.getItem('parallax_welcome_dismissed_v1'), 'true');
+
+    store.resetWelcome();
+    assert.equal(useWorkspaceStore.getState().welcomeDismissed, false);
+
+    const overlaySource = await fs.readFile(
+      new URL('../src/components/onboarding/FirstRunWelcomeOverlay.tsx', import.meta.url),
+      'utf8'
+    );
+    assert.match(overlaySource, /dismissWelcome/);
+    assert.match(overlaySource, /Skip tutorial/);
+
+    const canvasSource = await fs.readFile(
+      new URL('../src/components/canvas/MagneticCanvas.tsx', import.meta.url),
+      'utf8'
+    );
+    assert.match(canvasSource, /!welcomeDismissed\s*&&\s*<FirstRunWelcomeOverlay/);
   });
 });

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Upload,
   Rocket,
@@ -7,6 +7,7 @@ import {
   FolderOpen,
   ArrowRight,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { useCatalogStore } from '../../store/catalogStore';
 import { useCanvasStore } from '../../store/canvasStore';
@@ -17,8 +18,18 @@ import { useRelationshipStore } from '../../store/relationshipStore';
 export const FirstRunWelcomeOverlay: React.FC = () => {
   const { registerUploadedFile, loadSampleDataset, isIngesting } = useCatalogStore();
   const { generateDashboardForTable, applyPresetTemplate } = useCanvasStore();
-  const { setActiveWorkspace } = useWorkspaceStore();
+  const { setActiveWorkspace, dismissWelcome } = useWorkspaceStore();
   const { setToast } = useThemeStore();
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        dismissWelcome();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [dismissWelcome]);
 
   const [isDragOver, setIsDragOver] = useState(false);
   const [loadingDataset, setLoadingDataset] = useState<string | null>(null);
@@ -122,9 +133,25 @@ export const FirstRunWelcomeOverlay: React.FC = () => {
         className="hidden"
       />
 
-      <div className="rounded-3xl border border-[var(--plx-border)] bg-[var(--plx-surface)]/95 backdrop-blur-xl shadow-2xl p-7 md:p-9 overflow-hidden relative">
+      <div
+        role="dialog"
+        aria-labelledby="parallax-welcome-title"
+        className="rounded-3xl border border-[var(--plx-border)] bg-[var(--plx-surface)]/95 backdrop-blur-xl shadow-2xl p-7 md:p-9 overflow-hidden relative"
+      >
         {/* Optical Background Sheen */}
         <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-bl from-[var(--prism-primary)]/10 via-[var(--prism-secondary)]/5 to-transparent blur-3xl pointer-events-none" />
+
+        {/* Skip / Close Button */}
+        <button
+          type="button"
+          onClick={dismissWelcome}
+          aria-label="Skip welcome tutorial"
+          title="Skip tutorial (Esc)"
+          className="absolute top-5 right-5 z-10 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--plx-border)] bg-[var(--plx-card)]/80 hover:border-[var(--prism-primary)] hover:text-[var(--plx-text)] text-[var(--plx-text-muted)] text-[11px] font-mono transition-colors cursor-pointer"
+        >
+          <span>Skip</span>
+          <X className="w-3.5 h-3.5" />
+        </button>
 
         {/* Header Title */}
         <div className="text-center max-w-xl mx-auto mb-7">
@@ -132,7 +159,7 @@ export const FirstRunWelcomeOverlay: React.FC = () => {
             <Sparkles className="w-3.5 h-3.5" />
             <span>LOCAL-FIRST OLAP & BI STUDIO</span>
           </div>
-          <h2 className="font-display font-bold text-2xl md:text-3xl text-[var(--plx-text)] tracking-tight">
+          <h2 id="parallax-welcome-title" className="font-display font-bold text-2xl md:text-3xl text-[var(--plx-text)] tracking-tight">
             Welcome to Parallax
           </h2>
           <p className="font-mono text-xs text-[var(--plx-text-muted)] mt-2 leading-relaxed">
@@ -274,13 +301,24 @@ export const FirstRunWelcomeOverlay: React.FC = () => {
             <span>100% In-Process DuckDB • Zero Data Egress • Local-First</span>
           </div>
 
-          <button
-            onClick={() => setActiveWorkspace('forge')}
-            className="hover:text-[var(--plx-text)] flex items-center gap-1 transition-colors cursor-pointer"
-          >
-            <span>Open Data Forge</span>
-            <ArrowRight className="w-3 h-3" />
-          </button>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={dismissWelcome}
+              className="hover:text-[var(--plx-text)] transition-colors cursor-pointer"
+            >
+              Skip tutorial
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveWorkspace('forge')}
+              className="hover:text-[var(--plx-text)] flex items-center gap-1 transition-colors cursor-pointer"
+            >
+              <span>Open Data Forge</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
         </div>
       </div>
     </div>
