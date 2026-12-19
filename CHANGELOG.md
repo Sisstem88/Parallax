@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [Unreleased]
+
+### Added
+* **Skippable First-Run Welcome Overlay**: Added top-right **Skip ×**, footer **Skip tutorial**, and `Escape` key dismissal controls (`dismissWelcome` / `resetWelcome`) persisted under `parallax_welcome_dismissed_v1` in `localStorage` so users who already know their way around or want a blank canvas aren't blocked by the welcome card whenever zero tables are loaded.
+
+### Security & Fixes
+* **Standalone HTML Export XSS Hardening**: Replaced inline DOM event strings with delegated `addEventListener` handlers and `escapeHtml`-escaped `data-*` attributes, tightened CSS colour/alignment sanitisation, and removed hardcoded column assumptions.
+* **Tauri & DuckDB Isolation**: Disabled `withGlobalTauri`, added an explicit desktop CSP, removed wildcard `fs:read-all`/`fs:write-all`/`**` scopes, disabled DuckDB external access on user query connections, and added isolated staging ingestion + RAII temp-file cleanup.
+* **Authenticated MCP Bridge**: Added WebSocket `Origin` validation and mandatory token handshake authentication on the local MCP bridge with explicit opt-in connection controls in the UI.
+* **Offline Desktop Fonts, SQL Escaping & CI**: Bundled desktop fonts locally (removing Google Fonts network requests), adopted SQL identifier/literal quoting helpers, improved modal/keyboard accessibility, and added GitHub Actions CI.
+
+---
+
 ## [0.2.1] — 2026-11-29
 
 ### Added
