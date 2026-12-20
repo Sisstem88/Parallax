@@ -8,7 +8,40 @@ import {
   generateDimCustomers,
   generateSalesDataset,
 } from '../src/store/catalogStore.ts';
-import { useWorkspaceStore } from '../src/store/workspaceStore.ts';
+
+// Install an isolated in-memory localStorage shim before workspaceStore evaluates
+const memStore = new Map<string, string>();
+const memoryStorage = {
+  getItem: (key: string) => memStore.get(key) ?? null,
+  setItem: (key: string, val: string) => {
+    memStore.set(key, String(val));
+  },
+  removeItem: (key: string) => {
+    memStore.delete(key);
+  },
+  clear: () => {
+    memStore.clear();
+  },
+  key: (idx: number) => Array.from(memStore.keys())[idx] ?? null,
+  get length() {
+    return memStore.size;
+  },
+};
+
+Object.defineProperty(globalThis, 'localStorage', {
+  value: memoryStorage,
+  configurable: true,
+  writable: true,
+});
+if (typeof window !== 'undefined') {
+  Object.defineProperty(window, 'localStorage', {
+    value: memoryStorage,
+    configurable: true,
+    writable: true,
+  });
+}
+
+const { useWorkspaceStore } = await import('../src/store/workspaceStore.ts');
 
 describe('First-Run Onboarding Starter Datasets', () => {
   it('generates fully populated B2B SaaS revenue fact table', () => {
