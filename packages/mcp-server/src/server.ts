@@ -213,6 +213,202 @@ export function createParallaxMcpServer(bridge: ParallaxBridgeServer) {
             required: ['message'],
           },
         },
+        {
+          name: 'parallax_load_sample_dataset',
+          description:
+            'Load a built-in Parallax sample dataset ("apogee" or "sales") into DuckDB and the catalog.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              datasetId: {
+                type: 'string',
+                enum: ['apogee', 'sales'],
+                description: 'Sample dataset to load',
+              },
+            },
+            required: ['datasetId'],
+          },
+        },
+        {
+          name: 'parallax_extract_dimension',
+          description:
+            'Normalise a flat table into a Star Schema by extracting distinct columns into a new dimension table linked by a primary/foreign key.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              sourceTableName: { type: 'string', description: 'Existing flat or fact table name' },
+              dimensionTableName: { type: 'string', description: 'New dimension table name (e.g. "dim_customers")' },
+              primaryKey: { type: 'string', description: 'Join key column linking fact to dimension' },
+              selectedColumns: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'Columns to move/copy into the dimension table',
+              },
+              removeFromSource: {
+                type: 'boolean',
+                description: 'Drop non-key extracted columns from source table (default true)',
+              },
+            },
+            required: ['sourceTableName', 'dimensionTableName', 'primaryKey', 'selectedColumns'],
+          },
+        },
+        {
+          name: 'parallax_create_computed_column',
+          description:
+            'Add a new DuckDB SQL computed column directly onto an existing table in The Forge.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              tableName: { type: 'string' },
+              columnName: { type: 'string' },
+              sqlExpression: {
+                type: 'string',
+                description: 'DuckDB SQL expression (e.g. "revenue - cost")',
+              },
+            },
+            required: ['tableName', 'columnName', 'sqlExpression'],
+          },
+        },
+        {
+          name: 'parallax_unload_table',
+          description: 'Remove a table from the Parallax data catalog.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              tableName: { type: 'string' },
+            },
+            required: ['tableName'],
+          },
+        },
+        {
+          name: 'parallax_get_star_schema',
+          description:
+            'Inspect the Constellation star-schema ERD: tables (fact/dimension roles), foreign-key join relationships, and schema validation warnings/errors.',
+          inputSchema: {
+            type: 'object',
+            properties: {},
+          },
+        },
+        {
+          name: 'parallax_build_star_schema',
+          description:
+            'Build and lay out a Star Schema in The Constellation: auto-detects FK relationships and/or adds explicit fact-to-dimension joins, arranges ERD nodes, syncs to the SQL compiler, and validates the schema.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              autoDetect: {
+                type: 'boolean',
+                description: 'Run automatic foreign-key relationship detection across loaded tables',
+              },
+              relationships: {
+                type: 'array',
+                description: 'Optional explicit relationships to create',
+                items: {
+                  type: 'object',
+                  properties: {
+                    fromTable: { type: 'string' },
+                    fromColumn: { type: 'string' },
+                    toTable: { type: 'string' },
+                    toColumn: { type: 'string' },
+                    cardinality: { type: 'string', enum: ['1:1', '1:N', 'N:1'] },
+                    joinType: { type: 'string', enum: ['LEFT', 'INNER'] },
+                  },
+                  required: ['fromTable', 'fromColumn', 'toTable', 'toColumn'],
+                },
+              },
+              autoLayout: {
+                type: 'boolean',
+                description: 'Arrange fact and dimension nodes into a clean star layout (default true)',
+              },
+              switchToConstellation: {
+                type: 'boolean',
+                description: 'Switch the UI view to the Constellation ERD tab',
+              },
+            },
+          },
+        },
+        {
+          name: 'parallax_remove_relationship',
+          description: 'Remove a relationship edge from The Constellation star schema by ID.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              relationshipId: { type: 'string' },
+            },
+            required: ['relationshipId'],
+          },
+        },
+        {
+          name: 'parallax_list_measures',
+          description: 'List all reusable semantic measures and KPIs stored in The Vault.',
+          inputSchema: {
+            type: 'object',
+            properties: {},
+          },
+        },
+        {
+          name: 'parallax_create_measure',
+          description:
+            'Create a reusable semantic measure (visual aggregation or custom DuckDB SQL) in The Vault.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', description: 'Measure display name (e.g. "Gross Margin %")' },
+              category: { type: 'string', description: 'Vault category (e.g. "Finance", "Operations")' },
+              baseTable: { type: 'string', description: 'Anchor fact table name' },
+              type: { type: 'string', enum: ['visual', 'sql'] },
+              column: { type: 'string', description: 'Column name when type="visual"' },
+              aggregation: {
+                type: 'string',
+                enum: ['SUM', 'AVG', 'MIN', 'MAX', 'COUNT', 'COUNT_DISTINCT', 'MEDIAN'],
+              },
+              sliceCondition: { type: 'string', description: 'Optional SQL WHERE filter (e.g. "status = \'DONE\'")' },
+              sqlExpression: { type: 'string', description: 'SQL expression when type="sql"' },
+              formatType: { type: 'string', enum: ['number', 'currency', 'percentage', 'duration'] },
+              precision: { type: 'number' },
+              currencySymbol: { type: 'string' },
+              description: { type: 'string' },
+            },
+            required: ['name', 'baseTable', 'type'],
+          },
+        },
+        {
+          name: 'parallax_delete_measure',
+          description: 'Delete a reusable measure from The Vault by ID.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              measureId: { type: 'string' },
+            },
+            required: ['measureId'],
+          },
+        },
+        {
+          name: 'parallax_remove_widget',
+          description: 'Remove a specific chart or narrative card from The Lens canvas by widget ID.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              widgetId: { type: 'string' },
+            },
+            required: ['widgetId'],
+          },
+        },
+        {
+          name: 'parallax_update_brand_kit',
+          description:
+            'Update deliverable white-label Brand Kit metadata (reportTitle, clientName, footerDisclaimer, primaryColor, accentColor) in The Studio.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              reportTitle: { type: 'string' },
+              clientName: { type: 'string' },
+              footerDisclaimer: { type: 'string' },
+              primaryColor: { type: 'string' },
+              accentColor: { type: 'string' },
+            },
+          },
+        },
       ],
     };
   });
@@ -458,6 +654,119 @@ export function createParallaxMcpServer(bridge: ParallaxBridgeServer) {
           isError: true,
           content: [{ type: 'text', text: `Failed to show toast: ${err.message || err}` }],
         };
+      }
+    }
+
+    // K. Forge & Data Prep Tools
+    if (name === 'parallax_load_sample_dataset') {
+      try {
+        const res = await bridge.sendCommand('LOAD_SAMPLE_DATASET', args, 20000);
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      } catch (err: any) {
+        return { isError: true, content: [{ type: 'text', text: `Failed to load sample dataset: ${err.message || err}` }] };
+      }
+    }
+
+    if (name === 'parallax_extract_dimension') {
+      try {
+        const res = await bridge.sendCommand('EXTRACT_DIMENSION', args, 20000);
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      } catch (err: any) {
+        return { isError: true, content: [{ type: 'text', text: `Failed to extract dimension: ${err.message || err}` }] };
+      }
+    }
+
+    if (name === 'parallax_create_computed_column') {
+      try {
+        const res = await bridge.sendCommand('CREATE_COMPUTED_COLUMN', args, 15000);
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      } catch (err: any) {
+        return { isError: true, content: [{ type: 'text', text: `Failed to create computed column: ${err.message || err}` }] };
+      }
+    }
+
+    if (name === 'parallax_unload_table') {
+      try {
+        const res = await bridge.sendCommand('UNLOAD_TABLE', args);
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      } catch (err: any) {
+        return { isError: true, content: [{ type: 'text', text: `Failed to unload table: ${err.message || err}` }] };
+      }
+    }
+
+    // L. Constellation Star-Schema Tools
+    if (name === 'parallax_get_star_schema') {
+      try {
+        const res = await bridge.sendCommand('GET_STAR_SCHEMA', {});
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      } catch (err: any) {
+        return { isError: true, content: [{ type: 'text', text: `Failed to inspect star schema: ${err.message || err}` }] };
+      }
+    }
+
+    if (name === 'parallax_build_star_schema') {
+      try {
+        const res = await bridge.sendCommand('BUILD_STAR_SCHEMA', args, 15000);
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      } catch (err: any) {
+        return { isError: true, content: [{ type: 'text', text: `Failed to build star schema: ${err.message || err}` }] };
+      }
+    }
+
+    if (name === 'parallax_remove_relationship') {
+      try {
+        const res = await bridge.sendCommand('REMOVE_RELATIONSHIP', args);
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      } catch (err: any) {
+        return { isError: true, content: [{ type: 'text', text: `Failed to remove relationship: ${err.message || err}` }] };
+      }
+    }
+
+    // M. Vault Semantic Measure Tools
+    if (name === 'parallax_list_measures') {
+      try {
+        const res = await bridge.sendCommand('LIST_MEASURES', {});
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      } catch (err: any) {
+        return { isError: true, content: [{ type: 'text', text: `Failed to list measures: ${err.message || err}` }] };
+      }
+    }
+
+    if (name === 'parallax_create_measure') {
+      try {
+        const res = await bridge.sendCommand('CREATE_MEASURE', args);
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      } catch (err: any) {
+        return { isError: true, content: [{ type: 'text', text: `Failed to create measure: ${err.message || err}` }] };
+      }
+    }
+
+    if (name === 'parallax_delete_measure') {
+      try {
+        const res = await bridge.sendCommand('DELETE_MEASURE', args);
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      } catch (err: any) {
+        return { isError: true, content: [{ type: 'text', text: `Failed to delete measure: ${err.message || err}` }] };
+      }
+    }
+
+    // N. Lens & Studio Management Tools
+    if (name === 'parallax_remove_widget') {
+      const { widgetId } = args as { widgetId: string };
+      try {
+        const res = await bridge.sendCommand('REMOVE_WIDGET', { id: widgetId });
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      } catch (err: any) {
+        return { isError: true, content: [{ type: 'text', text: `Failed to remove widget: ${err.message || err}` }] };
+      }
+    }
+
+    if (name === 'parallax_update_brand_kit') {
+      try {
+        const res = await bridge.sendCommand('UPDATE_BRAND_KIT', args);
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      } catch (err: any) {
+        return { isError: true, content: [{ type: 'text', text: `Failed to update brand kit: ${err.message || err}` }] };
       }
     }
 

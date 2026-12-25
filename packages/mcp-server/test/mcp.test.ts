@@ -59,6 +59,9 @@ describe('Parallax MCP Server & WebSocket Bridge', () => {
     assert.ok(toolNames.includes('parallax_switch_workspace'));
     assert.ok(toolNames.includes('parallax_apply_brand_theme'));
     assert.ok(toolNames.includes('parallax_show_toast'));
+    assert.ok(toolNames.includes('parallax_build_star_schema'));
+    assert.ok(toolNames.includes('parallax_extract_dimension'));
+    assert.ok(toolNames.includes('parallax_create_measure'));
   });
 
   test('rejects disallowed browser Origin headers on WebSocket upgrade (CSWSH protection)', async () => {

@@ -5,6 +5,28 @@ import { useCanvasStore } from '../store/canvasStore';
 import { useBrandKitStore, BRAND_PRESETS } from '../store/brandKitStore';
 import { useWorkspaceStore } from '../store/workspaceStore';
 import { useThemeStore } from '../store/themeStore';
+import { useRelationshipStore } from '../store/relationshipStore';
+import { useMeasureStore } from '../store/measureStore';
+
+const STORAGE_PORT_KEY = 'parallax_mcp_bridge_port';
+const STORAGE_TOKEN_KEY = 'parallax_mcp_bridge_token';
+const STORAGE_ENABLED_KEY = 'parallax_mcp_bridge_enabled';
+
+function safeStorageGet(key: string): string | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(key: string, value: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage quota / SSR errors
+  }
+}
 
 interface McpState {
   isEnabled: boolean;
@@ -39,24 +61,45 @@ function createRandomBridgeToken(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+function loadOrCreateBridgeToken(): string {
+  const saved = safeStorageGet(STORAGE_TOKEN_KEY)?.trim();
+  if (saved) return saved;
+  const fresh = createRandomBridgeToken();
+  safeStorageSet(STORAGE_TOKEN_KEY, fresh);
+  return fresh;
+}
+
+function loadBridgePort(): number {
+  const parsed = parseInt(safeStorageGet(STORAGE_PORT_KEY) || '', 10);
+  return Number.isFinite(parsed) && parsed >= 1024 && parsed <= 65535 ? parsed : 7979;
+}
+
 export const useMcpStore = create<McpState>((set, get) => ({
-  isEnabled: false,
+  isEnabled: safeStorageGet(STORAGE_ENABLED_KEY) === 'true',
   isConnected: false,
   isConnecting: false,
   isModalOpen: false,
   lastAction: null,
   authError: null,
-  serverPort: 7979,
-  bridgeToken: createRandomBridgeToken(),
+  serverPort: loadBridgePort(),
+  bridgeToken: loadOrCreateBridgeToken(),
   setModalOpen: (open) => set({ isModalOpen: open }),
   setConnected: (connected) => set({ isConnected: connected }),
   setConnecting: (connecting) => set({ isConnecting: connecting }),
-  setEnabled: (enabled) => set({ isEnabled: enabled }),
+  setEnabled: (enabled) => {
+    safeStorageSet(STORAGE_ENABLED_KEY, enabled ? 'true' : 'false');
+    set({ isEnabled: enabled });
+  },
   setAuthError: (error) => set({ authError: error }),
   setLastAction: (action) => set({ lastAction: action }),
-  setBridgeConfig: (port, token) => set({ serverPort: port, bridgeToken: token }),
+  setBridgeConfig: (port, token) => {
+    safeStorageSet(STORAGE_PORT_KEY, String(port));
+    safeStorageSet(STORAGE_TOKEN_KEY, token);
+    set({ serverPort: port, bridgeToken: token });
+  },
   generateToken: () => {
     const token = createRandomBridgeToken();
+    safeStorageSet(STORAGE_TOKEN_KEY, token);
     set({ bridgeToken: token, authError: null });
     return token;
   },
@@ -67,10 +110,14 @@ export const useMcpStore = create<McpState>((set, get) => ({
       set({ authError: 'A bridge authentication token is required before connecting.' });
       return;
     }
+    safeStorageSet(STORAGE_PORT_KEY, String(nextPort));
+    safeStorageSet(STORAGE_TOKEN_KEY, nextToken);
+    safeStorageSet(STORAGE_ENABLED_KEY, 'true');
     set({ serverPort: nextPort, bridgeToken: nextToken, isEnabled: true, authError: null });
     parallaxMcpBridge.connectWithAuth(nextPort, nextToken);
   },
   disconnectBridge: () => {
+    safeStorageSet(STORAGE_ENABLED_KEY, 'false');
     set({ isEnabled: false, isConnected: false, isConnecting: false, authError: null });
     parallaxMcpBridge.disconnect();
   },
@@ -102,6 +149,8 @@ class ParallaxMcpClientBridge {
       useCanvasStore.subscribe(() => this.syncState());
       useWorkspaceStore.subscribe(() => this.syncState());
       useBrandKitStore.subscribe(() => this.syncState());
+      useRelationshipStore.subscribe(() => this.syncState());
+      useMeasureStore.subscribe(() => this.syncState());
     }
 
     this.disconnectSocketOnly();
@@ -217,6 +266,8 @@ class ParallaxMcpClientBridge {
     const canvasWidgets = useCanvasStore.getState().widgets;
     const activeWorkspace = useWorkspaceStore.getState().activeWorkspace;
     const brandKit = useBrandKitStore.getState().brandKit;
+    const relationships = useRelationshipStore.getState().relationships;
+    const measures = Object.values(useMeasureStore.getState().measures);
 
     const activePreset = BRAND_PRESETS.find(
       (p) =>
@@ -228,8 +279,27 @@ class ParallaxMcpClientBridge {
       activeWorkspace,
       tables: catalogTables.map((t) => ({
         name: t.name,
+        type: t.type,
         rowCount: t.rowCount,
-        columns: (t.columns || []).map((c) => ({ name: c.name, type: c.type })),
+        columns: (t.columns || []).map((c) => ({
+          name: c.name,
+          type: c.type,
+          isPrimaryKey: c.isPrimaryKey,
+          isForeignKey: c.isForeignKey,
+          fkTarget: c.fkTarget,
+        })),
+      })),
+      relationships,
+      measures: measures.map((m) => ({
+        id: m.id,
+        name: m.name,
+        category: m.category,
+        type: m.type,
+        baseTable: m.baseTable,
+        column: m.column,
+        aggregation: m.aggregation,
+        sqlExpression: m.sqlExpression,
+        description: m.description,
       })),
       widgets: canvasWidgets.map((w) => ({
         id: w.id,
@@ -391,6 +461,203 @@ class ParallaxMcpClientBridge {
           break;
         }
 
+        case 'UPDATE_BRAND_KIT': {
+          const patch: Record<string, any> = {};
+          if (typeof params.reportTitle === 'string') patch.reportTitle = params.reportTitle;
+          if (typeof params.clientName === 'string') patch.clientName = params.clientName;
+          if (typeof params.footerDisclaimer === 'string') patch.footerDisclaimer = params.footerDisclaimer;
+          if (typeof params.primaryColor === 'string') patch.primaryColor = params.primaryColor;
+          if (typeof params.accentColor === 'string') patch.accentColor = params.accentColor;
+          useBrandKitStore.getState().updateBrandKit(patch);
+          useThemeStore.getState().setToast('AI updated Parallax Brand Kit');
+          data = { updated: patch };
+          break;
+        }
+
+        case 'LOAD_SAMPLE_DATASET': {
+          const dsId = params.datasetId === 'sales' ? 'sales' : 'apogee';
+          await useCatalogStore.getState().loadSampleDataset(dsId);
+          const tables = useCatalogStore.getState().tables.map((t) => ({
+            name: t.name,
+            type: t.type,
+            rowCount: t.rowCount,
+          }));
+          useThemeStore.getState().setToast(`AI loaded "${dsId}" sample dataset`);
+          data = { datasetId: dsId, tables };
+          break;
+        }
+
+        case 'EXTRACT_DIMENSION': {
+          const res = await useCatalogStore.getState().extractDimension({
+            sourceTableName: String(params.sourceTableName || ''),
+            dimensionTableName: String(params.dimensionTableName || ''),
+            primaryKey: String(params.primaryKey || ''),
+            selectedColumns: Array.isArray(params.selectedColumns)
+              ? params.selectedColumns.map(String)
+              : [],
+            removeFromSource: params.removeFromSource !== false,
+            autoWire: true,
+          });
+          if (!res.success) {
+            throw new Error(res.error || 'Failed to extract dimension table');
+          }
+          const tableList = useCatalogStore
+            .getState()
+            .tables.map((t) => ({ name: t.name, type: t.type }));
+          useRelationshipStore.getState().ensureNodesExist(tableList);
+          useRelationshipStore.getState().addRelationship({
+            fromTable: String(params.sourceTableName),
+            fromColumn: String(params.primaryKey),
+            toTable: String(params.dimensionTableName),
+            toColumn: String(params.primaryKey),
+            cardinality: 'N:1',
+            joinType: 'LEFT',
+          });
+          useRelationshipStore.getState().autoLayoutStarSchema(tableList);
+          useThemeStore
+            .getState()
+            .setToast(`AI extracted dimension "${params.dimensionTableName}"`);
+          data = res;
+          break;
+        }
+
+        case 'CREATE_COMPUTED_COLUMN': {
+          await useCatalogStore
+            .getState()
+            .createComputedColumn(
+              String(params.tableName),
+              String(params.columnName),
+              String(params.sqlExpression)
+            );
+          useThemeStore
+            .getState()
+            .setToast(`AI added column "${params.columnName}" to ${params.tableName}`);
+          data = { tableName: params.tableName, columnName: params.columnName };
+          break;
+        }
+
+        case 'UNLOAD_TABLE': {
+          useCatalogStore.getState().unloadTable(String(params.tableName));
+          useRelationshipStore
+            .getState()
+            .pruneOrphanedRelationships(useCatalogStore.getState().tables);
+          data = { unloaded: params.tableName };
+          break;
+        }
+
+        case 'GET_STAR_SCHEMA': {
+          const tables = useCatalogStore.getState().tables;
+          const tableList = tables.map((t) => ({ name: t.name, type: t.type }));
+          const relStore = useRelationshipStore.getState();
+          relStore.ensureNodesExist(tableList);
+          data = {
+            tables: tables.map((t) => ({
+              name: t.name,
+              type: t.type,
+              rowCount: t.rowCount,
+              columns: t.columns.map((c) => ({
+                name: c.name,
+                type: c.type,
+                isPrimaryKey: c.isPrimaryKey,
+                isForeignKey: c.isForeignKey,
+                fkTarget: c.fkTarget,
+              })),
+            })),
+            relationships: relStore.relationships,
+            validation: relStore.validateSchema(tableList),
+          };
+          break;
+        }
+
+        case 'BUILD_STAR_SCHEMA': {
+          const tables = useCatalogStore.getState().tables;
+          const tableList = tables.map((t) => ({ name: t.name, type: t.type }));
+          const relStore = useRelationshipStore.getState();
+          relStore.ensureNodesExist(tableList);
+
+          let autoDetected = 0;
+          if (params.autoDetect || (!Array.isArray(params.relationships) || params.relationships.length === 0)) {
+            autoDetected = relStore.autoDetectRelationships(tables);
+          }
+
+          const explicitAdded: any[] = [];
+          if (Array.isArray(params.relationships)) {
+            for (const rel of params.relationships) {
+              const created = relStore.addRelationship({
+                fromTable: String(rel.fromTable),
+                fromColumn: String(rel.fromColumn),
+                toTable: String(rel.toTable),
+                toColumn: String(rel.toColumn),
+                cardinality: (rel.cardinality as '1:1' | '1:N' | 'N:1') || 'N:1',
+                joinType: (rel.joinType as 'LEFT' | 'INNER') || 'LEFT',
+              });
+              explicitAdded.push(created);
+            }
+          }
+
+          if (params.autoLayout !== false) {
+            relStore.autoLayoutStarSchema(tableList);
+          }
+          if (params.switchToConstellation) {
+            useWorkspaceStore.getState().setActiveWorkspace('constellation');
+          }
+
+          const updatedRelStore = useRelationshipStore.getState();
+          const validation = updatedRelStore.validateSchema(tableList);
+          useThemeStore
+            .getState()
+            .setToast(`AI updated Star Schema (${updatedRelStore.relationships.length} joins)`);
+          data = {
+            autoDetected,
+            explicitAddedCount: explicitAdded.length,
+            relationships: updatedRelStore.relationships,
+            validation,
+          };
+          break;
+        }
+
+        case 'REMOVE_RELATIONSHIP': {
+          useRelationshipStore.getState().removeRelationship(String(params.relationshipId));
+          data = { removed: params.relationshipId };
+          break;
+        }
+
+        case 'LIST_MEASURES': {
+          data = Object.values(useMeasureStore.getState().measures);
+          break;
+        }
+
+        case 'CREATE_MEASURE': {
+          const id = `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+          const measure = {
+            id,
+            name: String(params.name),
+            category: String(params.category || 'AI Measures'),
+            type: (params.type === 'sql' ? 'sql' : 'visual') as 'visual' | 'sql',
+            baseTable: String(params.baseTable),
+            column: params.column ? String(params.column) : undefined,
+            aggregation: (params.aggregation || 'SUM') as any,
+            sliceCondition: params.sliceCondition ? String(params.sliceCondition) : undefined,
+            sqlExpression: params.sqlExpression ? String(params.sqlExpression) : undefined,
+            format: {
+              type: (params.formatType || 'number') as any,
+              precision: typeof params.precision === 'number' ? params.precision : 1,
+              ...(params.currencySymbol ? { currencySymbol: String(params.currencySymbol) } : {}),
+            },
+            description: params.description ? String(params.description) : undefined,
+          };
+          useMeasureStore.getState().addMeasure(measure);
+          useThemeStore.getState().setToast(`AI added measure "${measure.name}" to Vault`);
+          data = measure;
+          break;
+        }
+
+        case 'DELETE_MEASURE': {
+          useMeasureStore.getState().deleteMeasure(String(params.measureId));
+          data = { deleted: params.measureId };
+          break;
+        }
+
         default:
           throw new Error(`Unsupported action: ${action}`);
       }
@@ -419,3 +686,11 @@ class ParallaxMcpClientBridge {
 }
 
 export const parallaxMcpBridge = new ParallaxMcpClientBridge();
+
+// Auto-reconnect on startup if the user previously enabled the authenticated local MCP bridge
+if (typeof window !== 'undefined' && useMcpStore.getState().isEnabled) {
+  const { serverPort, bridgeToken } = useMcpStore.getState();
+  if (bridgeToken) {
+    parallaxMcpBridge.connectWithAuth(serverPort, bridgeToken);
+  }
+}

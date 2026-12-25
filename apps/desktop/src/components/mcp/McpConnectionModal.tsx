@@ -123,11 +123,19 @@ export const McpConnectionModal: React.FC = () => {
     },
     {
       id: 'schema',
-      name: 'Catalog & Schema Introspection',
-      tool: 'parallax_list_tables, parallax_describe_table',
-      desc: 'Allows AI to inspect available datasets, row counts, column types, and relational foreign keys.',
+      name: 'Catalog & Star-Schema Modelling',
+      tool: 'parallax_list_tables, parallax_extract_dimension, parallax_build_star_schema',
+      desc: 'Inspects schemas, normalises flat tables into dimensions, auto-detects foreign keys, and builds Star Schemas in Constellation.',
       icon: Cpu,
-      tag: 'Data Discovery',
+      tag: 'Constellation',
+    },
+    {
+      id: 'measures',
+      name: 'Semantic Measures & Vault KPIs',
+      tool: 'parallax_list_measures, parallax_create_measure',
+      desc: 'Creates reusable visual aggregations and custom DuckDB SQL KPIs stored in The Vault.',
+      icon: Activity,
+      tag: 'The Vault',
     },
     {
       id: 'canvas',
